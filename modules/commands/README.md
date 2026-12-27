@@ -3,10 +3,10 @@
 Run a local model, such as a Python script on your GPU, through the OpenFal queue. Describe it in `openfal.commands.json` in the repository root (or point `OPENFAL_COMMANDS` at another file):
 
 ```bash
-OPENFAL_COMMANDS=modules/commands/example/openfal.commands.json npm start
+OPENFAL_COMMANDS=modules/commands/example/commands.json npm start
 ```
 
-See [the example](example/openfal.commands.json).
+See [the example](example/commands.json).
 
 - `command` is a program followed by its arguments. It runs without a shell, in the folder that holds the config file.
 - `{input.name}` is replaced by the input's value. For a `file` input it is the path of a temporary file.

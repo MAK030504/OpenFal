@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { finished, runModel, tempDir, testApp } from '../../test/helpers.ts';
 import commands, { parseConfig } from './index.ts';
 
-const example = fileURLToPath(new URL('./example/openfal.commands.json', import.meta.url));
+const example = fileURLToPath(new URL('./example/commands.json', import.meta.url));
 
 test('runs the example command and publishes its output file', async (t) => {
   const app = await testApp(t, { modules: [commands], env: { OPENFAL_COMMANDS: example } });
