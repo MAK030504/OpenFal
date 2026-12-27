@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="OpenFal mark"><rect width="256" height="256" rx="48" fill="#403700"/>
+<rect x="3" y="3" width="250" height="250" rx="45" fill="none" stroke="#5E520A" stroke-width="5"/>
+<!-- Neon lime digital corner pixels (signature fal 2026 matrix) -->
+<rect x="28" y="28" width="16" height="16" fill="#ADFF00"/>
+<rect x="48" y="28" width="10" height="10" fill="#FFFFFF"/>
+<rect x="212" y="212" width="16" height="16" fill="#ADFF00"/>
+<rect x="192" y="218" width="10" height="10" fill="#FFC4D8"/>
+<rect x="212" y="192" width="10" height="10" fill="#FFFFFF"/>
+<!-- Crisp octagonal aperture ring in Electric Ice Cyan #99EDFF -->
+<path d="M98 52h60l46 46v60l-46 46H98l-46-46V98l46-46Z" fill="#99EDFF"/>
+<circle cx="128" cy="128" r="36" fill="#403700"/>
+<circle cx="128" cy="128" r="14" fill="#ADFF00"/></svg>
