@@ -104,6 +104,7 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
   await page.locator('#token').fill(fakeToken)
   await page.locator('#pair button').click()
   await expect(page.locator('#machine')).toContainText('Local CUDA')
+  await expect(page.locator('#machine')).toContainText('Provider keys · fal, replicate, imagineart')
   const install = page.getByRole('button', { name: 'Install checkpoint' })
   await expect(install).toBeDisabled()
   expect(requests).toHaveLength(0)

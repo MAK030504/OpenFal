@@ -50,10 +50,10 @@ export function setupRunner(onStatus) {
     $('#machine').textContent = [
       next.gpu || 'CPU',
       next.memoryGB + ' GB memory',
-      next.vramGB + ' GB VRAM',
+      next.unified || !next.vramGB ? '' : next.vramGB + ' GB VRAM',
       next.diskGB != null ? next.diskGB + ' GB free' : '',
       next.comfy ? 'ComfyUI online' : 'ComfyUI offline',
-      'Provider keys · ' + (next.providers.join(', ') || 'none'),
+      'Provider keys · ' + (next.providers.filter((id) => id !== 'comfyui').join(', ') || 'none'),
     ]
       .filter(Boolean)
       .join('  /  ')

@@ -8,6 +8,10 @@ Chrome loaded the production build from a project subdirectory on a loopback ser
 
 90 checks passed across 40 browser cases, 14 module tests and 36 runner tests. Chrome exported playable MP4 and WebM clips. The connected LTX inventory check found four missing files. A simulated ComfyUI service exercised the video submission and return path. Chrome ran the ONNX upscaler in the browser and the Real-ESRGAN model through local ComfyUI on a Mac. Paid calls and diffusion checkpoint installations used fixtures. [See evidence and remaining differences](verification.md).
 
+### Hardware recommendation
+
+The production build connected to the shared image runner at `127.0.0.1:8789` in Chrome. One status check on an Apple Silicon Mac with 24 GB of unified memory returned SDXL Base, a 1024 px target and batch size 1. The test confirmed that the pairing token stayed out of local storage and session storage. It made no install or generation request. The [phone example](screens/model-picker.png) uses a sample status response with illustrative free disk space.
+
 ## Repeat the screen check
 
 Build the production files in `dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. Use Node.js 22, Chrome and playwright-core. If playwright-core is missing, install it in a separate tools directory and set NODE_PATH to that directory’s node_modules. Run either command from this repository’s root.

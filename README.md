@@ -43,9 +43,11 @@
 
 ## Quick start
 
-Use Node.js 22.23 or newer on the 22.x line. From the repository root, run the following commands.
+Use Node.js 22.23 or newer on the 22.x line. To run the preview pictured above, start with a fresh checkout. If you already have this branch, start at `npm ci`.
 
 ```sh
+git clone --branch studio-preview-20261229 --single-branch https://github.com/imagine-art/OpenFal.git
+cd OpenFal
 npm ci
 npm start
 ```
@@ -98,6 +100,12 @@ The hosted catalog covers multiple media types. Custom widgets, file arrays, spe
 4. Open **Compute → Test ComfyUI** to verify a round trip with no model download. Review the recommendation or choose an installed checkpoint. Select **Open ComfyUI model**, enter a prompt and run. For image-to-image, attach a PNG, JPEG or WebP up to 8 MiB and adjust denoise strength.
 
 ### Automatic model selection
+
+Open **Connect runner** from Playground. The same hardware report appears under **Check hardware**.
+
+![Example of Connect your runner showing the suggested SDXL model and license](docs/screens/model-picker.png)
+
+*Example with a sample hardware report. A separate live check on a Mac with 24 GB of unified memory also suggested SDXL Base. The check stopped before downloading the weights.*
 
 The [picker](runtime/models.mjs) checks the reported GPU, system memory and free disk space in the checkpoint folder. It prefers a compatible catalog model already visible in ComfyUI, then tries SDXL and SD 1.5 in order. These are screening thresholds. Memory use varies with image dimensions and other workloads.
 
