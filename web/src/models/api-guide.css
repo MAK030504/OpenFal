@@ -1,0 +1,220 @@
+#detail:has(.api-manual) > p {
+  display: none;
+}
+#detail .api-manual {
+  max-width: none;
+  background: #f5f5f5;
+  margin: 0 -16px;
+  padding: 16px 6vw 60px;
+  grid-template-columns: 16vw minmax(0, 1fr);
+  gap: 2.5vw;
+  align-items: start;
+  line-height: 1.55;
+  font-size: 14px;
+}
+#detail .api-manual aside {
+  border: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  line-height: 1.5;
+  position: sticky;
+  top: 16px;
+}
+#detail .api-manual aside small {
+  margin: 14px 0 6px;
+  color: #666;
+}
+#detail .api-manual aside button,
+.am-tabs button {
+  border: 0;
+  background: none;
+  padding: 5px 0;
+  font-weight: 400;
+  text-align: left;
+}
+#detail .api-manual aside button:hover,
+.am-tabs [aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.am-container,
+.am-first > div {
+  min-width: 0;
+}
+.am-container article {
+  padding: 24px;
+  background: white;
+}
+.am-url,
+.am-tabs,
+.am-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.am-url {
+  padding: 0 6px 6px;
+}
+.am-url select {
+  margin-left: auto;
+  padding: 6px 12px;
+  max-width: 100%;
+}
+.am-url code {
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.am-first,
+.am-price {
+  display: grid;
+  grid-template-columns: minmax(0, 40fr) minmax(0, 58fr);
+  gap: 24px;
+}
+.am-first small {
+  background: #f3f3f3;
+  padding: 4px 8px;
+}
+.am-first h2 {
+  font-size: 28px;
+  letter-spacing: -0.045em;
+  margin: 12px 0 0;
+}
+.am-actions .am-copy {
+  background: #202020;
+  color: white;
+}
+.am-container h3 {
+  font-size: 16px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  margin: 8px 0;
+}
+.am-container p {
+  margin: 10px 0 15px;
+  line-height: 1.55;
+  color: #333;
+}
+.am-tabs strong {
+  margin-right: auto;
+}
+.am-tabs {
+  border-bottom: 1px solid #eee;
+}
+.am-code {
+  position: relative;
+  min-width: 0;
+}
+.am-code .am-copy {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#detail .am-code pre {
+  background: #f4f4f4;
+  color: #282828;
+  padding: 14px 14px 44px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 420px;
+  min-width: 0;
+  font-size: 13px;
+}
+.am-first .am-code pre {
+  max-height: 225px !important;
+}
+.am-price {
+  margin-top: 22px;
+}
+.am-price > div {
+  background: #f3f3f3;
+  padding: 10px 12px;
+}
+.am-price p {
+  margin: 4px 0;
+}
+.am-container section {
+  scroll-margin-top: 30px;
+  padding-bottom: 18px;
+}
+.am-container section:focus {
+  outline: 1px solid #bbb;
+}
+.am-container dl {
+  margin: 12px 0;
+}
+.am-container dt {
+  border-top: 1px solid #eee;
+  padding-top: 12px;
+}
+.am-container dd {
+  margin: 6px 0 12px;
+  color: #555;
+}
+.am-container summary {
+  cursor: pointer;
+  margin-bottom: 14px;
+}
+#detail .api-manual aside select {
+  display: none;
+}
+.am-first small {
+  display: inline-flex;
+}
+.am-actions .am-text {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+@media (max-width: 900px) {
+  #detail .api-manual {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    margin: 0 -12px;
+  }
+  #detail .api-manual aside {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 5px 14px;
+    font-size: 12px;
+  }
+  #detail .api-manual aside button {
+    display: none;
+  }
+  #detail .api-manual aside select {
+    display: block;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+  }
+  #detail .api-manual aside small {
+    display: none;
+  }
+  .am-container article {
+    padding: 14px;
+  }
+  .am-first,
+  .am-price {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .am-url select {
+    margin-left: 0;
+  }
+  .am-tabs {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .am-tabs button {
+    font-size: 12px;
+  }
+  .am-first h2 {
+    margin-top: 4px;
+  }
+}

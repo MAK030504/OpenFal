@@ -1,0 +1,191 @@
+import { compatibleFields, fieldSpec, validateInput } from '../models/schema.js'
+
+export const modes = {
+  'text-to-image': 'Text to Image',
+  'image-to-image': 'Edit Images',
+  'text-to-video': 'Text to Video',
+  'image-to-video': 'Image to Video',
+}
+export const ratios = {
+  '1:1': [768, 768],
+  '16:9': [1024, 576],
+  '9:16': [576, 1024],
+  '3:2': [768, 512],
+  '2:3': [512, 768],
+  '4:3': [768, 576],
+  '3:4': [576, 768],
+}
+const imageSizes = {
+  '1:1': 'square_hd',
+  '16:9': 'landscape_16_9',
+  '9:16': 'portrait_16_9',
+  '4:3': 'landscape_4_3',
+  '3:4': 'portrait_4_3',
+}
+export const fixed = [
+  { id: 'browser', title: 'Landscape Studio', provider: 'browser', category: 'text-to-image' },
+  { id: 'replicate', title: 'FLUX.1 Schnell', provider: 'replicate', category: 'text-to-image' },
+  { id: 'imagineart', title: 'ImagineArt 1.5', provider: 'imagineart', category: 'text-to-image' },
+]
+export function choicesFor(category, status, catalog) {
+  if (!Object.hasOwn(modes, category)) return []
+  const choices = fixed.filter((item) => item.category === category)
+  if (category.endsWith('-image')) {
+    const checkpoints = status?.models?.length ? status.models : ['']
+    choices.push(
+      ...checkpoints.map((model) => ({
+        id: 'comfyui:' + model,
+        provider: 'comfyui',
+        title: model || 'Connect a checkpoint',
+        category,
+        model,
+      })),
+    )
+  }
+  for (const item of catalog)
+    if (item.category === category && item.kind !== 'training') choices.push({ ...item, provider: 'fal' })
+  return choices
+}
+export function isPaid(item) {
+  return !['browser', 'comfyui'].includes(item.provider)
+}
+export function parameters(schema, { prompt, ratio, seed, images, mode }) {
+  const props = schema.properties || {}
+  if (!Object.hasOwn(props, 'prompt')) throw Error('This endpoint has a custom input. Open its Playground.')
+  const [width, height] = ratios[ratio]
+  const input = { prompt }
+  if (props.seed) Object.assign(input, compatibleFields(schema, { seed }))
+  const warnings = []
+  if (props.aspect_ratio && compatibleFields(schema, { aspect_ratio: ratio }).aspect_ratio)
+    input.aspect_ratio = ratio
+  else if (props.image_size) {
+    const options =
+      fieldSpec(props.image_size).type === 'string'
+        ? [imageSizes[ratio]]
+        : [{ width, height }, imageSizes[ratio]]
+    for (const value of options) {
+      if (value && compatibleFields(schema, { image_size: value }).image_size) {
+        input.image_size = value
+        break
+      }
+    }
+    if (!input.image_size) warnings.push('Provider default size')
+  } else if (props.width && props.height) Object.assign(input, compatibleFields(schema, { width, height }))
+  else warnings.push('Provider default size')
+  if (mode.startsWith('image-')) {
+    if (!images.length) throw Error('Add an input image.')
+    const array = ['image_urls', 'reference_image_urls', 'input_image_urls'].find((k) => props[k])
+    const single = [
+      'image_url',
+      'start_image_url',
+      'first_frame_url',
+      'input_image_url',
+      'reference_image_url',
+    ].find((k) => props[k])
+    if (array) {
+      const spec = fieldSpec(props[array])
+      if (images.length > spec.maxItems || images.length < spec.minItems)
+        throw Error('The reference count does not match this endpoint.')
+      input[array] = images
+    } else if (single && images.length === 1) input[single] = images[0]
+    else
+      throw Error(
+        single ? 'Only one input image is supported.' : 'Unsupported image input. Open the Playground.',
+      )
+  }
+  return { input: validateInput(schema, input), warnings }
+}
+export function mediaUrl(result) {
+  const media =
+    result?.images?.[0] ??
+    result?.image ??
+    result?.video ??
+    result?.videos?.[0] ??
+    (Array.isArray(result?.output) ? result.output[0] : result?.output) ??
+    result?.url
+  const url = typeof media === 'string' ? media : media?.url
+  if (!/^https:\/\//i.test(url) && !/^data:(image\/(?:png|jpeg|webp)|video\/(?:webm|mp4));base64,/i.test(url))
+    throw Error('No previewable media. Inspect the full result in Queue.')
+  return url
+}
+export function validPrice(quote) {
+  if (
+    quote?.currency !== 'USD' ||
+    quote.status !== 'complete' ||
+    quote.cost_total == null ||
+    quote.cost_total === ''
+  )
+    return null
+  const n = Number(quote.cost_total)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+export function comparisonEngine({
+  runner,
+  schema,
+  operations,
+  sleep = () => new Promise((r) => setTimeout(r, 2000)),
+}) {
+  async function prepare(item, config) {
+    const { prompt, images, ratio, seed, mode } = config
+    if (!prompt?.trim() || prompt.length > 2000) throw Error('Enter a prompt of up to 2,000 characters.')
+    if (
+      !Object.hasOwn(ratios, ratio) ||
+      !Object.hasOwn(modes, mode) ||
+      !Number.isInteger(seed) ||
+      seed < 0 ||
+      seed > 2147483647
+    )
+      throw Error('Invalid aspect ratio, operation or seed.')
+    if (item.category !== mode) throw Error('Select a model for this task.')
+    if (item.provider === 'fal') {
+      const { input: s } = await schema.load(item.id)
+      return { ...parameters(s, config), item }
+    }
+    if (['replicate', 'imagineart'].includes(item.provider))
+      return {
+        item,
+        input: { provider: item.provider, prompt },
+        warnings: ['Provider default size and seed'],
+      }
+    if (!['browser', 'comfyui'].includes(item.provider)) throw Error('Unknown provider.')
+    const [width, height] = ratios[ratio]
+    const input = { provider: item.provider, prompt, width, height, seed }
+    if (item.provider === 'comfyui') {
+      if (!item.model || !runner.status?.models.includes(item.model))
+        throw Error('Choose an installed checkpoint.')
+      input.model = item.model
+      if (mode === 'image-to-image') {
+        if (images.length !== 1) throw Error('ComfyUI uses one image at a time.')
+        input.image = images[0]
+        input.strength = 0.65
+      }
+    }
+    return { item, input, warnings: [] }
+  }
+  async function execute({ item, input }, onUpdate, stopped) {
+    if (item.provider === 'browser') return runner.render(input)
+    if (item.provider !== 'fal') return (await runner.generate(input)).image
+    const id = await operations.submit(item.id, input)
+    onUpdate({ requestId: id, state: 'Queued' })
+    for (let i = 0; i < 900; i++) {
+      if (stopped()) throw Error('Tracking stopped. Check the request in Queue.')
+      const state = await operations.status(item.id, id)
+      onUpdate({ state: state.label })
+      if (state.complete) return mediaUrl(await operations.result(item.id, id))
+      if (!state.pending) throw Error(state.label || 'Queue failed.')
+      await sleep()
+    }
+    throw Error('Check the pending request in Queue before trying again.')
+  }
+  return {
+    contract: 1,
+    version: '1.0.0',
+    prepare,
+    execute,
+    async estimate({ item, input }) {
+      if (!isPaid(item)) return 0
+      if (item.provider !== 'fal') return null
+      return validPrice(await runner.estimate({ endpoint: item.id, input }))
+    },
+  }
+}

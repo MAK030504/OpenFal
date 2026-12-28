@@ -1,0 +1,92 @@
+[
+  {
+    "id": "blackforestlabs/flux-3-max/image-to-video",
+    "category": "image-to-video",
+    "title": "FLUX 3 Max Image to Video",
+    "image": "https://v3b.fal.media/files/b/0aaf0ae2/vqNYPsX9h49SQulyxqJyL.jpg",
+    "tags": [
+      "image-to-video",
+      "fast",
+      "audio"
+    ]
+  },
+  {
+    "id": "minimax/h3-max/text-to-video",
+    "category": "text-to-video",
+    "title": "H3 Max Text to Video",
+    "image": "https://v3b.fal.media/files/b/0aa7657e/LlavC7cCdZ_GGyvyglA82.jpg",
+    "tags": [
+      "stylized",
+      "transform",
+      "lipsync"
+    ]
+  },
+  {
+    "id": "blackforestlabs/flux-3/image-to-video",
+    "category": "image-to-video",
+    "title": "FLUX 3 Image to Video",
+    "image": "https://v3b.fal.media/files/b/0aa2a1a0/7r9D_BVT3VK7MAtfsHBj9.jpg",
+    "tags": [
+      "stylized",
+      "transform",
+      "lipsync"
+    ]
+  },
+  {
+    "id": "bytedance/seedance-2.5/us/image-to-video",
+    "category": "image-to-video",
+    "title": "Seedance 2.5 US Image to Video",
+    "image": "https://v3b.fal.media/files/b/0aaafd55/0c84v0HjbaufuRK6VuCFC.jpg",
+    "tags": [
+      "stylized",
+      "transform",
+      "lipsync"
+    ]
+  },
+  {
+    "id": "minimax/h3/image-to-video",
+    "category": "image-to-video",
+    "title": "MiniMax H3 Image to Video",
+    "image": "https://v3b.fal.media/files/b/0ab5c30c/m4EnjLXw2rX_DBi_sNRj2_fal-purple-glow-anim-720x405.gif",
+    "tags": [
+      "stylized",
+      "transform",
+      "lipsync"
+    ]
+  },
+  {
+    "id": "alibaba/happy-wan/reference-to-video",
+    "category": "image-to-video",
+    "title": "HappyWan Reference to Video",
+    "image": "https://v3b.fal.media/files/b/0ab5c2d9/mA542jBEGrtUW7tG9sv8i_fal-complement-coral-ice-anim-720x405.gif",
+    "tags": [
+      "video",
+      "reference-to-video",
+      "happy-wan"
+    ]
+  },
+  {
+    "id": "minimax/h3-max/image-to-video",
+    "category": "image-to-video",
+    "title": "H3 Max Image to Video",
+    "image": "https://v3b.fal.media/files/b/0aa7658f/fSQlWMcduHn4_abgJ7qhQ.jpg",
+    "tags": [
+      "stylized",
+      "transform",
+      "lipsync"
+    ]
+  },
+  {
+    "id": "google/nano-banana-3",
+    "category": "text-to-image",
+    "title": "Nano Banana 3",
+    "image": "https://v3b.fal.media/files/b/0ab5c250/0daqyOp_nuw3Zh1IVFQeU_fal-brown-drift-2000x1125.png",
+    "tags": [
+      "image generation",
+      "editable layers",
+      "transparent background",
+      "typography",
+      "text rendering"
+    ]
+  }
+]

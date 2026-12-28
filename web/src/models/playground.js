@@ -1,0 +1,128 @@
+import { html, render, nothing } from 'lit-html'
+import { validPrice } from '../sandbox/engine.js'
+import './playground.css'
+
+const route = (id) => '#detail/' + encodeURIComponent(id)
+const image = (url) =>
+  /^https:\/\//.test(url || '')
+    ? html`<img src=${url} loading="lazy" alt="" @error=${(e) => (e.target.hidden = true)} />`
+    : nothing
+
+export function addOverview({ endpoint, model, all, right, fields, draft, open }) {
+  const same = all.find((m) => m.id === endpoint)
+  const similar = all
+    .filter((m) => m.category === model.category && m.id !== endpoint && m.kind !== 'training')
+    .slice(0, 6)
+  const overview = document.createElement('section')
+  overview.className = 'pg-overview'
+  const sample = right.querySelector('#remoteOutput')
+  const cover = model.image || same?.image
+  if (cover?.startsWith('https://')) {
+    // Do not leave a Lit render root in the result node. Jobs replace its children.
+    const box = document.createElement('figure')
+    box.className = 'pg-sample'
+    render(
+      html`${image(cover)}
+        <figcaption>Catalog preview</figcaption>`,
+      box,
+    )
+    sample.append(box)
+  }
+  const show = (tab = 'Overview') =>
+    render(
+      html`
+        <div class="pg-row">
+          ${['Overview', 'Inputs', 'Outputs'].map((label) => html`<button aria-pressed=${label === tab} @click=${() => show(label)}>${label}</button>`)}
+          <a href=${route(endpoint) + '/examples'}>See more examples ↗</a>
+        </div>
+        ${
+          tab === 'Overview'
+            ? html` ${
+                  similar.length
+                    ? html`<div class="pg-related">
+                        ${similar.map(
+                          (m) =>
+                            html` <button title=${m.id} @click=${() => open(m.id, draft())}>
+                              ${image(m.image)}<strong>${m.title || m.id}</strong>
+                            </button>`,
+                        )}
+                      </div>`
+                    : nothing
+                }
+                <h2>${same?.title || endpoint}</h2>
+                <p>
+                  ${model.description || 'Inspect the model parameters and result fields before running.'}
+                </p>
+                ${similar.length ? html`<p>Choose a related model above to transfer compatible settings. Check inputs before submitting.</p>` : nothing}
+                <a href=${route(endpoint) + '/api'}>API documentation ↗</a>`
+            : html`<dl>
+                  ${Object.entries((tab === 'Inputs' ? model.input : model.output)?.properties || {}).map(
+                    ([key, p]) =>
+                      html` <dt>${key}　<small>${p.type || 'JSON'}</small></dt>
+                        <dd>${p.description || p.title || key}</dd>`,
+                  )}
+                </dl>
+                <a href=${route(endpoint) + '/api'}>View complete schema ↗</a>`
+        }
+      `,
+      overview,
+    )
+  show()
+  right.after(overview)
+}
+
+export function addEstimate({ runner, endpoint, form, getInput }) {
+  const box = document.createElement('div')
+  box.className = 'pg-price'
+  form.querySelector('.actions').before(box)
+  let pending = false,
+    message = '',
+    version = 0
+  const update = () =>
+    render(
+      html`<span aria-live="polite">${message || 'Provider fees apply.'}</span>
+        <button type="button" ?disabled=${pending} @click=${quote}>
+          ${pending ? 'Checking…' : 'Estimate cost'}
+        </button>`,
+      box,
+    )
+  async function quote() {
+    if (!runner?.status?.providers?.includes('fal')) return runner?.open()
+    const ticket = ++version
+    try {
+      const input = getInput()
+      if (
+        !confirm(
+          'Send these inputs, including attached files, to fal for a cost estimate? This does not generate media.',
+        )
+      )
+        return
+      pending = true
+      update()
+      const price = validPrice(await runner.estimate({ endpoint, input }))
+      if (ticket === version)
+        message =
+          price === null
+            ? 'No complete USD quote available.'
+            : 'Estimated ' +
+              new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                maximumFractionDigits: 6,
+              }).format(price)
+    } catch (e) {
+      if (ticket === version) message = e.message
+    } finally {
+      pending = false
+      update()
+    }
+  }
+  const clear = () => {
+    version++
+    message = ''
+    update()
+  }
+  form.addEventListener('input', clear)
+  form.addEventListener('reset', clear)
+  update()
+}

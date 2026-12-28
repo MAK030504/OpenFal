@@ -1,0 +1,100 @@
+# From a model to finished media
+
+29 December 2026 · [Screens](local-screen-check.md) · [Hardware and Colab plans](runtime-options.md) · [Module sources](reuse-sources.md)
+
+## Pick an execution path
+
+| Destination | How to start | Where the work runs |
+|---|---|---|
+| Static site | Open `#workflows`, select **Campaign sizes** and run. Or use **Landscape Studio** in `#sandbox`. | The browser renders procedural graphics, resizes, filters, compares and saves media. Portrait masks download a MediaPipe model on first use. |
+| Local model | Start the [runner](../runtime/README.md), pair the browser, open `#compute` and select **Test ComfyUI**. Select a compatible checkpoint. | ComfyUI on this computer handles image inference. The test alone runs a small graph without a checkpoint. |
+| Google GPU | Choose **Google Colab** from Sandbox or Products. Review the model, file size, memory estimate and license. Download and open the notebook in Colab. | Run cells interactively with an assigned GPU. Bring the output back through `#colab`. A notebook contains the prompt. The user supplies any required starting image in Colab. |
+| Provider | Start the runner with the selected [provider variable](../README.md#provider-keys). Review the destination and confirm generation. | fal, Replicate or ImagineArt processes the request. Credentials remain in the local process. Charges and retention depend on the provider. |
+
+The static site can load remote media, schemas and the optional portrait mask. Opening a screen never starts a paid render. Use a local preview if your browser prevents a hosted page from reaching the paired runner. A GitHub Pages project path shares its origin with sibling projects. Use a trusted origin and browser profile.
+
+## Choose a generator
+
+Go to **Products → Free tools**. The four editors handle background removal, upscaling, canvas extension and cropping. The three general video pages start from a product brief, a scene or a script. The remaining nine shortcuts open a specific model.
+
+| Image | Video |
+|---|---|
+| AI Image Generator with FLUX 3 Klein | FLUX 3 Max |
+| MiniMax H3 Image | MiniMax H3 Max |
+| Kling Image 4.0 | Grok Imagine Video 1.5 Lite |
+| MAI Image 2.7 | Seedance 2.0 and 2.5 |
+
+1. Choose an example or describe a shot. Add one PNG, JPEG or WebP up to 8 MiB and 24 megapixels for a reference operation. The Grok shortcut requires an image. Other video shortcuts offer a first frame in **Model options and cost estimate**.
+2. Pick an aspect ratio. Some models take it from the image. **Review in Playground** transfers the prompt, compatible fields and reference to the detailed form. The [catalog](../web/src/tools/generator-catalog.js) lists each text and reference endpoint.
+3. For fal, connect the runner, request a quote if needed, then approve the generation separately. Quotes can include the photo. **Stop tracking** ends polling. Open **Queue** to check or cancel the existing request.
+4. For photos, a ComfyUI checkpoint can also accept a reference. Replicate, ImagineArt and the procedural browser landscape take text. For video, browser caption export and local LTX use their own controls. **Prepare Colab notebook** transfers the prompt and a first-frame flag. Supply the image again in the notebook.
+
+The local and browser options use different models and can produce different results from the named service. The upscaler shows a comparison of a 160 × 200 sample against its 480 × 600 ONNX output. Press **Apply** to process the full photo using your chosen engine.
+
+## Compare models
+
+1. In `#models`, use **+ Compare** on two to four entries of the same supported task. Review the schemas, then **Compare in Sandbox**. A model’s Playground also provides **Open in Sandbox**.
+2. The task menu covers text-to-image, image editing, text-to-video and image-to-video. Choose up to four engines, one shared prompt, a ratio and one to four runs per engine. Each repeat advances the starting seed by one when the model accepts a seed. Select **Show Metadata** to inspect request information.
+3. Editing and image-to-video accept up to four PNG, JPEG or WebP inputs within 10 MiB combined. Each schema can impose tighter limits. ComfyUI uses a single image and its runner enforces an 8 MiB limit. Replicate and ImagineArt accept the prompt for a fixed image model. When an endpoint requires a custom field, use its full Playground.
+4. **Estimate cost** asks before sending the relevant inputs to fal. The app multiplies one complete USD estimate per endpoint by the repeat count. Unavailable prices keep the total unknown. Review [provider billing](https://fal.ai/docs/documentation/model-apis/pricing) before paying. A quote and a generation use separate confirmations.
+5. Results populate in sequence. Inspect an error on its own tile or reuse the configuration. **Stop remaining runs** prevents further submissions. Already submitted jobs may still run and incur charges. Check `#jobs` before retrying. Remote links can expire or block browser downloads.
+6. The latest twelve comparisons persist in IndexedDB, including prompts, references and result data or URLs. Remove private comparisons after use. Removing one does not erase a saved Asset or provider-side copy. Save an image to the editor or download media while available. Exported metadata can contain sensitive input text.
+
+The [public Sandbox](https://fal.ai/sandbox) informed the two-column comparison view and floating controls. Local history, charges, auth and the available models differ from a hosted account.
+
+## Build an image workflow
+
+Open `#workflows`. Start with **Campaign sizes** for a two-output browser example or **Photo treatment** to crop a saved image. Drag between compatible ports. Select a connection and press Delete to remove it. The board supports pan, fit, zoom, local save and typed JSON import and export.
+
+| Module group | Available nodes |
+|---|---|
+| Text | Prompt, Prompt suffix |
+| Sources and execution | Saved image, Landscape Studio, ComfyUI, fal model, Replicate, ImagineArt, Local endpoint |
+| Image changes | Crop, Extend, Upscale, Portrait cutout, Color grade |
+| Destination | Output with download and editor handoff |
+
+**Run workflow** executes the graph. **Run changes** uses cached outputs from the current session where inputs and upstream nodes have stayed the same. Changing a downstream color grade can reuse a paid image. Saved images and local endpoints refresh on each run because their underlying data can change. Review the pending paid steps before confirming. A failed step blocks dependent nodes. Independent branches can still finish. Stop does not revoke a job already sent.
+
+Exports store the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 image graph. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
+
+## Use a local agent
+
+Open **Resources → MCP** at `#connectors`. Choose **OpenFal** and enter the absolute path to `runtime/mcp.mjs`. Copy or download the JSON for a trusted stdio client. The file contains the Node command and script path. You can inspect example tool arguments without running them. Hosted setup links in the other tabs lead to external accounts. The [public MCP guide](https://fal.ai/mcp) is the reference for those links.
+
+- Run `npm ci --prefix runtime` from the repository root. Keep the web catalog in place. The local server’s `search_models` tool reads the bundled index without a key, a paid request or a running worker.
+- For generation, start the runner and provide its temporary token through the client's private `STUDIO_TOKEN` environment. See `#mcp` and [operator instructions](operator.md). Use `endpoints` to find local deployments, `submit` to enqueue a prompt and `result` to retrieve the job by ID.
+- A local client can access data exposed through its tools. Use a client you trust. Restart the runner to revoke a token. Do not send it to a hosted connector.
+
+## Replace an implementation
+
+| Boundary | Contract and tests |
+|---|---|
+| [Sandbox](../web/src/sandbox/index.js) | Inject an [engine](../web/src/sandbox/engine.js) with prepare, estimate and execute methods, or a [history store](../web/src/sandbox/history.js) with load, save and remove. [Browser checks](../tests/sandbox.spec.js) cover repeat, restore, consent, quotes and notebook handoff. |
+| [Workflow](../web/src/workflows/index.js) | [Drawflow](https://github.com/jerosoler/Drawflow) manages wires and placement. [Graph validation](../web/src/workflows/graph.js) defines types. Override a known [node](../web/src/workflows/nodes.js) with contract 1, a semantic version and a run function. The [scheduler](../web/src/workflows/execute.js) handles dependency order and caching. Run [branch and payment tests](../tests/workflows.spec.js) after changing modules. |
+| [Colab](../web/src/colab.js) | The bundled notebook defines model choices, files, terms and GPU estimates. Keep form parameters aligned with [the original notebook](../runtime/Studio-Colab.ipynb). PNG, JPEG and WebP results can be saved in Assets. MP4 playback lasts for this tab. Follow [Google's managed runtime rules](https://research.google.com/colaboratory/faq.html#disallowed-activities) and shut down the runtime after export. |
+| [MCP guide](../web/src/connectors/index.js) | Swap the public screen through [the router](../web/src/public-router.js). The [discovery tool](../runtime/control/discovery.mjs) registers independently of the local queue. A [stdio integration test](../runtime/tests/mcp.test.mjs) launches the server with the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk). |
+
+## Enlarge an image
+
+Use `#tools/image-upscaler` or an Upscale node in a workflow.
+
+| Selection | Execution | Restrictions |
+|---|---|---|
+| Browser resize, 2× through 4× | [Pica](https://github.com/nodeca/pica) | Conventional resampling. Up to 20 million output pixels. |
+| AI 3× | [ONNX Model Zoo Super Resolution](https://github.com/onnx/models/tree/main/validated/vision/super_resolution/sub_pixel_cnn_2016) with [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) | The first use loads a WebAssembly runtime and a 240 KB model from this site. The browser processes overlapping tiles and preserves the interpolated color and transparency. Use images under 2.2 MP and 2730 pixels on the longest edge. |
+| GPU 2× | [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) with local ComfyUI | [Install the optional 67 MB weights](../runtime/README.md#neural-upscaling). The runner checks the file digest before uploading the image to ComfyUI. Up to 8 MiB and 2.5 MP. |
+
+[Browser inference](../web/src/tools/super-resolution.js) and [local inference](../runtime/control/upscale.mjs) have separate implementations. A failure leaves the error visible, and never sends the image to a paid fallback. If changes to the browser model alter the scale or input dimensions, update the tile padding and tests in [tools.spec.js](../tests/tools.spec.js).
+
+## Make a video
+
+Start in `#tools/ai-video-generator`, `#tools/ugc` or `#tools/text-to-video`. All three share the Video prompt field. Choose one of the following actions.
+
+| Action | Inputs and result |
+|---|---|
+| Make a caption video in your browser | Use up to 12 lines of 160 characters each. Each line gets 2–5 seconds. Supply up to one photo per line, in order. Smaller sets repeat. Use JPEG, PNG or WebP up to 8 MiB and 24 megapixels per file. Choose a background, aspect and format. The [browser editor](../web/src/tools/clip.js) uses [Mediabunny](https://github.com/Vanilagy/mediabunny) and WebCodecs to encode 24 fps silent MP4 or WebM on this device. Availability depends on the browser codec. Save before navigating away. |
+| Run on my GPU | Use [the local setup guide](../runtime/README.md#local-video). Choose a prompt alone, a start frame or both endpoints. Confirm sending the prompt and frames only after checking the listed files. A ready inventory means that filenames and node types were found. Rendering may still require more memory or another model format. |
+| Prepare Google Colab notebook | The notebook builder receives the prompt and starting-image flag. Select your starting file in the notebook. No local file or second frame goes into the download. Run the notebook interactively and import the output. |
+| Review in Playground | Select a hosted endpoint, check its current schema, provide any required files and confirm the paid submission with your paired provider. The endpoint controls supported options. |
+
+The [tool screen](../web/src/tools/index.js) composes independent [browser](../web/src/tools/clip.js) and [local GPU](../web/src/tools/video.js) modules. The runner registers the [LTX adapter](../runtime/control/ltx/index.mjs) independently of the provider adapters. [Graph attribution and licenses](../runtime/control/ltx/NOTICE.md) accompany all three graphs. Tests cover [client actions](../tests/tools.spec.js) and [graph binding](../runtime/tests/local-video.test.mjs).

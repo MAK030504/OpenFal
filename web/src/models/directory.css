@@ -1,0 +1,343 @@
+#models {
+  padding: 32px 16px 80px;
+}
+#models .finder input {
+  margin: 0;
+  border: none;
+  flex: 1;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+}
+#models .finder span {
+  font-size: 24px;
+  transform: rotate(-45deg);
+}
+#models .model-shortcuts {
+  margin: 18px 0 34px;
+}
+.model-shortcuts,
+.lab-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.model-shortcuts {
+  font-size: 12px;
+}
+.model-shortcuts a {
+  border: 1px solid #e5e5e5;
+  border-radius: 3px;
+  padding: 0 5px;
+  line-height: 15px;
+  color: #262626;
+  text-decoration: none;
+  font-weight: 550;
+}
+.model-shortcuts a:nth-child(3n) {
+  color: #1d50a8;
+}
+.model-shortcuts a:first-child {
+  color: #225f23;
+}
+.model-shortcuts a:hover {
+  background: #f4f4f4;
+  border-color: #888;
+}
+.directory-grid {
+  display: grid;
+  grid-template-columns: minmax(210px, min(25%, 300px)) minmax(0, 1fr);
+  gap: 24px;
+  border-top: 1px solid #eee;
+  padding-top: 36px;
+}
+.directory-search {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: 4px;
+}
+.directory-search h2 {
+  order: -2;
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0 0 12px;
+}
+.directory-search button {
+  display: flex;
+  border: 0;
+  padding: 6px 9px;
+  justify-content: space-between;
+  font-weight: 450;
+  font-size: 14px;
+}
+.directory-search button[data-cap] {
+  order: -1;
+}
+.directory-search select,
+.directory-tools select {
+  border-radius: 4px;
+  height: 32px;
+  margin: 0;
+  padding: 0 10px;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+.directory-search a {
+  padding: 12px;
+}
+.directory-search select {
+  background: #f8f8f8;
+  border: 0;
+}
+.directory-tools,
+#models article > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.directory-tools {
+  margin: 0 0 14px;
+}
+.directory-tools span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #444;
+}
+.directory-tools button {
+  height: 30px;
+  padding: 4px 8px;
+}
+#models button[aria-pressed='true'] {
+  color: #5623cf;
+  background: #f2efff;
+  border-color: #c8b7ff;
+}
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+#models article {
+  min-width: 0;
+  padding: 0 0 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#models article > div {
+  margin: 0 14px;
+}
+#models article button {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+#models .modelcard {
+  gap: 8px;
+}
+#models .modelcard > :not(.model-cover) {
+  margin: 0 14px;
+}
+#models .modelcard strong,
+#collections .modelcard strong {
+  font-size: 15px;
+  font-weight: 550;
+}
+#models .modelcard small,
+#collections .modelcard small {
+  overflow-wrap: anywhere;
+  color: #555;
+}
+#models .directory-more {
+  display: block;
+  margin: 32px auto 0;
+}
+#collections .model-block,
+.lab-links {
+  margin-bottom: 52px;
+}
+#collections h2 {
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 30px;
+  letter-spacing: -0.025em;
+}
+#collections h2 a {
+  text-decoration: none;
+}
+#collections h2 a:hover {
+  text-decoration: underline;
+}
+#collections select {
+  width: auto;
+  height: 30px;
+  margin: 0;
+  font-size: 13px;
+  padding: 0 9px;
+}
+#collections .line {
+  margin: 0;
+}
+#collections .lab-links {
+  margin-top: 20px;
+}
+#collections p {
+  font-size: 16px;
+  color: #444;
+}
+.absent-model {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.model-cover {
+  isolation: isolate;
+  position: relative;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  margin-bottom: 7px;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 90% 30%, #a123ff, transparent 50%), linear-gradient(125deg, #ed5397, #322a7c);
+  color: white;
+  display: grid;
+  place-items: center;
+}
+.model-cover[data-kind*='image'] {
+  background:
+    radial-gradient(circle at 15% 92%, #2731d1, transparent 65%), linear-gradient(125deg, #9b00ff, #ff7155);
+}
+.model-cover[data-kind*='audio'],
+.model-cover[data-kind*='speech'] {
+  background: linear-gradient(155deg, #087c76, #1d3357);
+}
+.model-cover span {
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  font-size: 19px;
+  max-width: 85%;
+}
+.modelcard .model-cover img {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.12s;
+  background: transparent;
+}
+.result-grid[data-view='list'] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+#models .result-grid[data-view='list'] article {
+  padding: 10px;
+}
+#models .result-grid[data-view='list'] .modelcard {
+  grid-template-columns: minmax(80px, 20%) minmax(0, 1fr);
+}
+#models .result-grid[data-view='list'] .model-cover {
+  grid-row: 1/5;
+}
+@media (max-width: 1100px) {
+  .result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 730px) {
+  #models {
+    padding: 20px 0 72px;
+  }
+  .directory-grid {
+    display: block;
+    padding-top: 16px;
+  }
+  .directory-search {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .directory-search h2 {
+    flex-basis: 100%;
+    margin: 0;
+  }
+  .directory-search button {
+    padding: 4px 8px;
+    background: #f6f6f6;
+    font-size: 12px;
+  }
+  .directory-search button small {
+    display: none;
+  }
+  .directory-search a {
+    padding: 4px 8px;
+  }
+  .directory-search select {
+    flex: 1 1 42%;
+  }
+  .result-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .directory-tools span {
+    order: 3;
+    margin: 0;
+    width: 100%;
+  }
+  .directory-tools select {
+    flex: 1 1 36%;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  #collections h2 {
+    font-size: 19px;
+  }
+  #collections .line {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  #collections .model-block {
+    margin-bottom: 28px;
+  }
+  #collections p {
+    font-size: 13px;
+  }
+  #collections select {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .model-shortcuts a {
+    font-size: 11px;
+  }
+  #collections .modelcard strong {
+    font-size: 13px;
+  }
+}
+.schema-compare {
+  width: min(1200px, 94vw);
+  padding: 24px;
+  max-height: 90dvh;
+}
+.compare-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+  gap: 24px;
+  overflow-wrap: anywhere;
+}
+.compare-columns h4 {
+  margin: 20px 0 3px;
+}
+.compare-columns a {
+  margin-top: 20px;
+}
+#models dialog {
+  overflow: auto;
+}

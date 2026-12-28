@@ -1,0 +1,392 @@
+/* Independent decorative layers keep the heading and actions usable without video. */
+body.home #home::before {
+  left: 16px;
+  top: 94px;
+  bottom: 16px;
+  width: 7px;
+  background: linear-gradient(#fa90cd 17%, white 17% 24%, #125cf2 24%);
+}
+body.home #home h1 {
+  font-weight: 565;
+  letter-spacing: -0.063em;
+  color: #99edff;
+}
+body.home #home .welcome > div {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+body.home #home .welcome svg:first-child {
+  width: 48px;
+}
+body.home #home .welcome svg:nth-child(2) {
+  width: 37px;
+}
+body.home #home .welcome svg:last-child {
+  width: 44px;
+}
+body.home #home .bottom {
+  height: 44px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+#home .bottom span {
+  width: 20px;
+  height: 20px;
+  background: conic-gradient(from 65deg, #c315a1, #325af8, #99edff, #950a51, #c315a1);
+  border-radius: 50% 40%;
+  transform: rotate(-20deg);
+  box-shadow: inset 1px 1px 4px #231d52;
+}
+body.home #home .collage .fal-image {
+  background:
+    radial-gradient(ellipse at 90% 88%, #fff 0 4%, transparent 13%),
+    radial-gradient(ellipse 54% 26% at 78% 84%, #eee58e, transparent 74%),
+    linear-gradient(33deg, #166652, #689077 32%, #c4bbe7 50%);
+  overflow: hidden;
+}
+body.home #home .collage .fal-image:after {
+  content: '';
+  position: absolute;
+  inset: -35%;
+  background:
+    radial-gradient(ellipse at 39% 28%, #862794 0 8%, transparent 18%),
+    repeating-linear-gradient(107deg, transparent 0 3px, #fff1 4px 5px);
+  mix-blend-mode: soft-light;
+}
+#home .fal-image:nth-child(1) {
+  top: 7%;
+  left: 33.3%;
+  width: 17.2%;
+  height: 17%;
+  transform: rotate(0.2deg);
+}
+#home .fal-image:nth-child(2) {
+  top: 17%;
+  right: 7.9%;
+  width: 9.4%;
+  height: 32.6%;
+}
+#home .fal-image:nth-child(3) {
+  bottom: -3%;
+  right: 27.4%;
+  width: 9.4%;
+  height: 16.9%;
+}
+body.home #home .collage b {
+  top: -5.2%;
+  left: 28.5%;
+  height: 9.5%;
+  width: 23%;
+  transform: rotate(-26deg);
+  background: #ff9acf;
+}
+body.home #home .collage b:after {
+  display: block;
+  transform: rotate(46deg);
+  left: -14%;
+  top: 97%;
+  width: 100%;
+  height: 100%;
+}
+body.home #home .collage i {
+  top: -3%;
+  height: 32%;
+  width: 27.7%;
+  left: 61.5%;
+  transform: none;
+  border-radius: 0;
+  clip-path: polygon(
+    0 16%,
+    5% 16%,
+    5% 12%,
+    12% 12%,
+    12% 0,
+    28% 0,
+    28% 12%,
+    20% 12%,
+    20% 20%,
+    29% 20%,
+    29% 14%,
+    38% 14%,
+    38% 0,
+    82% 0,
+    82% 22%,
+    100% 22%,
+    100% 40%,
+    72% 40%,
+    72% 47%,
+    78% 47%,
+    78% 54%,
+    84% 54%,
+    84% 69%,
+    74% 69%,
+    74% 64%,
+    68% 64%,
+    68% 59%,
+    62% 59%,
+    62% 74%,
+    53% 74%,
+    53% 52%,
+    32% 52%,
+    32% 62%,
+    38% 62%,
+    38% 71%,
+    45% 71%,
+    45% 81%,
+    57% 81%,
+    57% 91%,
+    60% 91%,
+    60% 100%,
+    49% 100%,
+    49% 95%,
+    38% 95%,
+    38% 88%,
+    27% 88%,
+    27% 81%,
+    10% 81%,
+    10% 89%,
+    0 89%,
+    0 80%,
+    8% 80%,
+    8% 71%,
+    14% 71%,
+    14% 64%,
+    7% 64%,
+    7% 55%,
+    3% 55%,
+    3% 39%,
+    0 39%
+  );
+  background:
+    radial-gradient(#adff00 3px, transparent 3.4px) 0 0 / 12px 12px,
+    radial-gradient(#adff00 2.5px, #55b2ef 3px) 6px 6px / 12px 12px;
+}
+#home .collage .fal-pointer {
+  right: 11.5%;
+  top: 69.4%;
+  width: 22.6%;
+  height: 10%;
+  background: #fff;
+  transform: rotate(1deg);
+  border-radius: 99px;
+}
+.fal-pointer:before,
+.fal-pointer:after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 100%;
+  height: 100%;
+  border-radius: 99px;
+  background: #125cf2;
+  transform-origin: 87.5% 50%;
+  transform: rotate(40deg);
+}
+.fal-pointer:after {
+  transform: rotate(-40deg);
+}
+#home .collage canvas {
+  z-index: -1;
+  bottom: -2%;
+  width: 67.5%;
+}
+body.home .fal-nav .fal-wordmark {
+  width: 140px;
+  height: 68px;
+  display: grid;
+  place-content: center;
+}
+.fal-nav .fal-wordmark img {
+  width: 122px;
+}
+.fal-nav .fal-actions {
+  gap: 6px;
+}
+.fal-nav .fal-actions > * {
+  min-width: 128px;
+  text-align: center;
+}
+.fal-nav .fal-actions button {
+  background: #e5ece7;
+}
+.fal-band {
+  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
+}
+.fal-band > div {
+  display: flex;
+  gap: 58px;
+  align-items: center;
+  width: max-content;
+}
+.fal-band > div span {
+  display: inline-block;
+  min-width: 148px;
+  text-align: center;
+}
+.fal-band > div span:nth-child(3n + 2) {
+  font-weight: 550;
+  font-family: Georgia, serif;
+  font-style: italic;
+}
+.fal-band > div span:nth-child(3n) {
+  letter-spacing: -0.07em;
+  font-weight: 800;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fal-band > div {
+    animation: move-partners 45s linear infinite;
+  }
+  .fal-band:hover > div {
+    animation-play-state: paused;
+  }
+  .fal-image:after {
+    animation: shift-hues 14s ease-in-out infinite alternate;
+  }
+  .fal-pointer {
+    animation: float-arrow 9s ease-in-out infinite alternate;
+  }
+}
+@keyframes move-partners {
+  to {
+    transform: translateX(calc(-50% - 29px));
+  }
+}
+@keyframes shift-hues {
+  to {
+    transform: rotate(-30deg) translateY(10%);
+    filter: hue-rotate(100deg);
+  }
+}
+@keyframes float-arrow {
+  to {
+    transform: translate(8%, -6%) rotate(-4deg);
+  }
+}
+@media (max-width: 960px) {
+  body.home .fal-nav .fal-wordmark {
+    width: 86px;
+    height: 42px;
+  }
+  .fal-nav .fal-wordmark img {
+    width: 74px;
+  }
+}
+@media (max-width: 680px) {
+  #home .collage .fal-pointer {
+    display: none;
+  }
+  #home .fal-image:nth-child(1) {
+    left: 33%;
+    width: 36%;
+    height: 15%;
+  }
+  #home .fal-image:nth-child(2) {
+    height: 13%;
+    width: 16%;
+    top: 11%;
+  }
+  #home .fal-image:nth-child(3) {
+    display: none;
+  }
+  body.home #home .collage b {
+    top: 6%;
+    left: 46%;
+    width: 37%;
+    height: 6%;
+  }
+  body.home #home .welcome > div {
+    gap: 4px;
+  }
+  .fal-band > div {
+    gap: 28px;
+  }
+  .fal-band > div span {
+    min-width: 112px;
+  }
+}
+body.home #home h1 {
+  font-size: clamp(50px, 5.625vw, 100px);
+  line-height: 0.9;
+  letter-spacing: -0.064em;
+}
+body.home #home .welcome svg {
+  height: 32px;
+}
+.fal-nav #fal-links {
+  font-size: 13.7px;
+}
+.fal-nav #fal-links details div {
+  max-height: calc(100dvh - 88px);
+  overflow: auto;
+}
+@media (max-width: 680px) {
+  body.home #home {
+    min-height: 702px;
+  }
+  body.home #home h1 {
+    font-size: min(12.31vw, 52px);
+    line-height: 0.9;
+    margin-bottom: 32px;
+  }
+  body.home #home .welcome {
+    transform: translateY(-3px);
+  }
+  body.home #home .welcome p {
+    font-size: 17px;
+    max-width: 300px;
+    margin-bottom: 24px;
+  }
+  body.home #home .welcome a {
+    height: 42px;
+    margin: 12px 0;
+  }
+  body.home #home .welcome > div {
+    gap: 9px;
+  }
+  body.home #home .collage canvas {
+    width: 105%;
+    height: 186px;
+    right: -4%;
+  }
+  body.home #home .collage b {
+    background: #4ab6fb;
+    transform: rotate(45deg);
+    top: 14%;
+    left: 57%;
+    width: 35%;
+    height: 6%;
+  }
+  body.home #home .collage b:after {
+    transform: rotate(-85deg);
+    top: 12%;
+    left: 1%;
+  }
+  body.home #home .collage .fal-image:nth-child(1) {
+    transform: rotate(-6deg) skewY(-4deg);
+    top: 5.6%;
+    left: 35%;
+    width: 37%;
+    height: 14.5%;
+  }
+  body.home #home .collage .fal-image:nth-child(2) {
+    top: 14%;
+    right: 5%;
+    width: 24%;
+    height: 15%;
+  }
+  body.home .fal-nav .fal-menu {
+    height: 25px;
+    width: 25px;
+    padding: 0;
+    font-size: 16px;
+  }
+}
+@media (max-width: 680px) {
+  body.home #home .welcome {
+    transform: translateY(6px);
+  }
+}

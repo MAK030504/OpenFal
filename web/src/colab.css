@@ -1,0 +1,77 @@
+#colab {
+  max-width: 1060px;
+  margin: 40px auto 72px;
+}
+.cb-heading {
+  margin: 32px auto;
+}
+.cb-heading h1 {
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 540;
+  letter-spacing: -0.04em;
+  margin: 16px 0 8px;
+}
+.cb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.cb-grid > *,
+.cb-hardware {
+  border-radius: 6px;
+  border: 1px solid #dedede;
+  padding: 24px;
+  min-width: 0;
+}
+.cb-grid :is(p, label, ol, h2, small) {
+  display: block;
+  margin: 14px 0;
+}
+.cb-grid h2 {
+  font-size: 18px;
+  font-weight: 580;
+  letter-spacing: -0.025em;
+}
+.cb-grid :is(video, input[type='file']) {
+  max-width: 100%;
+  margin: 8px 0;
+}
+.cb-grid label input[type='checkbox'] {
+  width: auto;
+}
+.cb-grid input,
+.cb-grid select {
+  display: block;
+  width: 100%;
+}
+.cb-grid li {
+  padding: 4px;
+}
+.cb-hardware {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  background: #f7f7f7;
+  padding: 16px;
+}
+.cb-hardware b {
+  display: block;
+  font-size: 22px;
+  font-weight: 550;
+}
+#colab [role='status'] {
+  background: #f0ecff;
+  padding: 12px;
+  margin-top: 14px;
+}
+#colab [role='status']:empty {
+  display: none;
+}
+@media (max-width: 720px) {
+  .cb-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cb-grid > * {
+    padding: 16px;
+  }
+}

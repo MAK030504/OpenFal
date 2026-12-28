@@ -1,0 +1,31 @@
+{
+  "name": "openfal-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "vite web --host 127.0.0.1",
+    "build": "vite build web --base=./ --outDir ../dist --emptyOutDir",
+    "test": "npm run build && playwright test",
+    "preview": "vite preview web --outDir ../dist --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.1",
+    "@mediapipe/tasks-vision": "1.5.0",
+    "chart.js": "4.6.4",
+    "dexie": "4.4.7",
+    "drawflow": "0.0.60",
+    "embla-carousel": "8.6.0",
+    "fflate": "0.8.4",
+    "lit-html": "3.3.3",
+    "lucide": "1.96.0",
+    "mediabunny": "1.66.8",
+    "onnxruntime-web": "1.31.1",
+    "pica": "10.0.3",
+    "simplex-noise": "4.0.3",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "vite": "8.4.6"
+  }
+}

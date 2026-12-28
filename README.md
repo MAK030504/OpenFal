@@ -5,104 +5,173 @@
   </picture>
 </p>
 
-<h1 align="center">OpenFal: The Free, Open-Source Alternative to fal.ai</h1>
+<h1 align="center">OpenFal</h1>
 
 <div align="center">
 
-[![100% Free Forever](https://img.shields.io/badge/Markup-%240_Forever-ADFF00?style=flat-square&labelColor=403700)](#openfal-vs-falai-why-pay-cloud-markup)
+[![Zero markup](https://img.shields.io/badge/Markup-%240-ADFF00?style=flat-square&labelColor=403700)](#provider-keys)
 [![Open Source Apache-2.0](https://img.shields.io/badge/Open_Source-Apache_2.0-99EDFF?style=flat-square&labelColor=403700)](LICENSE)
-[![Your Own GPUs or Any API](https://img.shields.io/badge/Run-Your_GPUs_%7C_Any_API_Key-FFC4D8?style=flat-square&labelColor=403700)](#run-on-your-own-gpus-for-free-or-route-to-any-cloud-api)
-[![Building in the Open](https://img.shields.io/badge/Status-Building_v1_in_Public-FFFFFF?style=flat-square&labelColor=403700)](#get-notified-when-v1-drops)
+[![Local GPU or provider key](https://img.shields.io/badge/Run-Local_GPU_%7C_BYOK-FFC4D8?style=flat-square&labelColor=403700)](#local-ai-with-comfyui)
+[![Public preview](https://img.shields.io/badge/Status-Public_preview-FFFFFF?style=flat-square&labelColor=403700)](#roadmap)
 [![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
 
 </div>
 
 <p align="center">
-  <strong>The entire fal.ai generative media cloud stack, open-sourced and completely free.</strong><br>
-  Run AI image, video, speech, music, and 3D models through one unified API, fast real-time endpoints, durable queues, and chained workflows. Host it on your own GPUs at $0 markup or plug in any cloud API key.
+  <strong>An open-source model catalog and playground for your GPU or provider keys.</strong><br>
+  OpenFal checks your GPU, memory and free disk space, recommends a Stable Diffusion model and verifies the download before installation.
 </p>
 
 <p align="center">
-  <a href="#the-whole-falai-platform-open-sourced"><strong>Full Platform Vision</strong></a> ·
-  <a href="#how-openfal-works">How It Works</a> ·
-  <a href="#openfal-vs-falai-why-pay-cloud-markup">Free vs. Paid</a> ·
-  <a href="#get-notified-when-v1-drops">Follow Launch</a> ·
-  <a href="#faq">FAQ</a>
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#automatic-model-selection">Model selection</a> ·
+  <a href="runtime/README.md">Runner guide</a> ·
+  <a href="#roadmap">Roadmap</a>
 </p>
 
-<p align="center">
-  <img src="docs/brand/hero-banner.webp" alt="OpenFal: The entire AI media cloud, open-sourced. 100% free, $0 markup, your own GPUs or any API, image, video, audio, and 3D." width="100%">
-</p>
+[![The OpenFal homepage, with Explore and Playground](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
 
-> [!NOTE]
-> **Building v1 in public:** OpenFal is actively being designed and built in the open by [ImagineArt](https://oss.imagine.art). There is no server or SDK package to install yet. Click **Watch → Custom → Releases** at the top right for launch alerts, or [suggest the models and GPUs you want supported first](https://github.com/imagine-art/OpenFal/issues/new).
+**Try it with a single photo.** Open **Products → Free tools → Image Upscaler**. Drag the divider to compare the sample, then drop your photo, choose **3× · Browser AI** and download the PNG. The model runs on your device. You can also use a local GPU, prepare a Google Colab notebook or connect your own provider key.
 
----
+| Search 1,502 model entries | Compare an image before and after upscaling |
+|---|---|
+| [![Model search with category filters and comparison controls](docs/screens/preview/models-1440.jpg)](docs/model-modules.md) | [![Original and enhanced portrait with a draggable divider](docs/screens/preview/tools-image-upscaler-1440.jpg)](docs/creator-workflows.md#enlarge-an-image) |
+| **Connect a prompt, model and output** | **Take an endpoint into your own app** |
+| [![Workflow canvas with three connected nodes](docs/screens/preview/workflows-1440.jpg)](docs/creator-workflows.md) | [![API guide with a first request, queue and schema navigation](docs/screens/preview/detail-fal-ai-2Fflux-2Fschnell-api-1440.jpg)](docs/model-modules.md) |
 
-## The Whole fal.ai Platform, Open-Sourced
+[Browse all 115 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
 
-Teams and creative apps use fal.ai as their generative media engine for 1,500+ image, video, audio, and 3D models, sub-second real-time endpoints, durable async video queues, custom GPU containers, LoRA training, and chained workflows. **OpenFal is open-sourcing that entire generative media stack so you own the infrastructure for free:**
+## Quick start
 
-- **One Unified API for Image, Video, Audio & 3D:** Call open models (FLUX, Wan, Whisper, Kokoro, Trellis) and hosted models (Kling, Seedance, Veo, MiniMax) through one clean interface.
-- **Built for Long Video Renders & Safe Retries:** Submit a job, disconnect, and pick up your finished video by job ID or webhook. If a connection drops and retries, OpenFal checks the original job first so you are never billed twice.
-- **Fast Real-Time Inference:** Designed for low-latency live generation that powers interactive creative tools, canvases, and apps.
-- **Self-Hosted GPU Workers:** Run your own NVIDIA or Apple Silicon GPUs (ComfyUI, Diffusers, custom Python containers, LoRAs) with zero cloud markup.
-- **Multi-Model Workflows & Provider Routing:** Chain image generation into upscaling, video, and audio in one flow, and mix local GPUs with any hosted API key seamlessly.
-- **CLI & AI Agent (MCP) Ready:** Trigger media pipelines from your app, terminal, or AI coding agents like Claude, Cursor, and Codex.
+Use Node.js 22.23 or newer on the 22.x line. From the repository root, run the following commands.
 
----
+```sh
+npm ci
+npm start
+```
 
-## How OpenFal Works
+Open the local URL printed by Vite and select **Playground**. In **Landscape Studio**, choose **Try an example**, adjust the seed and aspect ratio, then press **Run**. This procedural graphics demo runs entirely in the browser without AI, credentials or a GPU. Use **Request** to inspect parameters and **Download** to save an image. **History** keeps the last 12 runs in this tab until reload.
 
-<p align="center">
-  <img src="docs/brand/how-it-works.webp" alt="OpenFal: One platform, every model, zero markup. Image, Video, Audio and 3D into OpenFal Unified Queue and Workflows, dispatched to Your Own GPUs ($0 forever) or Any Cloud API." width="100%">
-</p>
+For AI generation, use **Explore** or **Switch model** to choose ComfyUI, fal.ai, Replicate or ImagineArt. All four use the local runner.
 
-1. **Send one request** for any image, video, voice, music, or 3D generation.
-2. **OpenFal queues and tracks it safely**, returning a job ID immediately and handling retries without duplicate billing.
-3. **Run it where you want:** privately on your own GPUs for free, or through any hosted provider using your own API key.
+## Image and video tools
 
----
+The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editing, caption videos and nine image and video generators. Try a prompt, add a reference, then choose **Review in Playground** to see the exact model input. You can request a quote before you approve generation. Hosted models may cost money, including those with “free” in their page address.
 
-## OpenFal vs. fal.ai: Why Pay Cloud Markup?
+### Browser tools
 
-| Feature | fal.ai (Closed Cloud) | **OpenFal (Free & Open Source)** |
-| :--- | :--- | :--- |
-| **Platform markup** | Pay-per-output cloud pricing & ~$4.50+/hr serverless H100 billing | **$0 platform markup forever** (Apache-2.0) |
-| **Run on your own GPUs** | Proprietary hosted fleet only | **Self-host on your own local or rented GPUs at raw hardware cost** |
-| **Bring any provider API** | Locked to fal.ai catalog & billing | **Route to ImagineArt, Replicate, OpenAI, or any custom endpoint** |
-| **Privacy & data control** | Prompts & media pass through third-party cloud | **Keep private assets, custom LoRAs, and weights on your own servers** |
-| **Full ownership** | Closed source infrastructure | **100% open source. Fork, audit, and deploy anywhere** |
+Open **Products → Free tools** to remove a portrait background, enlarge a picture, expand a canvas or crop to a precise size. **Image Upscaler → 3× · Browser AI** runs a neural model on your device with no account or API key. For **2× · Real-ESRGAN on local GPU**, follow the [ComfyUI upscaler setup](runtime/README.md#neural-upscaling). Pica remains available for conventional resizing. Drop a JPEG, PNG or WebP. Compare your edit with the original, download a PNG or save a copy in Assets. The portrait tool downloads a MediaPipe model on first use.
 
----
+**Turn a script into a clip on your device.** Open **Free tools → Text to Video**, write one line per scene, then choose **Make a caption video in your browser**. Add photos or use a graphic backdrop. Export a silent MP4 or WebM with no key or model download. For generated video, [choose local LTX, an interactive Google Colab notebook or a hosted model](docs/creator-workflows.md#make-a-video). The local path checks your ComfyUI installation before sending any frames.
 
-## Run on Your Own GPUs for Free, or Route to Any Cloud API
+## Local console
 
-| Mode | How It Works | Cost |
-| :--- | :--- | :--- |
-| **On Your Own GPUs** | Self-host open image, video, speech, music, and 3D models privately on your own hardware or GPU cluster. | **100% Free** |
-| **With Any API Key** | Burst to top commercial models (ImagineArt, Kling, Seedance, Replicate, OpenAI) using your own keys with zero extra fees. | **Pay only raw provider cost** |
+Open **Products → Dashboard** or append `#dashboard` to your studio URL. Deploy a local CPU or ComfyUI endpoint, roll back revisions, queue a job and save its output to Assets. The [operator guide](docs/operator.md) maps all 16 console screens, dependencies, storage and optional MCP and webhook settings. The dashboard, assets and project history persist in this browser until deleted. Spending locks use local estimates only. Use the [local queue API](docs/operator.md#queue-http-interface) from Node.js to submit, poll, retrieve or cancel work on this computer.
 
----
+## Public tools
 
-## Get Notified When v1 Drops
+Use **Products → Worlds** to upload a panorama, rotate the camera and save a view in Assets. The public serverless overview opens the deployment console. Pricing has a GPU-hour calculator and a separate per-output estimate. See the [public page review](docs/verification.md#public-pages-and-lower-homepage) for the scope and data sources.
 
-- Click **Watch → Custom → Releases** at the top of this repo so GitHub alerts you when v1 releases.
-- [Open an issue with the model, GPU setup, or provider you want supported first](https://github.com/imagine-art/OpenFal/issues/new).
-- Join the builder community in the [ImagineArt Discord](https://discord.gg/ETFn9MzWvG).
+## Explore and run hosted models
 
----
+**Explore** has 32 collections and 22 model labs. **View all models** searches 1,502 active entries from the [public fal catalog](https://api.fal.ai/v1/models?limit=100) captured on 28 December 2026. Filter by capability, category, tag, license or type. Save favorites locally and compare up to four published schemas. The site loads thumbnails and schemas from the provider. The bundled index supports local search. The explicit online search button sends your query to fal. [Refresh or replace the index](docs/model-modules.md#search-and-collections).
 
-## FAQ
+- **Playground** reads the live OpenAPI schema. Focus the result, inspect inputs and outputs, transfer compatible fields to a related model or choose **Estimate cost** before submission. The first image is a labeled catalog preview. Enter required fields, attach files or use JSON for nested objects. Supported URL fields accept up to 10 MiB of files combined. Files are uploaded on confirmed submission. Start the runner with `FAL_KEY` to submit paid work. Review endpoint pricing and each request before submitting.
+- **API** shows first requests, queue steps and nested schema types in JavaScript, Python and cURL. Download the input and output definitions as JSON or use **llms.txt** to share a public endpoint summary without your draft. **Examples** shows sample inputs where available. **MCP** links to hosted setup instructions.
+- **Queue** polls submitted fal requests, retrieves results and requests cancellation. After reload, pair again and pick a recent request to recover it without another submission. You can also enter the endpoint and ID. Cancellation may arrive after processing starts and cannot guarantee a refund.
+- **Sandbox** runs up to four compatible models on one prompt, with up to four repeats each. Compare image or video results, inspect metadata and reuse settings. Confirm a fal estimate separately from generation. The last twelve comparisons, including references, stay in this browser until removed or displaced.
+- **Resources → MCP** prepares a local client configuration. Search the bundled catalog from your agent without a provider key, then pair the runner to use local deployments. See the [connection guide](docs/creator-workflows.md#use-a-local-agent).
 
-**Is OpenFal completely free to self-host?**
-Yes. OpenFal is 100% open source under Apache-2.0. You can run it on your own GPUs or servers forever with zero licensing fees or per-generation markup.
+The hosted catalog covers multiple media types. Custom widgets, file arrays, special output formats and model-specific defaults vary. Validate the exact schema before running. No paid endpoint was called during browser verification.
 
-**Can OpenFal replace fal.ai for image, video, and audio apps?**
-Yes. OpenFal is designed to provide the full generative media stack: one unified API, durable queues with retry safety, real-time generation, custom model hosting, and multi-model workflows.
+## Local AI with ComfyUI
 
-**Can I mix local GPUs and hosted cloud APIs together?**
-Yes. You can run open models like FLUX or Whisper free on your own GPU while routing commercial video models through your own provider API keys in the exact same gateway.
+1. Install and start [ComfyUI](https://github.com/Comfy-Org/ComfyUI). The default address is `http://127.0.0.1:8188`.
+2. In another terminal at the repository root, install the runner dependencies once and start it. Replace the sample path with the directory containing `models/checkpoints`.
+
+   ```sh
+   npm ci --prefix runtime --ignore-scripts
+   COMFYUI_DIR="/path/to/ComfyUI" node runtime/server.mjs
+   ```
+
+3. Choose **Connect runner** and paste the temporary pairing token printed in that terminal. The token stays in memory. Stopping the runner revokes it.
+4. Open **Compute → Test ComfyUI** to verify a round trip with no model download. Review the recommendation or choose an installed checkpoint. Select **Open ComfyUI model**, enter a prompt and run. For image-to-image, attach a PNG, JPEG or WebP up to 8 MiB and adjust denoise strength.
+
+### Automatic model selection
+
+The [picker](runtime/models.mjs) checks the reported GPU, system memory and free disk space in the checkpoint folder. It prefers a compatible catalog model already visible in ComfyUI, then tries SDXL and SD 1.5 in order. These are screening thresholds. Memory use varies with image dimensions and other workloads.
+
+| Model | Dedicated GPU | Apple unified memory | Free disk for new install |
+|---|---|---|---|
+| [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | 8 GiB VRAM and 8 GiB RAM | 24 GiB | 8 GB |
+| [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | 4 GiB VRAM and 8 GiB RAM | 16 GiB | 6 GB |
+
+**You approve the download.** Review the model card, license and size, tick the acceptance box and choose **Install checkpoint**. The runner downloads a pinned Hugging Face revision to a temporary file. It verifies the byte count and SHA-256 digest before placing the checkpoint in ComfyUI, leaves existing files intact and removes incomplete downloads.
+
+Once ComfyUI reports the recommended file, the playground selects it. Restart ComfyUI and choose **Refresh** in the runner panel if needed. If no model fits, the panel explains why. If disk space is unknown, set `COMFYUI_DIR` and restart the runner.
+
+### Google Colab
+
+Open **Products → Google Colab** or follow the link from Sandbox. Choose a model, check its estimated memory and file sizes, then download a notebook with your prompt. Alternatively, use the [blank notebook](runtime/Studio-Colab.ipynb). Upload it to [Google Colab](https://colab.research.google.com/), review the terms, run the cells and download the result. Import an image into Assets or preview a video in the same tab. GPU availability varies. See the [notebook guide](runtime/README.md#google-gpu).
+
+## Provider keys
+
+Cloud text-to-image works without ComfyUI. Set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Connect runner**. Keep provider keys out of the browser, repository and Pages build.
+
+| Provider | Runner environment variable | Image model |
+|---|---|---|
+| fal.ai | `FAL_KEY` | FLUX.1 Schnell |
+| Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell |
+| ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 |
+
+**Run with provider key** sends your prompt to the selected provider. Its fees and data policies apply. OpenFal adds no markup. Check provider history before retrying a timed-out request.
+
+### Local API
+
+The [runner guide](runtime/README.md) covers setup and troubleshooting. The local service exposes `GET /status`, `POST /upscale`, `POST /local-video`, `POST /check-comfy`, `POST /install` and `POST /generate`. With the temporary pairing token in a shell variable named `OPENFAL_TOKEN`, check the hardware and available models without generating an image.
+
+```sh
+curl -H "Authorization: Bearer $OPENFAL_TOKEN" http://127.0.0.1:8789/status
+```
+
+For generation, inspect **Request** and POST the JSON to `http://127.0.0.1:8789/generate` using the same authorization header and `Content-Type: application/json`. Replace any image placeholder with a data URL. Success returns an `image` data URL. The image runner processes one generation at a time. Hosted catalog requests use a separate authenticated `POST /inference` route with `endpoint`, `action` and either `input` for submission or `requestId` for status, result or cancellation. It uses the [official fal JS client](https://github.com/fal-ai/fal-js).
+
+## GitHub Pages and tests
+
+`npm run build` creates the static site in `dist/`. Preview it with `npm run preview`. To publish your own copy, choose **GitHub Actions** under **Settings → Pages** and use the [Pages workflow](.github/workflows/pages.yml) on `main`. Pages serves the browser UI. GPU execution, downloads and provider requests use the local runner. For a fork, set `STUDIO_ORIGIN` to your trusted Pages origin without its path. If the browser blocks local access, use `npm start` locally.
+
+```sh
+npm ci --prefix runtime
+npx playwright install chromium
+npm test
+node --test tests/*.unit.mjs
+npm test --prefix runtime
+```
+
+Browser tests cover local rendering and real runner pairing. They simulate checkpoint downloads, GPU results and paid provider calls.
+
+## Replacing modules and checking screens
+
+[Desktop and mobile captures](docs/local-screen-check.md) show the static build loaded under a project path. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
+
+The [model catalog, schemas, request operations and API reference](docs/model-modules.md) use separate contracts. The [homepage](web/src/landing.js) accepts an injected carousel, model list and runner callback. [Embla](https://github.com/davidjerleke/embla-carousel) handles horizontal browsing.
+
+Open **Products → Workflows** to connect 15 interchangeable node types. Try **Campaign sizes** to make two formats from one render. Change a crop or color grade and choose **Run changes** to reuse unchanged upstream results in this session. [See controls, costs, storage and module boundaries](docs/creator-workflows.md). [Drawflow](https://github.com/jerosoler/Drawflow) handles graph editing. The [workflow planner](web/src/workflows/graph.js) checks inputs and connections before running. Graphs use the local OpenFal format.
+
+See [desktop and mobile verification](docs/verification.md).
+
+The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback. The [public screen inventory](docs/public-screen-inventory.md) records measured layouts, visible controls and unverified destinations.
+
+## Roadmap
+
+The hosted queue relies on fal. The local SQLite queue runs versioned CPU and ComfyUI configurations. Distributed deployment, full SDK compatibility, realtime inference, arbitrary hosted workflow chains, local training and general audio and 3D model support remain future work. The local video path supports three fixed LTX workflows and requires separately licensed weights. See the [screen and test report](docs/verification.md) for observed differences.
+
+- [Reuse plan](docs/reuse-research.md) maps the broader platform to candidate components and unresolved gaps.
+- [Source inventory](docs/reuse-sources.md) lists repositories and public reference material.
+- [Screen map](docs/screen-map.md) separates observed screens from proposed interactions.
+- [Runtime options](docs/runtime-options.md) compares hardware and future hosting options, including interactive Colab experiments.
+
+OpenFal code is available under [Apache-2.0](LICENSE). [Bundled dependencies](web/public/third-party-notices.txt), ComfyUI and model weights retain their respective terms.
 
 ---
 

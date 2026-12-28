@@ -1,0 +1,329 @@
+#detail .pg-sample {
+  position: relative;
+  max-width: min(100%, 459px);
+  aspect-ratio: 4/3;
+  margin: 16px auto;
+  background: #eee;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.pg-sample img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pg-sample figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  color: #333;
+  background: #fffe;
+  padding: 4px 8px;
+  font-size: 11px;
+  border-radius: 3px;
+}
+.pg-price,
+.pg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  min-width: 0;
+}
+.pg-price {
+  margin: 16px -16px 0;
+  padding: 8px 16px;
+  background: #f7f7f7;
+  border-top: 1px solid #ddd;
+}
+.pg-price span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.pg-price button,
+.pg-row button {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  height: 32px;
+}
+.pg-price button:hover,
+.pg-row button:hover,
+.pg-row button[aria-pressed='true'] {
+  background: #e9e9e9;
+}
+#detail .pg-overview {
+  grid-column: 2;
+  min-width: 0;
+  padding: 0 0 36px;
+}
+.pg-row a {
+  margin-left: auto;
+  text-decoration: none;
+  color: inherit;
+}
+.pg-overview h2 {
+  font-size: 22px;
+  margin: 30px 0 12px;
+}
+.pg-overview dl {
+  padding-top: 16px;
+}
+.pg-overview dt {
+  font: 600 13px monospace;
+}
+.pg-overview dd,
+.pg-overview p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 8px 0 18px;
+  overflow-wrap: anywhere;
+}
+.pg-related {
+  margin-top: 18px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 30%;
+  overflow: auto;
+  gap: 16px;
+  scroll-snap-type: x mandatory;
+}
+.pg-related button {
+  display: block;
+  scroll-snap-align: start;
+  height: auto;
+  padding: 0;
+  text-align: left;
+  border: none;
+  background: none;
+  min-width: 0;
+}
+.pg-related img {
+  width: 100%;
+  aspect-ratio: 1.45;
+  object-fit: cover;
+  border-radius: 4px;
+  background: #eee;
+}
+.pg-related strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 6px 0;
+}
+.pg-related button:hover strong {
+  text-decoration: underline;
+}
+#detail .pg-license {
+  font-size: 11px;
+  background: #e3f7e0;
+  padding: 2px 5px;
+  border: 0;
+}
+#detail .pg-toggle {
+  margin-left: auto;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+#detail .pg-toggle[aria-pressed='true'] {
+  background: #ececec;
+}
+@media (min-width: 981px) {
+  #detail .endpoint h1 {
+    font-size: 19px;
+    line-height: 30px;
+    color: #777;
+  }
+  #detail .endpoint h1 strong {
+    color: #222;
+  }
+  #detail .endpoint h1 svg {
+    height: 26px;
+    width: 26px;
+    padding: 4px;
+  }
+  #detail .endpoint select {
+    max-width: 162px !important;
+    height: 28px;
+    padding: 3px 6px;
+    font-size: 12px;
+  }
+  #detail .endpoint .onboard {
+    background: #202020;
+    color: white;
+  }
+  #detail:has(.workspace) > p {
+    display: none;
+  }
+  #detail .tabs {
+    margin: 9px -16px 0;
+    align-items: center;
+  }
+  #detail .tabs .button {
+    align-self: center;
+  }
+  #detail #remoteBody.workspace {
+    grid-template-columns: minmax(320px, 32%) minmax(0, 1fr);
+    gap: 24px 20px;
+    background: #f5f5f5;
+    padding: 16px;
+    margin: 0 -16px;
+    min-height: calc(100vh - 176px);
+  }
+  #detail #remoteBody.workspace .remoteForm {
+    grid-column: 1;
+    grid-row: 1/3;
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 210px);
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+  }
+  #detail #remoteBody.workspace .remoteResult {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: clamp(390px, 53.6vh, 650px);
+  }
+  #detail #remoteBody.workspace :is(.remoteForm, .remoteResult) {
+    background: white;
+    padding-top: 0;
+  }
+  #detail #remoteBody.workspace .line {
+    margin: 0 -16px;
+    min-height: 48px;
+    padding: 7px 16px;
+    border-bottom: 1px solid #e5e5e5;
+    background: #f7f7f7;
+    align-items: center;
+  }
+  #detail .remoteForm #mode {
+    height: 32px;
+    padding-block: 2px;
+  }
+  #detail .remoteForm .primary {
+    flex: 1;
+  }
+  #detail .remoteForm .actions {
+    padding-top: 6px;
+    background: #f7f7f7;
+    border: 0;
+  }
+  #detail .remoteForm .actions button {
+    height: 32px;
+  }
+  #detail .remoteForm .pg-price {
+    margin-top: auto;
+  }
+  #detail .remoteForm > small {
+    font-size: 12px;
+  }
+  #detail .remoteForm summary:after {
+    display: none;
+  }
+  #detail .remoteForm summary span {
+    border: 0;
+  }
+  #detail #fields label {
+    font-size: 13px;
+  }
+  #detail #fields textarea {
+    font-size: 14px;
+  }
+  #detail #remoteBody.focus-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #detail #remoteBody.focus-result .remoteForm {
+    display: none;
+  }
+  #detail #remoteBody.focus-result .remoteResult,
+  #detail #remoteBody.focus-result .pg-overview {
+    grid-column: 1;
+  }
+}
+@media (max-width: 980px) {
+  #detail .pg-toggle {
+    display: none;
+  }
+  #detail .pg-overview {
+    grid-column: 1/-1;
+  }
+  .pg-related {
+    grid-auto-columns: 46%;
+  }
+}
+@media (max-width: 730px) {
+  #detail .pg-license {
+    display: none;
+  }
+  #detail .pg-row {
+    gap: 1px;
+  }
+  .pg-row button {
+    font-size: 12px;
+    padding: 4px 7px;
+  }
+  #detail #remoteBody .remoteResult {
+    min-height: 300px;
+  }
+}
+#public-pages .pg-library {
+  padding-top: 145px;
+}
+#public-pages .pg-library input {
+  min-width: 220px;
+  max-width: 100%;
+  margin-right: 15px;
+}
+.pg-library .pg-row {
+  margin-bottom: 24px;
+}
+.pg-library article {
+  display: grid;
+  grid-template-columns: 16% minmax(0, 1fr) auto;
+  gap: 24px;
+  padding: 40px 0;
+  border-top: 1px solid #ccc;
+}
+.pg-library article h3 {
+  font-size: 26px;
+  margin: 0 0 10px;
+  font-weight: 530;
+}
+.pg-library article p {
+  max-width: 600px;
+}
+#public-pages .pg-library article .fp-btn {
+  margin: 0;
+}
+@media (max-width: 740px) {
+  .pg-library article {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+}
+@media (min-width: 981px) {
+  body #detail .tabs {
+    margin: 3px -16px 0;
+  }
+  body #detail .endpoint {
+    margin-top: 14px;
+  }
+  body #detail .endpoint select {
+    margin-block: 0;
+    height: 26px;
+  }
+  body #detail .endpoint h1 {
+    font-size: 19px;
+  }
+  body #detail #remoteBody.workspace {
+    gap: 24px 20px;
+  }
+  body #detail .remoteForm .actions button.primary {
+    min-width: 0;
+  }
+}

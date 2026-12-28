@@ -1,0 +1,522 @@
+import { mountSandbox } from './sandbox/index.js'
+import { publicRouter } from './public-router.js'
+import { createConsole } from './console/index.js'
+import { createRecorder } from './console/store.js'
+import { mountWorkflows } from './workflows/index.js'
+import { init, detail, renderCatalog, directoryView, priorRequests } from './gallery'
+import './style.css'
+import './product.css'
+import { mountLanding } from './landing.js'
+import './market.js'
+import {
+  createIcons,
+  Compass,
+  PanelsTopLeft,
+  History,
+  Video,
+  Volume2,
+  Blocks,
+  ChevronsUpDown,
+  SlidersHorizontal,
+  RotateCcw,
+  Shuffle,
+  Dices,
+  Play,
+  Image,
+  Copy,
+  Download,
+  ArrowUpRight,
+  X,
+} from 'lucide'
+import { landscape } from './landscape'
+import { setupRunner, generateUrl } from './runner'
+
+createIcons({
+  icons: {
+    Compass,
+    PanelsTopLeft,
+    History,
+    Video,
+    Volume2,
+    Blocks,
+    ChevronsUpDown,
+    SlidersHorizontal,
+    RotateCcw,
+    Shuffle,
+    Dices,
+    Play,
+    Image,
+    Copy,
+    Download,
+    ArrowUpRight,
+    X,
+  },
+})
+const $ = (selector) => document.querySelector(selector)
+const examples = [
+  'Golden sunset over a mountain lake, distant pines and a flock of birds, textured travel poster',
+  'A forest of evergreens reflected in a still alpine lake, soft teal mist',
+  'A starry night in the mountains, moonlight over an indigo lake',
+  'Ocean blue ridges in the distance, crisp morning air and a pale sun',
+]
+const models = {
+  browser: [
+    'Landscape Studio',
+    'Browser',
+    'Create a textured landscape with a seeded procedural renderer. Runs locally without AI.',
+  ],
+  comfyui: [
+    'ComfyUI',
+    'Local GPU',
+    'Generate from text or a reference image using a checkpoint on your own machine.',
+  ],
+  fal: ['fal.ai', 'Cloud · BYOK', 'Use FLUX.1 Schnell on fal.ai through the local runner.'],
+  replicate: ['Replicate', 'Cloud · BYOK', 'Use FLUX.1 Schnell on Replicate through the local runner.'],
+  imagineart: ['ImagineArt', 'Cloud · BYOK', 'Use ImagineArt 1.5 through the local runner.'],
+}
+const artwork = Object.fromEntries(
+  Object.keys(models).map((id, i) => [
+    id,
+    landscape({ width: 480, height: 290, prompt: examples[i % 4], seed: 8 + i }),
+  ]),
+)
+const sizes = { square: [512, 512], wide: [768, 512], tall: [512, 768] }
+let provider = 'browser',
+  reference,
+  readingFile = false,
+  example = 0,
+  history = [],
+  busy = false
+let workspace, sandbox
+const rawRunner = setupRunner((status) => {
+  const select = $('#checkpoint')
+  const previous = select.value
+  const recommended = status?.recommendation
+  const available = status?.models ?? []
+  select.replaceChildren(...available.map((m) => new Option(m, m)))
+  if (recommended?.installed && available.includes(recommended.name)) select.value = recommended.name
+  else if (available.includes(previous)) select.value = previous
+  if (!available.length) select.add(new Option('No checkpoints available', ''))
+  update()
+  catalog()
+  sandbox?.refresh()
+  if (workspace && document.body.classList.contains('operator')) {
+    if (['#agent', '#training', '#assets', '#editor'].includes(location.hash.split('/')[0])) {
+      const button = document.querySelector('#console .oc-top button')
+      if (button) button.textContent = status ? 'Connected' : 'Connect runner'
+    } else navigate()
+  }
+})
+const runner = createRecorder(rawRunner, landscape)
+const browser = () => provider === 'browser'
+const comfy = () => provider === 'comfyui'
+const cloud = () => !browser() && !comfy()
+const ratio = () => $('#input').elements.ratio.value
+function params() {
+  const body = { provider, prompt: $('#prompt').value.trim() }
+  if (!cloud()) {
+    const [width, height] = sizes[ratio()]
+    const factor = browser() ? 2 : 1
+    Object.assign(body, {
+      width: width * factor,
+      height: height * factor,
+      seed: Number($('#seed').value),
+    })
+  }
+  if (comfy()) {
+    body.model = $('#checkpoint').value
+    if (reference) Object.assign(body, { image: reference, strength: Number($('#strength').value) })
+  }
+  return body
+}
+function ready() {
+  const s = runner.status
+  if (browser()) return true
+  if (!s || s.installing) return false
+  return comfy() ? s.comfy && !!$('#checkpoint').value : s.providers.includes(provider)
+}
+function update() {
+  $('#run span').textContent = busy
+    ? 'Running…'
+    : ready()
+      ? cloud()
+        ? 'Run with provider key'
+        : 'Run'
+      : 'Set up runner'
+  $('#run').disabled = busy || (comfy() && readingFile)
+  $('#cost').hidden = !cloud()
+  $('#cost').textContent = ready()
+    ? 'Your prompt goes to ' + models[provider][0] + '. Provider fees apply.'
+    : 'Configure a ' + models[provider][0] + ' key on your runner. Provider fees apply.'
+  const body = params()
+  if (body.image) body.image = '<image data URL>'
+  $('#requestLabel').textContent = browser() ? 'Browser parameters' : 'POST /generate'
+  $('#requestHelp').textContent = browser()
+    ? 'Uses simplex noise in this browser. No network request is made.'
+    : 'Send JSON to ' +
+      generateUrl +
+      ' with Authorization: Bearer <pairing token>.' +
+      (body.image ? ' Replace the image placeholder with a data URL.' : '')
+  $('#request pre').textContent = JSON.stringify(body, null, 2)
+}
+function select(providerId) {
+  provider = providerId
+  const [name, source, description] = models[provider]
+  $('#title').textContent = name
+  $('#description').textContent = description
+  $('#sectionLabel').textContent = source
+  $('#operation').textContent = browser()
+    ? 'Procedural image'
+    : comfy() && reference
+      ? 'Image to image'
+      : 'Text to image'
+  $('#promptHint').hidden = !browser()
+  $('#seedRow').hidden = $('#ratios').hidden = $('#seed').disabled = cloud()
+  $('#checkpoints').hidden = $('#upload').hidden = !comfy()
+  $('#error').hidden = true
+  showResult(null)
+  toggleRequest(false)
+  update()
+}
+function showResult(item) {
+  $('#output').hidden = $('#download').hidden = !item
+  $('#empty').hidden = !!item
+  $('#empty').textContent = 'Your result will appear here'
+  $('#status').textContent = item ? item.info : 'Ready for input'
+  if (item) {
+    $('#output').src = $('#download').href = item.image
+    $('#download').download = 'openfal.' + item.image.split(';')[0].split('/')[1]
+  } else {
+    $('#output').removeAttribute('src')
+    $('#download').removeAttribute('href')
+  }
+}
+function toggleRequest(on) {
+  $('#request').hidden = !on
+  $('#stage').hidden = on
+  $('#api').setAttribute('aria-pressed', on)
+  $('#preview').setAttribute('aria-pressed', !on)
+}
+function setReference(image) {
+  reference = image
+  readingFile = false
+  $('#reference').hidden = !image
+  if (image) $('#thumb').src = image
+  else {
+    $('#file').value = ''
+    $('#thumb').removeAttribute('src')
+  }
+  if (comfy()) $('#operation').textContent = image ? 'Image to image' : 'Text to image'
+  update()
+}
+function restore(item) {
+  const p = item.body
+  location.hash = 'playground/' + p.provider
+  select(p.provider)
+  $('#prompt').value = p.prompt
+  $('#seed').value = p.seed ?? 42
+  $('#input').elements.ratio.value = item.ratio
+  if (p.model) $('#checkpoint').value = p.model
+  $('#strength').value = p.strength ?? 0.65
+  $('output').value = $('#strength').value
+  setReference(p.image)
+  showResult(item)
+}
+function tile(label, title, content, action, cover) {
+  const btn = document.createElement('button')
+  const badge = document.createElement('small')
+  const name = document.createElement('strong')
+  const details = document.createElement('span')
+  badge.textContent = label
+  name.textContent = title
+  details.textContent = content
+  btn.append(cover, badge, name, details)
+  btn.onclick = action
+  return btn
+}
+function catalog() {
+  const list = $('#catalog')
+  list.replaceChildren()
+  const query = $('#search').value.toLowerCase().trim()
+  for (const [id, [name, source, description]] of Object.entries(models)) {
+    if (
+      ($('#source').value === 'local' && !['browser', 'comfyui'].includes(id)) ||
+      ($('#source').value === 'cloud' && ['browser', 'comfyui'].includes(id))
+    )
+      continue
+    const checkpoints = id === 'comfyui' ? runner.status?.models || [] : []
+    if (![name, source, description, ...checkpoints].join(' ').toLowerCase().includes(query)) continue
+    const cover = document.createElement('div')
+    cover.className = 'art ' + id
+    cover.style.backgroundImage = 'url("' + artwork[id] + '")'
+    cover.style.backgroundSize = 'cover'
+    cover.style.backgroundPosition = 'center'
+    list.append(
+      tile(
+        source,
+        name,
+        description,
+        () => {
+          location.hash = 'playground/' + id
+        },
+        cover,
+      ),
+    )
+  }
+  renderCatalog(query, true)
+}
+function historyList() {
+  const list = $('#runs')
+  list.replaceChildren()
+  $('#clear').disabled = !history.length
+  $('#count').textContent = history.length
+  for (const item of history) {
+    const img = document.createElement('img')
+    img.src = item.image
+    img.alt = ''
+    list.append(tile(item.info, models[item.body.provider][0], item.body.prompt, () => restore(item), img))
+  }
+  if (!history.length) list.textContent = 'Run a model to see your recent results here.'
+}
+const showPublic = publicRouter({}, runner)
+let lastRoute, colabView
+function navigate() {
+  const [route, id, tab] = location.hash.slice(1).split('/')
+  const source = lastRoute
+  lastRoute = route
+  const view = [
+    'explore',
+    'models',
+    'colab',
+    'history',
+    'jobs',
+    'detail',
+    'sandbox',
+    'playground',
+    'workflows',
+  ].includes(route)
+    ? route
+    : 'home'
+  $('#models dialog[open]')?.close()
+  const inConsole = workspace.show(route, id)
+  const isPublic = showPublic(route, id)
+  document.body.classList.toggle('home', !inConsole && !isPublic && view === 'home')
+  if (isPublic) {
+    document.querySelectorAll('nav details').forEach((m) => (m.open = false))
+    window.scrollTo(0, 0)
+    return
+  }
+  if (inConsole) {
+    for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'console'
+    document.querySelectorAll('nav details').forEach((m) => (m.open = false))
+    window.scrollTo(0, 0)
+    return
+  }
+  document.title = view.charAt(0).toUpperCase() + view.slice(1) + ' · OpenFal'
+  if (view === 'models') directoryView(id)
+  if (view === 'detail') detail(id, tab)
+  if (view === 'jobs') priorRequests()
+  if (view === 'colab') {
+    const el = $('#colab')
+    const job =
+      source === 'sandbox'
+        ? {
+            prompt: $('#composer textarea').value,
+            kind: $('#sb-mode').value.endsWith('video') ? 'video' : 'image',
+            start: $('#sb-mode').value === 'image-to-video',
+          }
+        : source === 'playground'
+          ? { prompt: $('#prompt').value, kind: 'image' }
+          : undefined
+    const handoff = el.job || job
+    delete el.job
+    colabView ??= import('./colab.js').then((m) => m.mountColab(el))
+    colabView
+      .then((receive) => {
+        if (receive) {
+          if (handoff) receive(handoff)
+        } else colabView = undefined
+      })
+      .catch((e) => {
+        el.textContent = e.message
+        colabView = undefined
+      })
+  }
+  if (view === 'sandbox') {
+    sandbox.open($('#sandbox').handoff)
+    delete $('#sandbox').handoff
+  }
+  for (const d of document.querySelectorAll('nav details')) d.open = false
+  for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== view
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('selected', a.hash === '#' + view)
+  if (view === 'playground' && Object.hasOwn(models, id) && provider !== id) select(id)
+  window.scrollTo(0, 0)
+}
+function error(message) {
+  $('#error').hidden = false
+  $('#error').textContent = message
+}
+async function run(e) {
+  e.preventDefault()
+  if (busy || (comfy() && readingFile)) return
+  if (!ready()) return runner.open()
+  const body = params()
+  if (!body.prompt) return error('Enter a prompt.')
+  const chosenRatio = ratio()
+  const start = performance.now()
+  busy = true
+  $('#error').hidden = true
+  $('#status').textContent = 'Rendering…'
+  toggleRequest(false)
+  update()
+  try {
+    const image = browser() ? await runner.render(body) : (await runner.generate(body)).image
+    if (!/^data:image\/(png|webp|jpeg);base64,/.test(image))
+      throw new Error('Unexpected output format from runner.')
+    const result = new window.Image()
+    result.src = image
+    await result.decode()
+    const item = {
+      body,
+      image,
+      ratio: chosenRatio,
+      info:
+        'Completed · ' +
+        result.width +
+        ' × ' +
+        result.height +
+        ' · ' +
+        ((performance.now() - start) / 1000).toFixed(2) +
+        's',
+    }
+    history = [item, ...history].slice(0, 12)
+    historyList()
+    if (provider === body.provider) showResult(item)
+  } catch (e) {
+    error(models[body.provider][0] + ' · ' + e.message)
+    $('#status').textContent = $('#output').hidden ? 'Run failed' : 'Run failed · previous result'
+  } finally {
+    busy = false
+    update()
+  }
+}
+$('#input').onsubmit = run
+$('#input').oninput = update
+$('#strength').oninput = (e) => ($('output').value = e.target.value)
+$('#random').onclick = () => {
+  $('#seed').value = Math.floor(Math.random() * 2147483648)
+  update()
+}
+$('#surprise').onclick = () => {
+  example = (example + 1) % examples.length
+  $('#prompt').value = examples[example]
+  update()
+}
+$('#file').onchange = (e) => {
+  const file = e.target.files[0]
+  if (!file) return
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) {
+    setReference(null)
+    return error('Choose a PNG, JPG or WebP no larger than 8 MB.')
+  }
+  readingFile = true
+  update()
+  const reader = new FileReader()
+  reader.onload = () => {
+    if ($('#file').files[0] === file) setReference(reader.result)
+  }
+  reader.onerror = () => {
+    setReference(null)
+    error('Cannot read the selected image.')
+  }
+  reader.readAsDataURL(file)
+}
+$('#remove').onclick = () => setReference(null)
+$('#reset').onclick = () => {
+  example = 0
+  $('#seed').value = 42
+  $('#input').elements.ratio.value = 'wide'
+  $('#prompt').value = examples[0]
+  $('#strength').value = $('output').value = 0.65
+  $('#error').hidden = true
+  setReference(null)
+}
+$('#change').onclick = () => {
+  $('#search').value = ''
+  catalog()
+  location.hash = 'explore'
+  requestAnimationFrame(() => $('#group').scrollIntoView({ block: 'start' }))
+}
+$('#search').oninput = catalog
+$('#clear').onclick = () => {
+  history = []
+  historyList()
+  showResult(null)
+}
+$('#preview').onclick = () => toggleRequest(false)
+$('#api').onclick = () => {
+  toggleRequest(true)
+  update()
+}
+$('#copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('#request pre').textContent)
+    $('#copy').textContent = 'Copied'
+  } catch {
+    $('#copy').textContent = 'Select text to copy'
+  }
+  setTimeout(() => ($('#copy').textContent = 'Copy'), 1600)
+}
+window.addEventListener('load', () => window.scrollTo(0, 0))
+window.onhashchange = navigate
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('#playground').hidden && !$('body > dialog').open) {
+    e.preventDefault()
+    $('#input').requestSubmit()
+  }
+})
+$('kbd').textContent = navigator.platform.startsWith('Mac') ? '⌘ ↵' : 'Ctrl ↵'
+$('#prompt').value = examples[0]
+const modules = init(runner, artwork.browser)
+select('browser')
+showResult({ image: landscape(params()), info: 'Example · 1536 × 1024' })
+catalog()
+historyList()
+mountWorkflows($('#workflows'), { runner, modules })
+const samples = examples
+  .slice(1, 4)
+  .map((prompt) => landscape({ ...params(), width: 540, height: 360, prompt }))
+mountLanding({ samples, connect: () => runner.open() })
+workspace = createConsole({
+  runner,
+  samples,
+  prefill(body) {
+    select(body.provider)
+    $('#prompt').value = body.prompt || ''
+    $('#seed').value = body.seed ?? 42
+    if (body.model) $('#checkpoint').value = body.model
+    setReference(body.image)
+    location.hash = 'playground/' + body.provider
+  },
+  recover(endpoint, id) {
+    const form = $('#recover')
+    form.elements[0].value = endpoint
+    form.elements[1].value = id
+    location.hash = 'jobs'
+    form.requestSubmit()
+  },
+})
+const comparisonSamples = Array.from({ length: 4 }, (_, i) =>
+  landscape({ prompt: examples[0], width: 640, height: 360, seed: 42 + i }),
+)
+sandbox = mountSandbox($('#sandbox'), {
+  runner,
+  modules,
+  defaults: examples[0],
+  samples: comparisonSamples,
+  remember(item) {
+    history = [item, ...history].slice(0, 12)
+    historyList()
+  },
+})
+navigate()

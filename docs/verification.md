@@ -1,0 +1,80 @@
+# OpenFal screen and behavior checks
+
+## 29 December 2026
+
+The [static build review](local-screen-check.md) now covers 115 routes and filter states. The current build passed 40 Playwright cases, 14 module tests and 36 runner tests. See [creator workflows](creator-workflows.md) for setup and data retention. The older measurements below remain as the baseline.
+
+| Area | Verified | Limit |
+|---|---|---|
+| [Home](https://fal.ai/) and [directory](https://fal.ai/tools) | At desktop and phone widths, the first heading started 303 and 217 px down on home and 258 and 208 px down in Tools. Checked wrapping at 320 px. All 16 tools open their own routes. | Matching heading positions do not certify an entire page. OpenFal uses its own artwork, copy and onboarding. |
+| [Generator shortcuts](creator-workflows.md#choose-a-generator) | Nine tools, 18 published text and reference schemas and three ratio requests per schema. All 54 local input checks passed. Two reference operations defer output size to the provider. | Schema checks do not predict billing, service availability or the generated output. The paid flow used intercepted requests. |
+| [API](https://fal.ai/models/fal-ai/flux/schnell/api) | Checked the first request, queue code, language changes, section navigation, phone menu and JSON download. | Live pricing requires the paired runner and a provider account. The snippets were inspected without running paid requests. |
+| [Video tools](creator-workflows.md#make-a-video) | Chrome encoded and loaded a two-scene, four-second 1280 × 720 MP4 and a two-second 720 × 1280 WebM with a photo. The local ComfyUI inventory showed the installed nodes and all four missing weights at 390 and 1440 pixels for zero, one and two frames. | Mock responses covered LTX job status, completed output, rejection, and the missing-weight safeguard. No live LTX model render. |
+| [Image Upscaler](https://fal.ai/tools/image-upscaler) | Real inference from the browser UI with one 256 × 164 test image. ONNX returned 768 × 492. The paired local ComfyUI on Apple MPS loaded Real-ESRGAN and returned 512 × 328. A direct portrait check returned 288 × 360 from 144 × 180. | The browser model processes luminance tiles. The local model enlarges RGB. These runs do not test text-to-image diffusion. |
+| [Model](https://fal.ai/models/fal-ai/flux/schnell) | Overview, inputs and outputs, related model handoff, result focus and accurate queued result schema. | The initial media is a labeled catalog thumbnail. Paid delivery and pricing responses were simulated. |
+| [Sandbox](https://fal.ai/sandbox) | Model directory and Playground handoffs, seed changes, saved comparisons, export, deletion, fal estimate and independent paid confirmation. | The API test intercepted queue and cost responses. Hosted model coverage varies by schema. |
+| Workflows | Two output formats from one branch, import validation, editing a result and reuse of a paid step when only its downstream grade changed. | Local graph format. No signed-in comparison. |
+| Compute | Real ComfyUI on Apple Silicon completed a 128 × 96 PNG test in 0.26 seconds through the browser and runner. The direct CLI check also passed. | The fixed graph uses built-in image nodes. No diffusion checkpoint was present. |
+| Colab | Exported an empty-output notebook with the chosen model, safely quoted prompt and starting-frame flag. Repeated handoff refreshed the job. A test JPEG reached Assets. | The interactive GPU session and real model output remain unverified. |
+| [MCP](https://fal.ai/mcp) | Local and hosted client panels, configuration download and clipboard at three widths. Desktop hero ends at 656 px and the next heading starts at 725 px. The reference measured 656 and 724 px. A real stdio SDK client queried the index and could not access jobs without credentials. | The public page uses different labels and connectors. External accounts were not connected. |
+
+The [operator guide](operator.md) adds the 16 console routes and their screenshots. The console tests check navigation at two widths, persistent assets, editor, local endpoints, agent projects, dataset ZIPs, spending settings and a simulated FLUX training submission. The public signed-out review below covers the original routes.
+
+28 December 2026. The browser review used Chrome at 1440 × 980 and resized each OpenFal page to 390 × 844. At the smaller width the document measured 390 CSS pixels on all 14 views. Screenshots were inspected for placement, colors, navigation and clipping. This was a visual comparison with public pages, without a pixel-difference score or signed-in reference access.
+
+| Reference or OpenFal route | Observed coverage | Remaining differences |
+|---|---|---|
+| [Home](https://fal.ai/) · `#home` | Olive hero, cyan heading at left, floating navigation, lime action, artwork, lower brand band. | Original illustration, OpenFal wordmark and copy. Local connection replaces account and enterprise actions. |
+| [Explore](https://fal.ai/explore) · `#explore` | Lavender strip, white navigation, full-width 480px feature at desktop, slides, search, task shortcuts, four cards per row. | Featured endpoints and local cards differ. Provider thumbnails depend on network access. |
+| [Model](https://fal.ai/models/fal-ai/flux/schnell) · `#detail/fal-ai%2Fflux%2Fschnell` | Live public schema loaded. Endpoint header, metadata, four tabs, separate input and output columns, additional controls, reset, run, preview and JSON. | Provider key flow, defaults, output height and specialized inputs differ. No live paid result. |
+| [API](https://fal.ai/models/fal-ai/flux/schnell/api), Examples and MCP | Separate views with code formats, schema, example arguments and setup links. | Simplified reference and examples. MCP setup leads to the provider. |
+| [Sandbox](https://fal.ai/sandbox) · `#sandbox` | Comparison tiles, metadata switch, shared prompt and selectable engines. | Sequential image runs. No equivalent credit offer, exact estimates or shared galleries. |
+| `#playground`, `#playground/comfyui`, `#playground/fal`, `#playground/replicate`, `#playground/imagineart` | Browser rendering, local checkpoint controls and three image provider forms. | Independent local tools with different inputs from hosted endpoints. |
+| `#history`, `#jobs` | Local result history, queue IDs, refresh, result and cancellation controls. | Session history, saved request IDs and manual provider recovery. No signed-in console comparison. |
+
+Run `npm test` for browser checks and `npm test --prefix runtime` for the service tests. The tests include live local pairing. Queue requests, remote media generation and checkpoint downloads use fixtures. The catalog snapshot and live schema inspection do not establish runtime compatibility across all endpoints. Live diffusion inference, paid generation, enterprise administration, cloud deployment, training and collaboration remain unverified. See the [screen inventory](screen-map.md) for additional targets.
+
+The home title started at y=302.58 on a 1440 × 920 viewport and y=217.06 on a 390 × 920 viewport. The measured reference starts were 302.61 and 216.81. This measures one heading. Artwork, wording, logos, button actions and the content below the hero differ. The mobile model prompt field was 2 px below the public view. All seven routes below had no document-level horizontal overflow. The hosted workflow editor requires sign-in, so the local graph uses the controls documented in the product plan.
+
+## Local desktop and mobile captures
+
+These are local renders. Widths are in CSS pixels. Screenshots show placement and content at capture time. They do not establish feature completeness.
+
+| Surface | Desktop | Mobile |
+|---|---|---|
+| home | [1440](screens/current-1440-home.jpg) | [390](screens/current-390-home.jpg) |
+| explore | [1440](screens/current-1440-explore.jpg) | [390](screens/current-390-explore.jpg) |
+| detail | [1440](screens/current-1440-detail.jpg) | [390](screens/current-390-detail.jpg) |
+| workflows | [1440](screens/current-1440-workflows.jpg) | [390](screens/current-390-workflows.jpg) |
+| sandbox | [1440](screens/current-1440-sandbox.jpg) | [390](screens/current-390-sandbox.jpg) |
+| history | [1440](screens/current-1440-history.jpg) | [390](screens/current-390-history.jpg) |
+| jobs | [1440](screens/current-1440-jobs.jpg) | [390](screens/current-390-jobs.jpg) |
+
+## Public pages and lower homepage
+
+The [full route capture table](local-screen-check.md) includes the following additions. The desktop homepage section boundaries in CSS pixels measured 800, 988, 1899, 2940, 4145, 5405 and 6631. The corresponding signed-out reference values were 800, 988, 1899, 2939, 4144, 5404 and 6631. The local version uses its own imagery, wordmark, examples, security descriptions and project links.
+
+| Route | Interaction | Remaining difference |
+|---|---|---|
+| #infrastructure | Follow the serverless overview into local deployments or the real queue. | The chart groups OpenFal catalog records by task. It does not report live usage across a cloud GPU fleet. |
+| #rates | Change hours or output units to recalculate totals. Use the pricing tool for a provider estimate. | The local figures are a dated selection of [public prices](https://fal.ai/pricing). Actual charges depend on provider settings. |
+| #enterprise-hub | Select a use case and follow it into the relevant tool. | Team accounts, enterprise contracts and provider support are external. |
+| #worlds | Select an example, drop a panorama, rotate with the keyboard or mouse, adjust the camera, save a view in Assets or download PNG. | The viewer uses [Three.js](https://github.com/mrdoob/three.js) 0.188.0 with a software fallback. It maps an image onto a sphere. Model-based 3D generation requires a separate provider. |
+
+[Public router](../web/src/public-router.js) loads the page modules on demand. Supply an override with contract 1, version and a loader that resolves to a mount function. A mount function receives the host and route and can return a cleanup callback. The router releases WebGL resources on departure and ignores an import that resolves after navigation.
+
+## Directory, browser tools and queue
+
+The 28 December review covered 102 routes and filter states, including every bundled lab and collection. That build passed 20 Playwright checks, 7 module tests and 25 runner tests. See the [current desktop and mobile captures](local-screen-check.md) for the expanded set.
+
+| Reference | Local route | Checked behavior and limits |
+| --- | --- | --- |
+| [Explore](https://fal.ai/explore) and [model labs](https://fal.ai/explore/labs) | `#explore`, `#models/lab=all` | Eight featured links, 32 curated sections, four or eight cards per section, 22 lab filters and local quick starts. The first eight public links per section are a point-in-time selection. Six missing endpoint IDs link to the provider for an availability check. |
+| [Search](https://fal.ai/explore/search) | `#models` | Search bar and shortcuts above a capability sidebar, grid/list toggle and result controls. 16 public API pages yielded 1,502 active IDs. The registry classified 1,356 as inference and 49 as training. Another 97 had no kind. Search ordering follows the snapshot, and provider artwork has a local fallback. Inactive entries are excluded. |
+| [Image playground](https://fal.ai/models/fal-ai/flux-pro/kontext) | `#detail/fal-ai%2Fflux-pro%2Fkontext` | Chrome checked the live schema. A fixture checked single and multiple file fields, switching between form and JSON, retaining drafts across tabs, declining a request, editing output and recovering it after reload. Test images stayed local or went to an intercepted request. |
+| [Tools](https://fal.ai/tools) | `#tools` | Separate background removal, upscale, extension, resize, UGC, video and text-to-video pages. The three video pages transfer prompts to the model form. The current release also supports local LTX with its weights, interactive notebooks and browser caption export. |
+| [Background removal](https://fal.ai/tools/background-remover) | `#tools/background-remover` | Chrome ran MediaPipe on the sample portrait. The 1,000 × 1,250 preview had both transparent and opaque pixels. This portrait model can miss hair or non-human subjects. |
+| [Upscaling](https://fal.ai/tools/image-upscaler), [extension](https://fal.ai/tools/image-extender) and [resizing](https://fal.ai/tools/resize-image) | `#tools/image-upscaler`, `#tools/image-extender`, `#tools/resize-image` | Verified a 2× resize, 1,080 × 1,080 extension, 650 × 480 crop, PNG download and save to Assets. Pica resamples pixels. The browser extender fills borders with blur, a color or transparency. Generative editing uses separate hosted forms. |
+| [Queue API](https://fal.ai/docs/documentation/model-apis/inference/queue) | `#deployments`, `#local` | An isolated runner accepted a request through the installed fal SDK, rendered a local CPU image and returned the request ID, revision, logs and PNG. Tests covered wrong endpoint, paused deployment, cancellation, missing credentials and blocked outbound SDK endpoints. [Usage and limits](operator.md#queue-http-interface). |
+
+The hardware probe detected Apple Silicon with 24 GB shared memory and a reachable ComfyUI service. It recommended SDXL Base. No checkpoint was installed, so this pass did not measure diffusion speed or memory consumption.

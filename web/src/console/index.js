@@ -1,0 +1,124 @@
+import { html, render } from 'lit-html'
+import {
+  createElement,
+  ChartNoAxesCombined,
+  Blocks,
+  Clock,
+  Box,
+  Server,
+  Gauge,
+  KeyRound,
+  SlidersHorizontal,
+  Workflow,
+  HardDrive,
+  Images,
+  Coins,
+  Webhook,
+  Terminal,
+  Sparkles,
+  Scissors,
+  GraduationCap,
+} from 'lucide'
+import { activity, spending } from './activity'
+import { operator } from './operator'
+import { assets, agent, editor, training } from './studio'
+import './console.css'
+
+const groups = [
+  [
+    'Workspace',
+    ['dashboard', 'Dashboard', Blocks, activity],
+    ['requests', 'Requests', Clock, activity],
+    ['assets', 'Assets', Images, assets],
+    ['agent', 'Agent', Sparkles, agent],
+    ['editor', 'Image tools', Scissors, editor],
+    ['training', 'Training', GraduationCap, training],
+  ],
+  [
+    'Infrastructure',
+    ['serverless', 'Serverless', Server, operator],
+    ['deployments', 'Deployments', Box, operator],
+    ['local', 'Local queue', Workflow, operator],
+    ['compute', 'Compute', HardDrive, operator],
+  ],
+  [
+    'Manage',
+    ['usage', 'Usage & analytics', ChartNoAxesCombined, activity],
+    ['pricing', 'Pricing', Coins, operator],
+    ['spending', 'Spending controls', Gauge, spending],
+    ['keys', 'API keys', KeyRound, operator],
+    ['hooks', 'Webhooks', Webhook, operator],
+    ['mcp', 'MCP server', Terminal, operator],
+  ],
+]
+export function createConsole(services, overrides = {}) {
+  const host = document.querySelector('#console')
+  const modules = new Map()
+  for (const [, ...rows] of groups)
+    for (const [id, label, , mount] of rows) {
+      const plug = overrides[id] ?? { mount, contract: 1, version: '1.0.0' }
+      if (plug.contract !== 1 || typeof plug.mount !== 'function' || !plug.version)
+        throw Error('Incompatible console module ' + id)
+      modules.set(id, { ...plug, label })
+    }
+  let current
+  function show(view, id) {
+    current?.abort()
+    render(null, host)
+    document.body.classList.toggle('operator', modules.has(view))
+    if (!modules.has(view)) return false
+    const abort = (current = new AbortController()),
+      signal = abort.signal
+    const mod = modules.get(view)
+    document.title = mod.label + ' · OpenFal'
+    render(
+      html`<aside class="oc-sidebar">
+          <a href="#home" class="oc-logo"><img src="./logo-on-light.svg" alt="OpenFal" /></a>
+          <div class="oc-quick"><a href="#explore">Explore ↗</a><a href="#workflows">Workflows ↗</a></div>
+          ${groups.map(([title, ...items]) => html`<div><small>${title}</small>${items.map(([slug, name, icon]) => html`<a class=${slug === view ? 'selected' : ''} href=${'#' + slug}>${createElement(icon)} ${name}</a>`)}</div>`)}
+        </aside>
+        <div class="oc-stage">
+          <div class="oc-top">
+            <a href="#home">OpenFal</a> /
+            <select
+              aria-label="Dashboard navigation"
+              .value=${view}
+              @change=${(e) => (location.hash = e.target.value)}
+            >
+              ${Array.from(modules, ([id, item]) => html`<option value=${id} ?selected=${view === id}>${item.label}</option>`)}
+            </select>
+            <button @click=${services.runner.open}>
+              ${services.runner.status ? 'Connected' : 'Connect runner'}
+            </button>
+          </div>
+          <div class="oc-message" role="status" hidden></div>
+          <div class="oc-body"></div>
+        </div>`,
+      host,
+    )
+    const root = host.querySelector('.oc-body'),
+      message = host.querySelector('.oc-message')
+    function paint(template) {
+      if (!signal.aborted) render(template, root)
+    }
+    function note(s) {
+      if (!signal.aborted) {
+        message.textContent = s
+        message.hidden = !s
+      }
+    }
+    const handle = (fn) => async (e) => {
+      if (e?.type === 'submit') e.preventDefault()
+      note('')
+      try {
+        await fn(e)
+      } catch (err) {
+        note(err.message)
+      }
+    }
+    paint(html`<p>Loading ${mod.label}…</p>`)
+    handle(() => mod.mount({ ...services, view, id, signal, root, paint, note, handle }))()
+    return true
+  }
+  return { show, modules }
+}

@@ -1,0 +1,280 @@
+{
+ "1": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "2": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+   "type": "ltxv",
+   "device": "default"
+  }
+ },
+ "3": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "ltx-2.5-video-vae-bf16.safetensors"
+  }
+ },
+ "4": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "2",
+    0
+   ],
+   "text": [
+    "101",
+    0
+   ]
+  }
+ },
+ "5": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "2",
+    0
+   ],
+   "text": "flicker, distortion, text, watermark"
+  }
+ },
+ "6": {
+  "class_type": "EmptyLTXVLatentVideo",
+  "inputs": {
+   "width": 768,
+   "height": 512,
+   "length": 121,
+   "batch_size": 1
+  }
+ },
+ "9": {
+  "class_type": "SaveVideo",
+  "inputs": {
+   "video": [
+    "25",
+    0
+   ],
+   "filename_prefix": "OpenFal/video-1",
+   "format": "mp4",
+   "format.codec": "h264"
+  }
+ },
+ "10": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "entrada_base.png"
+  }
+ },
+ "11": {
+  "class_type": "LTXVPreprocess",
+  "inputs": {
+   "image": [
+    "10",
+    0
+   ],
+   "img_compression": 18
+  }
+ },
+ "12": {
+  "class_type": "LTXVImgToVideoInplace",
+  "inputs": {
+   "vae": [
+    "3",
+    0
+   ],
+   "image": [
+    "11",
+    0
+   ],
+   "latent": [
+    "6",
+    0
+   ],
+   "strength": 0.7,
+   "bypass": false
+  }
+ },
+ "13": {
+  "class_type": "LTXVConditioning",
+  "inputs": {
+   "positive": [
+    "4",
+    0
+   ],
+   "negative": [
+    "5",
+    0
+   ],
+   "frame_rate": 24
+  }
+ },
+ "14": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "ltx-2.5-audio-vae-bf16.safetensors"
+  }
+ },
+ "15": {
+  "class_type": "LTXVEmptyLatentAudio",
+  "inputs": {
+   "frames_number": 121,
+   "frame_rate": 24,
+   "batch_size": 1,
+   "audio_vae": [
+    "14",
+    0
+   ]
+  }
+ },
+ "16": {
+  "class_type": "LTXVConcatAVLatent",
+  "inputs": {
+   "video_latent": [
+    "12",
+    0
+   ],
+   "audio_latent": [
+    "15",
+    0
+   ]
+  }
+ },
+ "17": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 20261018
+  }
+ },
+ "18": {
+  "class_type": "ManualSigmas",
+  "inputs": {
+   "sigmas": "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
+  }
+ },
+ "19": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler_ancestral"
+  }
+ },
+ "20": {
+  "class_type": "LTXVDualCFGGuider",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "positive": [
+    "13",
+    0
+   ],
+   "negative": [
+    "13",
+    1
+   ],
+   "video_cfg": 1,
+   "audio_cfg": 1
+  }
+ },
+ "21": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "17",
+    0
+   ],
+   "guider": [
+    "20",
+    0
+   ],
+   "sampler": [
+    "19",
+    0
+   ],
+   "sigmas": [
+    "18",
+    0
+   ],
+   "latent_image": [
+    "16",
+    0
+   ]
+  }
+ },
+ "22": {
+  "class_type": "LTXVSeparateAVLatent",
+  "inputs": {
+   "av_latent": [
+    "21",
+    0
+   ]
+  }
+ },
+ "23": {
+  "class_type": "VAEDecodeTiled",
+  "inputs": {
+   "samples": [
+    "22",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ],
+   "tile_size": 256,
+   "overlap": 64,
+   "temporal_size": 32,
+   "temporal_overlap": 8
+  }
+ },
+ "24": {
+  "class_type": "LTXVAudioVAEDecode",
+  "inputs": {
+   "samples": [
+    "22",
+    1
+   ],
+   "audio_vae": [
+    "14",
+    0
+   ]
+  }
+ },
+ "25": {
+  "class_type": "CreateVideo",
+  "inputs": {
+   "images": [
+    "23",
+    0
+   ],
+   "audio": [
+    "24",
+    0
+   ],
+   "fps": 24,
+   "bit_depth": 8,
+   "color_space": "sRGB"
+  }
+ },
+ "100": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "A slow smooth camera push towards the house. Leaves gently move in the breeze. Stable architecture, realistic daylight, no text."
+  }
+ },
+ "101": {
+  "class_type": "StringFormat",
+  "inputs": {
+   "values.a": [
+    "100",
+    0
+   ],
+   "f_string": "{a}"
+  }
+ }
+}

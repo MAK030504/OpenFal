@@ -1,0 +1,81 @@
+# Run an image model on your hardware
+
+Use the studio's browser tools without a server on GitHub Pages. For local image generation or private provider keys, run this helper on your own computer. One copy can serve all four studios. This version also serves local deployments, the hosted model queue, Ollama prompting and selected media jobs. See the [operator guide](../docs/operator.md) for setup and data retention.
+
+## Pair once per session
+
+1. For local inference, start [ComfyUI](https://github.com/Comfy-Org/ComfyUI) on this computer. Check that it opens at http://127.0.0.1:8188. For provider-only use you can skip this step.
+2. With Node.js 22.23 or newer, run the following from the repository root.
+
+```sh
+npm ci
+npm ci --prefix runtime
+node runtime/server.mjs
+```
+
+3. Leave the terminal open. Paste its private token into the studio's image runner control. Anyone with the token and access to the runner can request downloads or spend your API credits. Ctrl+C stops it. Restarting generates a new token.
+4. Review the suggested checkpoint, size and licence. If you agree, confirm the download. Wait for verification, then select the installed checkpoint. If it is missing, refresh ComfyUI and reconnect.
+
+The helper searches for a ComfyUI installation in your home folder, Documents, the current folder and runtime/.local. For portable installs or multiple copies, specify the folder containing **models/checkpoints** before starting the helper. On macOS or Linux run `export COMFYUI_DIR="/path/to/ComfyUI"`. In PowerShell run `$env:COMFYUI_DIR="C:\path\to\ComfyUI"`. Set `COMFYUI_URL` if the local HTTP port differs.
+
+## Check ComfyUI before installing weights
+
+Pair the browser and select **Compute → Test ComfyUI**. An authenticated `POST /check-comfy` submits a fixed EmptyImage → ImageScale → PreviewImage graph only when the queue is idle. The runner reads the temporary PNG and verifies its dimensions. Run `node runtime/control/check-comfy.mjs` at the repository root for a direct local check. This verifies the transport, queue and preview path. A checkpoint render is a separate test.
+
+## Neural upscaling
+
+Start ComfyUI. From the repository root run `node runtime/control/upscale.mjs --install` to download the 67 MB [Real-ESRGAN x2plus model](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.1). Set COMFYUI_DIR first if needed. The installer verifies the expected size and SHA-256 and leaves any existing file intact. The file belongs in `models/upscale_models`. This tool requires no diffusion checkpoint.
+
+Start the runner, open **Free tools → Image Upscaler** and choose **2× · Real-ESRGAN on local GPU**. Pair before applying. The authenticated `POST /upscale` sends one image to local ComfyUI and uses a fixed graph with a temporary PNG preview. The input can remain in ComfyUI storage. Use an RGB photo up to 8 MiB, 2.5 MP and 4096 pixels per side. The **3× · Browser AI** alternative keeps the full image inside your browser and preserves transparency.
+
+## Local video
+
+Start ComfyUI and this runner. Choose **Free tools → AI Video Generator → Run on my GPU**. Select zero, one or two reference frames and press **Check ComfyUI files**. This reads the available node types and model filenames before any image upload. Review [LTX terms](https://huggingface.co/Lightricks/LTX-2.5) and the terms of each source before acquiring files. These four files total about 38.7 GB of storage. That figure does not predict VRAM usage. No video weights are bundled or downloaded automatically.
+
+| ComfyUI folder | Required filename |
+|---|---|
+| `models/diffusion_models` | `ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors` |
+| `models/text_encoders` | `gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors` |
+| `models/vae` | `ltx-2.5-audio-vae-bf16.safetensors` |
+| `models/vae` | `ltx-2.5-video-vae-bf16.safetensors` |
+
+Refresh ComfyUI after setup. Choose your aspect, duration and seed. Enter up to 2,000 characters. Each PNG, WebP or JPEG frame can be up to 4 MiB. **Generate locally** repeats the inventory check, then asks for confirmation. The authenticated `POST /local-video` accepts `inspect`, `submit` or `status`. The runner fills a fixed graph and keeps the last 64 job IDs in memory. Stop tracking pauses browser polling only. Open ComfyUI to interrupt a job or recover output after a restart. Source frames and results can remain on that computer. MP4s over 48 MiB must be opened from ComfyUI. The browser editor remains usable without weights.
+
+## Shared adapter routes
+
+The four projects can use a single instance on port 8789. Each local preview pairs separately. The token stays in memory. Restarting the runner revokes it. The OpenFal runtime also supports deployment management, MCP, pricing and schema-driven requests. Each project can pin its own copies of the adapters.
+
+| Paired route | Source | Behavior |
+|---|---|---|
+| `/agent` | [Ollama](https://github.com/ollama/ollama) | List locally installed models and request an image prompt on port 11434 |
+| `/media` | [fal JS SDK](https://github.com/fal-ai/fal-js) | Confirm a paid request, check status or cancel by ID. Supports video synthesis, lip sync, recasting, TTS, background removal, mesh generation, LoRA training and style inference. |
+| `/score` | [ACE-Step API](https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/API.md) | Optional user-operated server on port 8001, with ACESTEP_API_KEY in the runner environment when required. Only original text prompts and lyrics supplied by the user are accepted by the client. |
+
+The helper accepts JSON up to 16 MiB including base64 encoding. The media route requires FAL_KEY for all actions. For sensitive images or voices obtain informed permission before uploading. A cancelled job may still finish and incur a fee. Configure keys only on trusted local machines. These adapters do not install the Ollama or ACE-Step services.
+
+## How it chooses
+
+The runner reads the first ComfyUI device or checks Apple Silicon and NVIDIA hardware locally. It prefers a compatible installed catalogue model. For a new download it checks disk space, including at least 1 GB of headroom.
+
+| Image model | Download | Dedicated GPU | Apple unified memory | Start at |
+| --- | ---: | ---: | ---: | ---: |
+| [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | 7 GB | 8 GiB | 24 GiB | 1024 px |
+| [SD 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | 4.3 GB | 4 GiB | 16 GiB | 512 px |
+
+These thresholds estimate fit at batch one. Dedicated GPUs also require 8 GiB of system memory for an automatic recommendation. Close other GPU apps or lower resolution if memory runs out. You can supply your own SD-compatible checkpoint. A matching filename alone cannot verify an existing file.
+
+The [Hugging Face JavaScript client](https://github.com/huggingface/huggingface.js) downloads a pinned revision. The helper checks length and SHA-256 before publishing the file, preserving existing files. Model licences apply separately. Remove an unwanted checkpoint from ComfyUI's checkpoints folder after stopping jobs.
+
+## Provider keys and static hosting
+
+Set the desired environment variable in the runner terminal before startup. Use **FAL_KEY** for fal, **REPLICATE_API_TOKEN** for Replicate or **IMAGINEART_API_KEY** for ImagineArt. The shared provider routes send text prompts to paid services. Keep keys out of frontend builds, Git commits and the pairing field. There is no automatic paid fallback.
+
+The helper listens on 127.0.0.1:8789. For another trusted Pages host, set **STUDIO_ORIGIN** to the exact HTTPS origin without a path. If your browser blocks local network access from Pages, launch the app locally using its main README. Keep both services on loopback.
+
+## Google GPU
+
+Upload [Studio-Colab.ipynb](Studio-Colab.ipynb) to [Colab](https://colab.research.google.com/). Pick a GPU runtime, check the estimate and licences, then run the setup and render cells interactively. Download the output and import it where supported. Stop and delete the runtime. This workflow requires no public tunnel. GPU availability varies. Read the [runtime comparison and restrictions](../docs/runtime-options.md).
+
+Run `npm test --prefix runtime` for offline tests with simulated providers and small download fixtures.
+
+See [runner modules](../docs/runner-modules.md) to replace or roll back one execution adapter and check its contract.

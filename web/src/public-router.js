@@ -1,0 +1,70 @@
+import { generators } from './tools/generator-catalog.js'
+// Isolated, lazy public screens. Ignore late imports when navigating rapidly.
+export const publicScreens = Object.freeze({
+  infrastructure: 'Serverless',
+  connectors: 'MCP',
+  'catalog-guide': 'Learn',
+  'release-notes': 'Changelog',
+  rates: 'Pricing',
+  tools: 'Tools',
+  'enterprise-hub': 'Enterprise hub',
+  worlds: 'Worlds',
+})
+
+const loadPage = () => import('./public-pages.js').then((module) => module.mountPublic)
+const loadWorld = () => import('./worlds.js').then((module) => module.mountWorlds)
+export function publicRouter(overrides = {}, runner) {
+  const screens = new Map(
+    Object.keys(publicScreens).map((route) => {
+      const screen = overrides[route] ?? {
+        contract: 1,
+        version: '1.0.0',
+        load: route === 'worlds' ? loadWorld : loadPage,
+      }
+      if (screen.contract !== 1 || !screen.version || typeof screen.load !== 'function')
+        throw Error('Incompatible public module ' + route)
+      return [route, screen]
+    }),
+  )
+  let generation = 0,
+    unmount,
+    previous
+  return function show(route, id) {
+    if (generators.some((t) => t.slug === route)) {
+      id = route
+      route = 'tools'
+    }
+    const current = ++generation
+    if (typeof unmount === 'function') unmount()
+    unmount = undefined
+    previous?.replaceChildren()
+    previous = null
+    const page = screens.get(route)
+    document.body.classList.toggle('public-page', !!page)
+    if (!page) return false
+    const host = document.getElementById(route === 'worlds' ? 'worlds' : 'public-pages')
+    previous = host
+    for (const section of document.querySelectorAll('main > section')) section.hidden = section !== host
+    document.title = publicScreens[route] + ' · OpenFal'
+    host.setAttribute('aria-busy', 'true')
+    host.textContent = 'Opening ' + publicScreens[route] + '…'
+    page
+      .load()
+      .then((mount) => {
+        if (generation !== current) return
+        host.replaceChildren()
+        unmount = mount(host, route, id, runner)
+      })
+      .catch(() => {
+        if (generation !== current) return
+        const back = document.createElement('a')
+        back.href = '#home'
+        back.textContent = 'Return to OpenFal'
+        host.replaceChildren('This screen could not load. Check the connection and reload. ', back)
+      })
+      .finally(() => {
+        if (generation === current) host.removeAttribute('aria-busy')
+      })
+    return true
+  }
+}

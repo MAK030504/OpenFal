@@ -1,0 +1,267 @@
+.mc-hero.fp-hero {
+  height: 656px;
+  background: #e5ece7;
+  color: #403700;
+  padding-top: 95px;
+}
+.mc-hero.fp-hero:before {
+  top: 0;
+  background: linear-gradient(#403700 30%, #d6f8ba 30% 90%, #99edff 90%);
+}
+#public-pages .mc-hero h1 {
+  font-weight: 530;
+  max-width: 54vw;
+}
+.mc-hero .fp-copy p {
+  font:
+    16px/1.2 Inter,
+    sans-serif;
+  max-width: 355px;
+}
+#public-pages .mc-hero .fp-btn {
+  border: 0;
+  background: #403700;
+  color: #fff;
+}
+#public-pages .mc-hero .fp-btn + .fp-btn {
+  background: white;
+  color: #403700;
+}
+.mc-poster {
+  position: absolute;
+  top: 125px;
+  right: 5.2vw;
+  width: 26vw;
+  height: 404px;
+  background:
+    center/cover
+      url(https://cdn.prod.website-files.com/6a72ef21c470312422dea9b3/6b19a736f8f79640f89e0dda_mcp-hero-peony-bloom-poster.jpg),
+    linear-gradient(#244679, #c5d4dd);
+}
+.mc-poster i {
+  position: absolute;
+  background: #97b0ad;
+  left: -55%;
+  width: 84%;
+  height: 18%;
+  border-radius: 99px;
+  top: -6%;
+  transform: rotate(-16deg);
+}
+.mc-poster i:nth-child(2) {
+  width: 62%;
+  top: -4%;
+  left: -61%;
+  transform: rotate(-45deg);
+}
+.mc-poster i:nth-child(3) {
+  background: #c4e7ff;
+  transform: rotate(33deg);
+  top: -15%;
+  left: -59%;
+}
+.mc-poster span {
+  position: absolute;
+  top: 38%;
+  width: 49%;
+  aspect-ratio: 1;
+  left: -31%;
+  background:
+    center/cover
+      url(https://cdn.prod.website-files.com/6a72ef21c470312422dea9b3/6b12042c2b3ffb3bb7c6dec3_fal-mcp-final-heroInset.png),
+    linear-gradient(#de957e, #f98081);
+}
+.mc-poster b {
+  position: absolute;
+  bottom: 0;
+  left: -50%;
+  width: 30px;
+  height: 30px;
+  background: #403700;
+  box-shadow:
+    -20px -14px 0 -10px #403700,
+    30px 6px 0 #99edff,
+    44px -28px 0 -8px #403700,
+    96px -47px 0 6px #99edff,
+    130px -5px 0 -8px #403700,
+    148px -48px 0 -5px #403700,
+    186px -18px 0 -9px #99edff,
+    265px -88px 0 -9px #99edff,
+    325px -63px 0 -7px #403700;
+}
+.mc-rail,
+.mc-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  overflow: auto;
+  white-space: nowrap;
+}
+.mc-rail {
+  position: absolute;
+  bottom: 0;
+  left: var(--edge);
+  right: var(--edge);
+  height: 66px;
+  border-top: 1px dotted currentColor;
+}
+#mc-guide button:not(.fp-btn) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 3px;
+}
+#mc-guide button[aria-pressed='true'],
+#mc-guide button:not(.fp-btn):hover {
+  background: white;
+  color: black;
+}
+.mc-setup {
+  scroll-margin-top: 72px;
+}
+#public-pages .mc-setup h2 {
+  margin-bottom: 18px;
+  font-weight: 490;
+}
+.mc-setup > p {
+  max-width: 420px;
+  margin-bottom: 44px;
+}
+.mc-tabs {
+  padding: 6px;
+  background: #e5ece7;
+}
+.mc-guide,
+.mc-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.mc-guide > div,
+.mc-cards a {
+  padding: clamp(18px, 3vw, 50px);
+  background: #f5f6f4;
+  border-radius: 5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.mc-guide h3,
+.mc-cards h3 {
+  margin: 0 0 24px;
+  font-weight: 560;
+  font-size: 22px;
+}
+.mc-guide ol {
+  padding-left: 20px;
+}
+.mc-guide li {
+  margin-bottom: 14px;
+}
+.mc-guide pre {
+  font: 13px/1.5 monospace;
+  background: #fff;
+  border-radius: 4px;
+  padding: 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#public-pages .mc-guide input {
+  width: 100%;
+  display: block;
+  margin: 12px 0;
+}
+.mc-guide p {
+  margin: 16px 0;
+}
+.mc-guide [role='status'] {
+  font-weight: 600;
+}
+.mc-links {
+  max-width: 850px;
+  margin: 48px auto 0;
+}
+.mc-links a {
+  display: block;
+  border-top: 1px solid #ddd;
+  padding: 32px 0;
+  font-size: clamp(20px, 2vw, 30px);
+}
+.mc-cards a {
+  background: #d8f8bd;
+  min-height: 250px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.mc-cards a:nth-child(2) {
+  background: #99edff;
+}
+.mc-cards a:nth-child(3) {
+  background: #ffc4d8;
+}
+.mc-cards a:nth-child(4) {
+  background: #e5ece7;
+}
+.mc-cards a:hover {
+  filter: brightness(0.96);
+}
+@media (max-width: 850px) {
+  .mc-hero.fp-hero {
+    height: auto;
+    padding: 96px 6vw 98px;
+  }
+  .mc-hero.fp-hero:before {
+    left: 6px;
+    width: 4px;
+  }
+  .mc-hero .fp-copy {
+    max-width: 100%;
+  }
+  #public-pages .mc-hero h1 {
+    font-size: clamp(34px, 11.5vw, 62px);
+    max-width: none;
+  }
+  .mc-poster {
+    position: relative;
+    top: 0;
+    right: auto;
+    height: 164px;
+    width: 50%;
+    margin: 0 0 26px auto;
+  }
+  .mc-poster span {
+    height: 50%;
+    width: auto;
+  }
+  .mc-poster b {
+    transform: scale(0.5);
+    transform-origin: left bottom;
+  }
+  .mc-rail,
+  .mc-tabs {
+    flex-wrap: wrap;
+    white-space: normal;
+    justify-content: flex-start;
+  }
+  .mc-rail {
+    position: static;
+    margin-top: 25px;
+    padding-top: 12px;
+    height: auto;
+  }
+  .mc-rail span {
+    width: 100%;
+  }
+  .mc-hero.fp-hero {
+    padding-bottom: 24px;
+  }
+  .mc-guide,
+  .mc-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mc-cards a {
+    min-height: 160px;
+  }
+}

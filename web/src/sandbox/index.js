@@ -1,0 +1,584 @@
+import { html, render, nothing } from 'lit-html'
+import { comparisonEngine, choicesFor, isPaid, modes, ratios } from './engine.js'
+import { history } from './history.js'
+import { saveAsset, usd, exportJSON } from '../console/store.js'
+import './sandbox.css'
+const modelName = (item) => (item.provider === 'fal' ? item.id : item.title)
+const readImage = (file) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(r.result)
+    r.onerror = () => reject(Error('Image could not be read.'))
+    r.readAsDataURL(file)
+  })
+export function mountSandbox(
+  root,
+  {
+    runner,
+    modules,
+    samples,
+    remember,
+    defaults,
+    store = history,
+    engine = comparisonEngine({ runner, ...modules }),
+  },
+) {
+  root.innerHTML = `
+  <div class="sb-top"><h1>Sandbox</h1><label>Show Metadata <input id="meta" type="checkbox" checked></label></div>
+  <div class="sb-notice"><span>Browser previews run on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a></div>
+  <div id="comparison"></div>
+  <div class="sb-panel">
+  <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button></div>
+  <form id="composer">
+    <div class="sb-input">
+    <textarea required aria-label="Shared prompt" placeholder="Describe what you want to make" rows="2" maxlength="2000"></textarea>
+    <div id="sb-images"></div>
+    <div class="sb-line"><select aria-label="Task" id="sb-mode"></select>
+    <label class="sb-attach" hidden>＋ Images<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" aria-label="Input images"></label>
+    <select id="sb-ratio" aria-label="Aspect ratio"></select></div></div>
+    <div class="sb-line sb-picks"><details><summary>Models</summary><div class="sb-menu"><input aria-label="Find model" type="search" placeholder="Search models and providers"><div id="compareModels"></div></div></details>
+    <label>Seed<input type="number" aria-label="Seed" min="0" max="2147483644" value="42" required></label>
+    <select aria-label="Runs per model" id="sb-count"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select>
+    </div>
+    <div class="sb-line sb-submit"><span id="charges"></span><button class="primary">Run　⌘ ↵</button></div>
+  </form>
+  <div class="sb-feedback"><button type="button" id="sb-price" hidden>Estimate cost</button><button type="button" id="sb-stop" hidden>Stop remaining runs</button><span role="status"></span></div>
+  </div>`
+  const $ = (s) => root.querySelector(s)
+  const mode = $('#sb-mode'),
+    ratio = $('#sb-ratio'),
+    count = $('#sb-count'),
+    seed = $('[type=number]'),
+    prompt = $('textarea'),
+    find = $('[type=search]'),
+    panel = $('.sb-panel')
+  const addOptions = (node, items) => {
+    for (const [key, label] of Object.entries(items)) node.add(new Option(label, key))
+  }
+  addOptions(mode, modes)
+  addOptions(ratio, Object.fromEntries(Object.keys(ratios).map((k) => [k, k])))
+  const notice = (message) => {
+    $('[role=status]').textContent = message
+  }
+  const sample = {
+    prompt: defaults,
+    mode: 'text-to-image',
+    ratio: '16:9',
+    demo: true,
+    seed: 42,
+    results: samples.map((url, i) => ({
+      label: 'Landscape Studio · Sample ' + (i + 1),
+      url,
+      seed: 42 + i,
+      price: 0,
+      state: 'Seed ' + (42 + i),
+    })),
+  }
+  let catalog = [],
+    selected = new Set(['browser']),
+    images = [],
+    rounds = [],
+    busy = false,
+    stopped = false,
+    reading = false,
+    quote
+  const all = () => choicesFor(mode.value, runner.status, catalog)
+  const picks = () => all().filter((x) => selected.has(x.id))
+  const clearPrice = () => {
+    quote = undefined
+    notice('')
+  }
+  function update() {
+    const chosen = picks(),
+      q = chosen.length,
+      n = q * Number(count.value)
+    $('summary').textContent = q + ' model' + (q === 1 ? '' : 's') + '　⌄'
+    const paid = chosen.filter(isPaid).length * Number(count.value)
+    $('summary').title = chosen.map(modelName).join(', ')
+    $('#sb-price').hidden = !chosen.some((x) => x.provider === 'fal') || busy
+    $('#charges').textContent = q
+      ? count.value +
+        '× on ' +
+        q +
+        ' model' +
+        (q === 1 ? '' : 's') +
+        ' · ' +
+        (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
+      : 'Choose models'
+    $('#composer button').disabled = busy || reading || !q || n > 16
+    $('.sb-attach').hidden = !mode.value.startsWith('image-')
+    $('.sb-picks label').hidden = !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
+    $('#sb-stop').hidden = !busy
+    for (const input of $('#composer').querySelectorAll('textarea,input,select')) input.disabled = busy
+  }
+  function showChoices() {
+    if (selected.has('comfyui:') && runner.status?.models.length) {
+      selected.delete('comfyui:')
+      const model = runner.status.recommendation?.installed
+        ? runner.status.recommendation.name
+        : runner.status.models[0]
+      selected.add('comfyui:' + model)
+    }
+    const q = find.value.trim().toLowerCase()
+    const items = all().filter((x) => [x.title, x.id, x.provider].join(' ').toLowerCase().includes(q))
+    items.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
+    if (!$('details').open) {
+      update()
+      return
+    }
+    render(
+      html`${
+        items.length
+          ? items.map(
+              (x) =>
+                html`<label>
+                  <input
+                    type="checkbox"
+                    value=${x.id}
+                    .checked=${selected.has(x.id)}
+                    @change=${(e) => {
+                      if (e.target.checked && selected.size >= 4) {
+                        e.target.checked = false
+                        notice('Compare up to four models at a time.')
+                        return
+                      }
+                      e.target.checked ? selected.add(x.id) : selected.delete(x.id)
+                      clearPrice()
+                      update()
+                    }}
+                  />
+                  <span>${x.title}<small>${x.provider === 'fal' ? x.id : x.provider}</small></span>
+                  <small>${isPaid(x) ? 'Paid' : x.provider === 'browser' ? 'Browser' : 'GPU'}</small></label
+                >`,
+            )
+          : 'No matching models.'
+      }`,
+      $('#compareModels'),
+    )
+    update()
+  }
+  function showImages() {
+    render(
+      html`${images.map(
+        (url, i) =>
+          html`<div>
+            <img alt="Input ${i + 1}" src=${url} /><span
+              tabindex="0"
+              role="button"
+              aria-label="Remove input ${i + 1}"
+              @click=${() => remove(i)}
+              @keydown=${(e) => {
+                if (e.key === 'Enter') remove(i)
+              }}
+              >×</span
+            >
+          </div>`,
+      )}`,
+      $('#sb-images'),
+    )
+    function remove(i) {
+      if (busy) return
+      images.splice(i, 1)
+      clearPrice()
+      showImages()
+    }
+  }
+  function toggle(open) {
+    panel.classList.toggle('folded', !open)
+    $('.sb-collapse button').setAttribute('aria-expanded', String(open))
+    $('.sb-collapse button').textContent = open ? '⌄' : 'Open composer　⌃'
+  }
+  $('.sb-collapse button').onclick = () => toggle(panel.classList.contains('folded'))
+  mode.onchange = () => {
+    find.value = ''
+    images = []
+    showImages()
+    selected = new Set(
+      all()
+        .filter((x) => x.provider === 'browser' || x.provider === 'fal')
+        .slice(0, 1)
+        .map((x) => x.id),
+    )
+    clearPrice()
+    showChoices()
+  }
+  find.oninput = showChoices
+  $('details').ontoggle = () => {
+    if ($('details').open) {
+      showChoices()
+      find.focus()
+    }
+  }
+  root.addEventListener('click', (e) => {
+    if (!e.target.closest('details')) $('details').open = false
+  })
+  $('#composer').addEventListener('input', (e) => {
+    if (e.target !== find) {
+      clearPrice()
+      update()
+    }
+  })
+  $('#meta').onchange = () => root.classList.toggle('sb-clean', !$('#meta').checked)
+  $('#sb-stop').onclick = () => {
+    stopped = true
+    notice('Stopping. Already submitted work may finish and incur charges. Check Queue.')
+  }
+  const upload = $('.sb-attach input')
+  upload.onchange = async () => {
+    const files = [...upload.files]
+    upload.value = ''
+    if (!files.length) return
+    clearPrice()
+    const startMode = mode.value
+    try {
+      reading = true
+      update()
+      if (files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type)) || files.length + images.length > 4)
+        throw Error('Choose up to four JPG, PNG or WebP images.')
+      if (
+        files.reduce((n, f) => n + f.size, 0) + images.reduce((n, v) => n + Math.floor(v.length * 0.75), 0) >
+        10 * 1024 * 1024
+      )
+        throw Error('Use at most 10 MiB of input images.')
+      const data = await Promise.all(files.map(readImage))
+      if (mode.value === startMode) images.push(...data)
+      showImages()
+    } catch (e) {
+      notice(e.message)
+    } finally {
+      reading = false
+      update()
+    }
+  }
+  function reuse(round) {
+    if (busy) return
+    prompt.value = round.prompt
+    mode.value = round.mode
+    ratio.value = round.ratio
+    seed.value = round.seed
+    images = [...(round.images || [])]
+    count.value = String(round.repeat || 1)
+    selected = new Set(round.ids || ['browser'])
+    find.value = ''
+    clearPrice()
+    showImages()
+    showChoices()
+    toggle(true)
+    prompt.focus()
+  }
+  async function edit(tile) {
+    try {
+      let src = tile.url
+      if (!src.startsWith('data:')) {
+        const r = await fetch(src, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+        if (!r.ok) throw Error('Cannot fetch image.')
+        const blob = await r.blob()
+        if (blob.size > 32 * 1024 * 1024) throw Error('Image exceeds 32 MiB.')
+        src = await readImage(blob)
+      }
+      const id = await saveAsset(src, tile.label, 'Sandbox')
+      location.hash = 'editor/' + id
+    } catch {
+      notice('Cannot edit that result directly. Open the image link and import it in Assets.')
+    }
+  }
+  function draw() {
+    const tileView = (tile, round) =>
+      html`<article class="sb-tile">
+        <div class="sb-frame" style=${'aspect-ratio:' + round.ratio.replace(':', '/')}>
+          ${tile.url ? (round.mode.endsWith('video') ? html`<video controls preload="metadata" src=${tile.url}></video>` : html`<img alt=${tile.label} src=${tile.url} />`) : html`<p>${tile.state}</p>`}
+          <b>${tile.label}</b>
+        </div>
+        <div class="sb-details">
+          <span
+            >${tile.requestId ? html`<a href="#jobs" title=${tile.requestId}># ${tile.requestId.slice(0, 8)}</a>` : tile.elapsed == null ? tile.state : 'Seed ' + tile.seed}</span
+          >
+          <span>${tile.elapsed == null ? '' : tile.elapsed.toFixed(1) + 's'}</span>
+          <span
+            >${tile.price == null ? 'Unpriced' : tile.price === 0 ? 'Local' : 'Est. ' + usd.format(tile.price)}</span
+          >
+          ${
+            tile.url
+              ? html`<a
+                    href=${tile.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    download=${tile.url.startsWith('data:') ? 'result.png' : nothing}
+                    >${tile.url.startsWith('data:') ? 'Download' : 'Open ↗'}</a
+                  >
+                  ${!round.mode.endsWith('video') ? html`<button @click=${() => edit(tile)}>Edit</button>` : nothing}`
+              : nothing
+          }
+        </div>
+        ${tile.warnings?.length ? html`<small>${tile.warnings.join(' · ')}</small>` : nothing}
+      </article>`
+    render(
+      html`${(rounds.length ? rounds : [sample]).map(
+        (round) =>
+          html` <section class="sb-round">
+            <aside>
+              <strong>${modes[round.mode]}</strong>
+              <p>
+                ${round.demo ? 'Browser examples' : round.results.length + ' runs · ' + new Date(round.at).toLocaleString()}
+              </p>
+              <small>Prompt</small>
+              <p class="sb-prompt">${round.prompt}</p>
+              ${
+                round.images?.length
+                  ? html`<small>Input Images</small>
+                      <div>${round.images.map((image) => html`<img src=${image} alt="Reference" />`)}</div>`
+                  : nothing
+              }
+              <p>Aspect ratio　<b>${round.ratio}</b></p>
+              <p>
+                Estimated cost　<mark
+                  >${round.results.some((x) => x.price == null) ? 'Unknown' : usd.format(round.results.reduce((n, x) => n + x.price, 0))}</mark
+                >
+              </p>
+              <div class="sb-actions">
+                <button @click=${() => reuse(round)}>Reuse</button>
+                <button
+                  @click=${() => exportJSON({ prompt: round.prompt, mode: round.mode, ratio: round.ratio, seed: round.seed, models: round.ids || ['browser'], results: round.results.map(({ url, ...entry }) => entry) }, 'comparison')}
+                >
+                  Export JSON
+                </button>
+                ${
+                  round.demo
+                    ? nothing
+                    : html`<button
+                        ?disabled=${busy}
+                        @click=${async () => {
+                          try {
+                            await store.remove(round.id)
+                            rounds = rounds.filter((r) => r !== round)
+                            draw()
+                          } catch (e) {
+                            notice(e.message)
+                          }
+                        }}
+                      >
+                        Remove
+                      </button>`
+                }
+              </div>
+            </aside>
+            <div class="sb-grid">${round.results.map((r) => tileView(r, round))}</div>
+          </section>`,
+      )}`,
+      $('#comparison'),
+    )
+  }
+  const restored = store
+    .load()
+    .then((entries) => {
+      rounds = entries
+      draw()
+    })
+    .catch(() => notice('Browser history is unavailable.'))
+  draw()
+  async function run(estimate = false) {
+    if (busy || reading) return
+    const chosen = picks()
+    if (!chosen.length || !prompt.value.trim()) return notice('Enter a prompt and choose a model.')
+    if (!$('#composer').reportValidity()) return
+    if (chosen.length !== selected.size)
+      return notice('A selected model is unavailable. Choose models again.')
+    const repeat = Number(count.value),
+      paid = chosen.filter(isPaid)
+    if (
+      chosen.some(
+        (x) =>
+          (x.provider === 'comfyui' && !x.model) ||
+          (isPaid(x) && !runner.status?.providers.includes(x.provider)),
+      )
+    ) {
+      notice('Pair the runner with the selected checkpoint or provider key.')
+      return runner.open()
+    }
+    const round = {
+      id: crypto.randomUUID(),
+      at: Date.now(),
+      mode: mode.value,
+      prompt: prompt.value.trim(),
+      seed: seed.valueAsNumber,
+      ratio: ratio.value,
+      repeat,
+      images: [...images],
+      ids: chosen.map((x) => x.id),
+      results: [],
+    }
+    if (round.mode.startsWith('image-') && !images.length) return notice('Add a reference image.')
+    const fees = paid.length * repeat
+    if (
+      estimate &&
+      !confirm(
+        'Send the prompt and any references to fal for a price estimate? No generation will be submitted.',
+      )
+    )
+      return
+    if (
+      !estimate &&
+      fees &&
+      !confirm(
+        'Submit ' +
+          fees +
+          ' paid requests to ' +
+          paid.map(modelName).join(', ') +
+          '? Your prompt and attached images will be sent.',
+      )
+    )
+      return
+    busy = true
+    stopped = false
+    update()
+    $('details').open = false
+    try {
+      await restored
+      const work = []
+      for (let i = 0; i < repeat; i++)
+        for (const item of chosen) {
+          const tile = {
+            label: modelName(item),
+            state: 'Waiting',
+            seed: round.seed + i,
+            price: isPaid(item) ? (quote?.[item.id] ?? null) : 0,
+          }
+          work.push({ item, tile })
+          round.results.push(tile)
+        }
+      if (!estimate) {
+        rounds = [round, ...rounds].slice(0, 12)
+        draw()
+        window.scrollTo(0, 0)
+      }
+      const prices = {}
+      for (const { item, tile } of work) {
+        if (stopped) {
+          tile.state = 'Skipped'
+          continue
+        }
+        if (estimate && Object.hasOwn(prices, item.id)) continue
+        const started = performance.now()
+        const updateTile = (patch) => {
+          Object.assign(tile, patch)
+          if (!estimate) draw()
+        }
+        try {
+          notice((estimate ? 'Checking price · ' : 'Preparing · ') + tile.label)
+          const prepared = await engine.prepare(item, { ...round, seed: tile.seed })
+          if (stopped) {
+            tile.state = 'Skipped'
+            continue
+          }
+          if (estimate) {
+            prices[item.id] = await engine.estimate(prepared)
+            continue
+          }
+          updateTile({ state: 'Running…', warnings: prepared.warnings })
+          const url = await engine.execute(prepared, updateTile, () => stopped)
+          if (
+            item.provider === 'browser' ||
+            item.provider === 'comfyui' ||
+            item.provider === 'replicate' ||
+            item.provider === 'imagineart'
+          )
+            remember({
+              image: url,
+              body: prepared.input,
+              info: 'Sandbox · ' + tile.label,
+              ratio:
+                round.ratio === '1:1'
+                  ? 'square'
+                  : round.ratio.split(':').map(Number)[0] > round.ratio.split(':').map(Number)[1]
+                    ? 'wide'
+                    : 'tall',
+            })
+          updateTile({ url, state: 'Completed', elapsed: (performance.now() - started) / 1000 })
+        } catch (e) {
+          prices[item.id] = null
+          updateTile({ state: e.message })
+        }
+      }
+      if (estimate) {
+        quote = prices
+        const total = chosen.every((x) => prices[x.id] != null)
+          ? usd.format(Object.values(prices).reduce((a, b) => a + b, 0) * repeat)
+          : 'Unknown'
+        return notice(
+          'Estimate · ' +
+            total +
+            ' · ' +
+            chosen
+              .map(
+                (x) =>
+                  modelName(x) +
+                  ' ' +
+                  (prices[x.id] == null ? 'unpriced' : usd.format(prices[x.id]) + ' each'),
+              )
+              .join(' · '),
+        )
+      }
+      notice(
+        (stopped ? 'Stopped · ' : '') +
+          round.results.filter((x) => x.url).length +
+          ' of ' +
+          work.length +
+          ' completed',
+      )
+      try {
+        await store.save(round)
+      } catch {
+        notice('Results are visible in this tab. Storage is full or unavailable.')
+      }
+    } finally {
+      busy = false
+      update()
+      draw()
+    }
+  }
+  $('#composer').onsubmit = (e) => {
+    e.preventDefault()
+    run().catch((e) => notice(e.message))
+  }
+  $('#sb-price').onclick = () => run(true).catch((e) => notice(e.message))
+  prompt.onkeydown = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault()
+      $('#composer').requestSubmit()
+    }
+  }
+  prompt.value = defaults
+  let opening = 0
+  return {
+    contract: 1,
+    version: '1.0.0',
+    refresh: showChoices,
+    async open(handoff) {
+      const ticket = ++opening
+      if (!catalog.length)
+        try {
+          catalog = await modules.catalog.index()
+        } catch {
+          notice('Using built-in models.')
+        }
+      if (ticket !== opening || busy) return
+      if (handoff) {
+        if (typeof handoff.prompt === 'string') prompt.value = handoff.prompt
+        if (Object.hasOwn(modes, handoff.category)) {
+          selected = new Set(handoff.ids || [handoff.id])
+          mode.value = handoff.category
+          images = handoff.images || []
+          showImages()
+          if (handoff.ratio && Object.hasOwn(ratios, handoff.ratio)) ratio.value = handoff.ratio
+          if (Number.isInteger(handoff.seed) && handoff.seed >= 0 && handoff.seed <= 2147483644)
+            seed.value = handoff.seed
+          clearPrice()
+          find.value = ''
+          toggle(true)
+          notice('Selected · ' + [...selected].join(' · '))
+        } else notice('The Sandbox accepts image and video tasks. Only the prompt was copied.')
+      }
+      showChoices()
+    },
+  }
+}

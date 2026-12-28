@@ -1,0 +1,590 @@
+[
+ [
+  "google/nano-banana-3/edit",
+  "image-to-image",
+  "Nano Banana 3 Edit",
+  "https://v3b.fal.media/files/b/0ab5c2f9/f0Y92931C4BpD6Vg0aIM1_fal-turquoise-full-stack-2000x1125.png"
+ ],
+ [
+  "fal-ai/nano-banana-pro/edit",
+  "image-to-image",
+  "Nano Banana Pro",
+  "https://v3b.fal.media/files/b/0a9c2f0f/p3rXI18zMYTBz1M0qP2h4_b9a2087ce0b64cd788cb5ec067edc26e.jpg"
+ ],
+ [
+  "google/nano-banana-3",
+  "text-to-image",
+  "Nano Banana 3",
+  "https://v3b.fal.media/files/b/0ab5c250/0daqyOp_nuw3Zh1IVFQeU_fal-brown-drift-2000x1125.png"
+ ],
+ [
+  "elevenlabs/tts/eleven-v4",
+  "text-to-speech",
+  "Eleven v4",
+  "https://v3b.fal.media/files/b/0aac4241/SUZvoStueCW3Z6uEtzMiA.jpg"
+ ],
+ [
+  "meta/muse-video-2/reference-to-video",
+  "image-to-video",
+  "Muse Video 2 Reference to Video",
+  "https://v3b.fal.media/files/b/0ab6bbbe/DfBRC-TkIla824pXJpiL6_download.png"
+ ],
+ [
+  "fal-ai/nano-banana-2/edit",
+  "image-to-image",
+  "Nano Banana 2",
+  "https://v3b.fal.media/files/b/0a900b75/DHb_RgXoXsYLdvzQz6mdn_95e87a44239c43448939b4c382dd957c.jpg"
+ ],
+ [
+  "openai/gpt-image-2.6/sunburst/edit",
+  "image-to-image",
+  "GPT Image 2.6 Sunburst Edit",
+  "https://v3b.fal.media/files/b/0ab1255d/vcqbyugh4tvlCOFkaWp1W.jpg"
+ ],
+ [
+  "fal-ai/flux/schnell",
+  "text-to-image",
+  "FLUX.1 [schnell]",
+  "https://v3b.fal.media/files/b/0a9af64d/GxvCUPd3gO-MSYcy06g0x_1641cfe028c2429b8e12e4fc320eb0a8.jpg"
+ ],
+ [
+  "alibaba/happy-wan/reference-to-video",
+  "image-to-video",
+  "HappyWan Reference to Video",
+  "https://v3b.fal.media/files/b/0ab5c2d9/mA542jBEGrtUW7tG9sv8i_fal-complement-coral-ice-anim-720x405.gif"
+ ],
+ [
+  "fal-ai/nano-banana-pro",
+  "text-to-image",
+  "Nano Banana Pro",
+  "https://v3b.fal.media/files/b/0a8691ce/SR0_u1zPJbx8jCIO6bJR0_8c83f0d66bbd48f3b55f825117941f84.jpg"
+ ],
+ [
+  "minimax/h3-max/image-to-video",
+  "image-to-video",
+  "H3 Max Image to Video",
+  "https://v3b.fal.media/files/b/0aa7658f/fSQlWMcduHn4_abgJ7qhQ.jpg"
+ ],
+ [
+  "fal-ai/birefnet/v2",
+  "image-to-image",
+  "Birefnet Background Removal V2",
+  "https://storage.googleapis.com/falserverless/gallery/birefnet.webp"
+ ],
+ [
+  "fal-ai/elevenlabs/speech-to-text/scribe-v2",
+  "speech-to-text",
+  "ElevenLabs Speech to Text - Scribe V2",
+  "https://v3b.fal.media/files/b/0a8a5d77/3XtHpcC46Sg0ItPRjB6Uk_82a3a831177745b38f925d35a7b5ed66.jpg"
+ ],
+ [
+  "meta/muse-video-2/image-to-video",
+  "image-to-video",
+  "Muse Video 2 Image to Video",
+  "https://v3b.fal.media/files/b/0ab6965d/t78TIF27B84XoxwlB0QlG.jpg"
+ ],
+ [
+  "minimax/h3-max-turbo/image-to-video",
+  "image-to-video",
+  "H3 Max Turbo Image to Video",
+  "https://v3b.fal.media/files/b/0aa8d532/tsMg9lPG9DaXI7bqzqz6Y.jpg"
+ ],
+ [
+  "bytedance/seedream/v5.5/edit",
+  "image-to-image",
+  "Seedream 5.5 Edit",
+  "https://v3b.fal.media/files/b/0ab20610/46iJg1tOFbk6HNZ3Rs9hX.jpg"
+ ],
+ [
+  "fal-ai/elevenlabs/tts/eleven-v3",
+  "text-to-audio",
+  "Elevenlabs Tts Eleven V3",
+  "https://v3b.fal.media/files/b/0a9f91a8/oTkavdBnqhpPaT65B3FG8_euEcQphX.png"
+ ],
+ [
+  "kling/v4.5-preview/image-to-video",
+  "image-to-video",
+  "Kling 4.5 Preview Image to Video",
+  "https://v3b.fal.media/files/b/0ab65f25/NJY6u9gIPj8K1l-R2MSVO.jpg"
+ ],
+ [
+  "fal-ai/nano-banana/edit",
+  "image-to-image",
+  "Nano Banana",
+  "https://v3b.fal.media/files/b/0a9f9a4a/mjFnPPGaaBaf5OHrDSoSO_ns4MA9ac.png"
+ ],
+ [
+  "google/nano-banana-2.1/edit",
+  "image-to-image",
+  "Nano Banana 2.1 Edit",
+  "https://v3b.fal.media/files/b/0aaad14e/urvX9oiQqWKRcaZngAlID.jpg"
+ ],
+ [
+  "fal-ai/kling-video/v3/pro/image-to-video",
+  "image-to-video",
+  "Kling Video v3 Image to Video [Pro]",
+  "https://v3b.fal.media/files/b/0a9c2fb3/yPzcdzINnY5RdSoEqHc8G_382d4ec9337344ccaacf5599057f6cd0.jpg"
+ ],
+ [
+  "openai/gpt-image-2/edit",
+  "image-to-image",
+  "GPT Image 2 API",
+  "https://v3b.fal.media/files/b/0a9c2f0d/G7gs81xziNgfaucyi7NO7_cfb3919cd2914dfba679e44ce8bbecdc.jpg"
+ ],
+ [
+  "fal-ai/nano-banana-2",
+  "text-to-image",
+  "Nano Banana 2",
+  "https://v3b.fal.media/files/b/0a900b9e/ptbZcVWIQ_fXGGHfv8Zez_0ea5ca41bdf143a29e21e30a53120672.jpg"
+ ],
+ [
+  "openai/gpt-image-2.5/sunburst/edit",
+  "image-to-image",
+  "GPT Image 2.5 Sunburst Edit ",
+  "https://v3b.fal.media/files/b/0aa9a3b8/cSrDjg-ke-PcqgHiY_gxn.jpg"
+ ],
+ [
+  "meta/muse-image-2/edit",
+  "image-to-image",
+  "Muse Image 2 Edit ",
+  "https://v3b.fal.media/files/b/0ab69633/TPJ1b1HVMElR3Hnvj2yeG.jpg"
+ ],
+ [
+  "elevenlabs/sound-effects/v3",
+  "text-to-audio",
+  "ElevenLabs Sound Effects V3",
+  "https://v3b.fal.media/files/b/0ab0e911/QbBs8ZoKkSHsA6_Xg62F-.jpg"
+ ],
+ [
+  "alibaba/happy-wan/image-to-video",
+  "image-to-video",
+  "HappyWan Image to Video",
+  "https://v3b.fal.media/files/b/0ab5614a/_U6Xn5k7QGGKs1EjfODJl.jpg"
+ ],
+ [
+  "openrouter/router/vision",
+  "vision",
+  "OpenRouter [Vision]",
+  "https://v3b.fal.media/files/b/penguin/v-wl5CGbHxNVatcGXntIY_e14c7922d88348769a90469d1c206501.jpg"
+ ],
+ [
+  "elevenlabs/music/v2.5",
+  "text-to-audio",
+  "Elevenlabs Music v2.5",
+  "https://v3b.fal.media/files/b/0aaa6adb/-Z3Ays503mRIC-atq70g8.jpg"
+ ],
+ [
+  "openai/gpt-image-2.6/sunburst/text-to-image",
+  "text-to-image",
+  "GPT Image 2.6 Sunburst Text to Image",
+  "https://v3b.fal.media/files/b/0ab12553/DcOT-LMAkLJVxYuCGtSIX.jpg"
+ ],
+ [
+  "openrouter/router",
+  "llm",
+  "OpenRouter",
+  "https://v3b.fal.media/files/b/rabbit/ZNwvLfWhMW6FsYU4bwn2N_365de1c02b7c4c42bec7659c157b6da4.jpg"
+ ],
+ [
+  "openrouter/router/openai/v1/chat/completions",
+  "llm",
+  "OpenRouter Chat Completions [OpenAI Compatible]",
+  "https://v3b.fal.media/files/b/kangaroo/tll4XzKQE4bopYdZOX1q2_c3e4d28642484971932f8dbe3523af5a.jpg"
+ ],
+ [
+  "fal-ai/sam-3/image",
+  "image-to-image",
+  "Segment Anything Model 3",
+  "https://v3b.fal.media/files/b/rabbit/kJhu6OfXaBwWYM1PUrWAL_6519f8ea79d649a9bead2e6118f4b997.jpg"
+ ],
+ [
+  "fal-ai/flux/dev",
+  "text-to-image",
+  "FLUX.1 [dev]",
+  "https://storage.googleapis.com/fal_cdn/fal/Upscale-1.jpeg"
+ ],
+ [
+  "openai/gpt-image-2.5/flare/edit",
+  "image-to-image",
+  "GPT Image 2.5 Flare Edit",
+  "https://v3b.fal.media/files/b/0aa9a3a4/LkWSlm_4F_SXsNlc4limv.jpg"
+ ],
+ [
+  "google/gemini-3.8-flash-tts",
+  "text-to-speech",
+  "Gemini 3.8 Flash TTS",
+  "https://v3b.fal.media/files/b/0aabd875/3gAgS2GOPVAkwRanZZpN7.jpg"
+ ],
+ [
+  "fal-ai/seedvr/upscale/image",
+  "image-to-image",
+  "SeedVR2",
+  "https://v3.fal.media/files/panda/_-1rRy0_I6w-fbt3q0RDL_2f47fece6e2b433994dda482e8d20bb9.jpg"
+ ],
+ [
+  "minimax/h3-max/reference-to-video",
+  "image-to-video",
+  "H3 Max Reference to Video",
+  "https://v3b.fal.media/files/b/0aa84d7e/Weqd1RIL2EmDlzxnkQzCq.jpg"
+ ],
+ [
+  "openai/gpt-image-2.6/flare/edit",
+  "image-to-image",
+  "GPT Image 2.6 Flare Edit",
+  "https://v3b.fal.media/files/b/0ab12545/nBSD1qllETGJZIIT84YeH.jpg"
+ ],
+ [
+  "fal-ai/elevenlabs/sound-effects/v2",
+  "text-to-audio",
+  "Elevenlabs Sound Effects V2",
+  "https://storage.googleapis.com/falserverless/web-examples/elevenlabs/elevenlabs_thumbnail.webp"
+ ],
+ [
+  "kling/v4/image-to-video",
+  "image-to-video",
+  "Kling 4.0 Image to Video",
+  "https://v3b.fal.media/files/b/0ab5c2df/Y39_xk9sKlf8RrrLczHNy_fal-turquoise-mono-pop-anim-720x405.gif"
+ ],
+ [
+  "meta/muse-video-2/text-to-video",
+  "text-to-video",
+  "Muse Video 2 Text to Video",
+  "https://v3b.fal.media/files/b/0ab69650/zIpDQfyeH3E_u4yv1zcal.jpg"
+ ],
+ [
+  "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
+  "image-to-video",
+  "Kling Video",
+  "https://v3.fal.media/files/rabbit/2KNBk1qkmEBXK0FLgfHCl_ee4bb1ada254433bbab296893a8636e3.jpg"
+ ],
+ [
+  "meta/muse-image-2",
+  "text-to-image",
+  "Muse Image 2",
+  "https://v3b.fal.media/files/b/0ab692e9/9zii8nrW0X58SZA-L5cfh.jpg"
+ ],
+ [
+  "alibaba/happy-wan/prime/image-to-video",
+  "image-to-video",
+  "HappyWan Prime Image to Video",
+  "https://v3b.fal.media/files/b/0ab5614a/_U6Xn5k7QGGKs1EjfODJl.jpg"
+ ],
+ [
+  "openai/gpt-image-2",
+  "text-to-image",
+  "GPT Image 2 API",
+  "https://v3b.fal.media/files/b/0a970c4a/BkrYELYOiaZMXCw-pgRcB_QlgOenEx.png"
+ ],
+ [
+  "bytedance/seedream/v5.5/text-to-image",
+  "text-to-image",
+  "Seedream 5.5 Text to Image",
+  "https://v3b.fal.media/files/b/0ab20606/Qo42-iL_Eu9QCiX31ZTh-.jpg"
+ ],
+ [
+  "fal-ai/nano-banana",
+  "text-to-image",
+  "Nano Banana",
+  "https://v3b.fal.media/files/b/0a9f91a7/UOFMBU7hW6hqvFYvXHH-o_MZBJlwLt.png"
+ ],
+ [
+  "openai/gpt-image-2.5/flare/text-to-image",
+  "text-to-image",
+  "GPT Image 2.5 Flare Text to Image",
+  "https://v3b.fal.media/files/b/0aa9a39a/1RpGwGDfDZbwC_QBhudJo.jpg"
+ ],
+ [
+  "fal-ai/elevenlabs/tts/multilingual-v2",
+  "text-to-audio",
+  "ElevenLabs TTS Multilingual v2",
+  "https://v3b.fal.media/files/b/0a9f91b4/QzoZAeoc-h1TLhttOaE7K_jZHvV4ZG.png"
+ ],
+ [
+  "minimax/h3-max/text-to-video",
+  "text-to-video",
+  "H3 Max Text to Video",
+  "https://v3b.fal.media/files/b/0aa7657e/LlavC7cCdZ_GGyvyglA82.jpg"
+ ],
+ [
+  "meta/muse-video-2/video-to-video",
+  "video-to-video",
+  "Muse Video 2 Video to Video",
+  "https://v3b.fal.media/files/b/0ab69367/ZXOU7hO2E3HTyZpqTQiAF.jpg"
+ ],
+ [
+  "alibaba/happy-wan/prime/reference-to-video",
+  "image-to-video",
+  "HappyWan Prime Reference to Video",
+  "https://v3b.fal.media/files/b/0ab5615a/KcAn3h9aBojPyVwa7Nr40.jpg"
+ ],
+ [
+  "google/nano-banana-2.1",
+  "text-to-image",
+  "Nano Banana 2.1",
+  "https://v3b.fal.media/files/b/0aaad149/0HLWjH4WLjtFUmi3bYfF4.jpg"
+ ],
+ [
+  "fal-ai/flux-2-pro",
+  "text-to-image",
+  "Flux 2 Pro",
+  "https://v3b.fal.media/files/b/penguin/UfryXXm9my6IM8HsoP9FL_054c2c2953dc491996904114c6e04836.jpg"
+ ],
+ [
+  "fal-ai/minimax/speech-2.8-hd",
+  "text-to-speech",
+  "MiniMax Speech 2.8 [HD]",
+  "https://v3b.fal.media/files/b/0a8d0e4a/5FhhsQ0BicVC_DZ_BDLGL_895a8e6af34848f8844c20244c3e4672.jpg"
+ ],
+ [
+  "fal-ai/bytedance/seedream/v4.5/edit",
+  "image-to-image",
+  "Bytedance Seedream V4.5 Edit",
+  "https://v3b.fal.media/files/b/0a84910b/lDvWLqpxcFmzQHdadDA7t_4012f28b4f79444782d90d8927b42c29.jpg"
+ ],
+ [
+  "openai/gpt-image-2.6/flare/text-to-image",
+  "text-to-image",
+  "GPT Image 2.6 Flare Text to Image",
+  "https://v3b.fal.media/files/b/0ab12535/2l8URtrpYsFXNVNdKhSOG.jpg"
+ ],
+ [
+  "fal-ai/flux-pro/kontext",
+  "image-to-image",
+  "FLUX.1 Kontext [pro]",
+  "https://storage.googleapis.com/fal_cdn/fal/Training-2.jpg"
+ ],
+ [
+  "fal-ai/z-image/turbo",
+  "text-to-image",
+  "Z Image Turbo",
+  "https://v3b.fal.media/files/b/koala/Pvji5sM6n6oNIo-p0Xsn__245f3d4eb5df4952aa80ec74f4afd7f2.jpg"
+ ],
+ [
+  "fal-ai/bria/background/remove",
+  "image-to-image",
+  "Bria RMBG 2.0",
+  "https://v3b.fal.media/files/b/0a9f91b0/MLLgU8RVRvmMXjLkFNHwH_DWC4dcir.png"
+ ],
+ [
+  "fal-ai/sync-lipsync/v3",
+  "video-to-video",
+  "sync-3 Lipsync",
+  "https://v3b.fal.media/files/b/0a9460ff/hUjOvIu-6_JSEZr9SeFN5_8f82f538ee3246f3942ba081b0e28d3c.jpg"
+ ],
+ [
+  "fal-ai/elevenlabs/music",
+  "text-to-audio",
+  "Elevenlabs Music",
+  "https://v3b.fal.media/files/b/0a875694/SZffdb8layV90JxfN5fkP_d2048a658d9e4dc9973598f3542833a0.jpg"
+ ],
+ [
+  "openai/gpt-image-2.5/sunburst/text-to-image",
+  "text-to-image",
+  "GPT Image 2.5 Sunburst Text to Image",
+  "https://v3b.fal.media/files/b/0aa9a3c6/xpKm5FzsZBuvm2Bf8xY7W.jpg"
+ ],
+ [
+  "fal-ai/esrgan",
+  "image-to-image",
+  "Upscale Images",
+  "https://storage.googleapis.com/falserverless/gallery/esrgan.webp?v=2"
+ ],
+ [
+  "bytedance/seedream/v5/pro/edit",
+  "image-to-image",
+  "Seedream 5.0 Pro Image Editing",
+  "https://v3b.fal.media/files/b/0aa15606/l4xYHHjF6aMrdoonScgXK.jpg"
+ ],
+ [
+  "fal-ai/kling-video/v3/standard/image-to-video",
+  "image-to-video",
+  "Kling Video v3 Image to Video [Standard]",
+  "https://v3b.fal.media/files/b/0a8cfcdb/TywpxxNj5_vDG8AUw3Yum_e2172b5c00e64a91a434ab5a38e496f0.jpg"
+ ],
+ [
+  "fal-ai/bytedance-upscaler/upscale/video",
+  "video-to-video",
+  "Bytedance Upscaler Upscale Video",
+  "https://v3b.fal.media/files/b/kangaroo/LorVpq4fAORdnn1YHRM-A_d801feeaa1764cefb7de0c3381ecaf84.jpg"
+ ],
+ [
+  "fal-ai/demucs",
+  "audio-to-audio",
+  "Demucs",
+  "https://v3b.fal.media/files/b/tiger/WAcACXLL5-atiw1MGvH4g_7cb10ff246844b9c9298bbe98e431df7.jpg"
+ ],
+ [
+  "fal-ai/kling-video/ai-avatar/v2/standard",
+  "image-to-video",
+  "Kling AI Avatar v2 Standard",
+  "https://v3b.fal.media/files/b/0a84f39a/V_Zy58fLpOlS1jN3balTm_bf4c62c984b34a1597340c007fac8fe8.jpg"
+ ],
+ [
+  "kling/v4/reference-to-video",
+  "video-to-video",
+  "Kling 4.0 Reference to Video",
+  "https://v3b.fal.media/files/b/0aaea014/-781kCHOSCW9vaMcaPfMS.jpg"
+ ],
+ [
+  "google/lyria-3.5",
+  "text-to-audio",
+  "Lyria 3.5",
+  "https://v3b.fal.media/files/b/0aaa8afe/VbJWL93MNQf7eBuxjBEJO.jpg"
+ ],
+ [
+  "kling/v4/video-to-video/edit",
+  "video-to-video",
+  "Kling 4.0 Video Editing",
+  "https://v3b.fal.media/files/b/0aaea01a/b-K4ZK92VhCWa6fE4LMS9.jpg"
+ ],
+ [
+  "alibaba/happy-wan/edit-video",
+  "video-to-video",
+  "HappyWan Edit Video",
+  "https://v3b.fal.media/files/b/0ab56198/Lof6k4gexqSNHWqiO7q_J.jpg"
+ ],
+ [
+  "alibaba/happy-wan/prime/edit-video",
+  "video-to-video",
+  "HappyWan Prime Edit Video",
+  "https://v3b.fal.media/files/b/0ab56198/Lof6k4gexqSNHWqiO7q_J.jpg"
+ ],
+ [
+  "blackforestlabs/flux-3.1/edit-image",
+  "image-to-image",
+  "Flux 3.1 Image",
+  "https://v3b.fal.media/files/b/0ab4b77c/ypnbAPqIdff9B2hsjeFdj.jpg"
+ ],
+ [
+  "fal-ai/kling-video/v2.6/pro/image-to-video",
+  "image-to-video",
+  "Kling Video v2.6 Image to Video",
+  "https://v3b.fal.media/files/b/0a84aa9c/tRb6fibztV71jrhSPfdqP_3359db6ee74a4e4e9fb408a00b02e114.jpg"
+ ],
+ [
+  "kling/v4.5-preview/reference-to-video",
+  "image-to-video",
+  "Kling 4.5 Preview Reference to Video",
+  "https://storage.googleapis.com/falserverless/example_inputs/kling_v45_preview_ref_character.png"
+ ],
+ [
+  "tripo3d/h3.5/multiview-to-3d",
+  "image-to-3d",
+  "Tripo H3.5 Multiview to 3D",
+  "https://v3b.fal.media/files/b/0ab50f3c/d_GcoafYXfNuPUFtusw_Y.jpg"
+ ],
+ [
+  "fal-ai/elevenlabs/speech-to-text",
+  "speech-to-text",
+  "ElevenLabs Speech to Text",
+  "https://storage.googleapis.com/falserverless/web-examples/elevenlabs/elevenlabs_thumbnail.webp"
+ ],
+ [
+  "meta/muse-image/edit",
+  "image-to-image",
+  "Meta Muse Image Edit",
+  "https://v3b.fal.media/files/b/0aa743e9/p2RjYTFPCviexLZ_6oYmv.jpg"
+ ],
+ [
+  "fal-ai/flux-2-pro/edit",
+  "image-to-image",
+  "FLUX 2 Pro Edit",
+  "https://v3b.fal.media/files/b/penguin/eZetcrsZI6AQLCD3f5gaI_b173ae004bdd4108bd1be54eb6e49c7a.jpg"
+ ],
+ [
+  "bytedance/seedance-2.6/reference-to-video",
+  "image-to-video",
+  "Seedance 2.6 Reference to Video",
+  "https://v3b.fal.media/files/b/0ab6dbf1/6Y9of7qviccesR_089Qb4.jpg"
+ ],
+ [
+  "fal-ai/flux-pro/v1.1-ultra",
+  "text-to-image",
+  "FLUX1.1 [pro] ultra",
+  "https://storage.googleapis.com/falserverless/gallery/flux-pro-v1-1-ultra.webp"
+ ],
+ [
+  "alibaba/happy-wan/text-to-video",
+  "text-to-video",
+  "HappyWan Text to Video",
+  "https://v3b.fal.media/files/b/0ab5c2cc/h_CAaEjzFBdFgUTWrTOoG_fal-complement-coral-ice-2000x1126.png"
+ ],
+ [
+  "meta/muse-image/text-to-image",
+  "text-to-image",
+  "Meta Muse Image Text to Image",
+  "https://v3b.fal.media/files/b/0aa743db/nScihj1tWzLbmaEA3mKE2.jpg"
+ ],
+ [
+  "tripo3d/h3.5/image-to-3d",
+  "image-to-3d",
+  "Tripo H3.5 Image to 3D",
+  "https://v3b.fal.media/files/b/0ab50f43/HeVxWLtxRxTMyz4F3olEA.jpg"
+ ],
+ [
+  "bytedance/seedance-2.5/reference-to-video",
+  "image-to-video",
+  "Seedance 2.5 Reference to Video",
+  "https://v3b.fal.media/files/b/0aa30ee1/AvoWQSXcqJuX5CggoM3uh.jpg"
+ ],
+ [
+  "minimax/h3-max/lip-sync/image-to-video",
+  "image-to-video",
+  "H3 Max Lip Sync Image to Video",
+  "https://v3b.fal.media/files/b/0aaac3b8/AFRNL61Lm2CQntBtg88Hv.jpg"
+ ],
+ [
+  "kling/v4.5-preview/text-to-video",
+  "text-to-video",
+  "Kling 4.5 Preview Text to Video",
+  "https://v3b.fal.media/files/b/0ab65f11/l9iU2QQNO8KCGyZ2pDRb_.jpg"
+ ],
+ [
+  "blackforestlabs/flux-3/klein/edit-image",
+  "image-to-image",
+  "FLUX.3 Klein Image Editing",
+  "https://v3b.fal.media/files/b/0aae6141/RHrU_CVUIV0D1xwgnu0Dk.jpg"
+ ],
+ [
+  "topaz/upscale/video/precision",
+  "video-to-video",
+  "Topaz Upscale Video Precision",
+  "https://v3b.fal.media/files/b/0aa5f1ec/6RruEcb1mzuNDFal3KsPz.jpg"
+ ],
+ [
+  "minimax/h3-max-turbo/text-to-video",
+  "text-to-video",
+  "H3 Max Turbo Text to Video",
+  "https://v3b.fal.media/files/b/0aa8d50b/vj4BiCoQwOlmK7ku4KBZq.jpg"
+ ],
+ [
+  "fal-ai/hyper3d/rodin/v2.5",
+  "image-to-3d",
+  "Hyper3D - Rodin V2.5 - Image to 3D",
+  "https://v3b.fal.media/files/b/0a9c0a1e/4w033LTFt3oMtN64UMjaB_535f4f42c99240889b095fdbb92c72b7.jpg"
+ ],
+ [
+  "fal-ai/bytedance/seedream/v4.5/text-to-image",
+  "text-to-image",
+  "Bytedance Seedream V4.5 Text To Image",
+  "https://v3b.fal.media/files/b/0a84c771/1bdm3n1K8bRK-TzYjLF04_57edae699adf457a8a66ae6665a17e3a.jpg"
+ ],
+ [
+  "openrouter/router/audio",
+  "unknown",
+  "OpenRouter [Audio]",
+  "https://v3b.fal.media/files/b/0a87593d/pDGPXXb694Rjgst08FkUa_60fe8689185944889b162dc64de6cffc.jpg"
+ ],
+ [
+  "fal-ai/kling-video/ai-avatar/v2/pro",
+  "image-to-video",
+  "Kling AI Avatar v2 Pro",
+  "https://v3b.fal.media/files/b/0a84f36f/CYuWetfKsuQC0MR6G4EG8_cd62fa685e9844aaaf086c293eddb2ee.jpg"
+ ],
+ [
+  "fal-ai/veo3.1/fast/image-to-video",
+  "image-to-video",
+  "Veo 3.1 Fast Image to Video",
+  "https://v3b.fal.media/files/b/tiger/CcVVXXOo5stpgsAJV_6UO_74aa2dbdc79447e7ae69b533a7863038.jpg"
+ ]
+]

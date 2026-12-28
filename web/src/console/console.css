@@ -1,0 +1,466 @@
+body.operator {
+  background: #19191c !important;
+  color: #efeff0 !important;
+}
+body.operator > header,
+body.operator > .news,
+body.operator main > footer {
+  display: none !important;
+}
+body.operator main.wrap {
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+#console {
+  --line: #343437;
+  --muted: #aaaab4;
+  --wash: #2c2c30;
+  --ink: #fff;
+  display: grid;
+  grid-template-columns: 226px minmax(0, 1fr);
+  color: #f5f5f6;
+  font:
+    13px/1.5 Inter,
+    sans-serif;
+  background: #19191c;
+  min-height: 100dvh;
+  text-align: left;
+}
+#console :is(a, button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+#console :is(button, input:not([type='checkbox']), select, textarea, a.oc-main) {
+  padding: 8px 12px;
+  background: #27272a;
+  border: 1px solid #39393c;
+  border-radius: 6px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+}
+#console :is(button, a):hover {
+  background: #39393e;
+}
+#console :is(input, textarea, select) {
+  color-scheme: dark;
+}
+#console button {
+  cursor: pointer;
+  white-space: normal;
+  line-height: 1.4;
+}
+#console button.oc-main,
+#console a.oc-main {
+  background: #f7f7f8;
+  color: #19191c;
+  font-weight: 600;
+  display: inline-flex;
+}
+#console :is(.oc-main):hover {
+  background: #d5c3ff;
+}
+#console h1,
+#console h2,
+#console h3 {
+  display: block;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  font-weight: 600;
+  text-transform: none;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+}
+#console h1 {
+  font-size: 25px;
+}
+#console h2 {
+  font-size: 19px;
+}
+#console h3 {
+  font-size: 16px;
+}
+#console p {
+  color: #b5b5bf;
+  font-size: 13px;
+  margin: 9px 0 18px;
+  max-width: 78ch;
+}
+#console small {
+  font-size: 11px;
+  color: #a9a9b2;
+}
+#console pre {
+  padding: 12px;
+  background: #111114;
+  color: #d7d7df;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    12px/1.7 ui-monospace,
+    monospace;
+  margin: 10px 0;
+  max-height: 50vh;
+  overflow: auto;
+}
+#console label {
+  color: #c9c9d3;
+  font-size: 13px;
+  font-weight: 500;
+  display: grid;
+  gap: 6px;
+}
+#console label:has(input[type='checkbox']) {
+  display: flex;
+  gap: 10px;
+}
+#console .oc-sidebar {
+  border-right: 1px solid var(--line);
+  padding: 16px 12px;
+  background: #151517;
+  overflow-y: auto;
+  width: 226px;
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+}
+.oc-sidebar img {
+  width: 104px;
+  filter: grayscale(1) invert(1);
+}
+.oc-sidebar > div {
+  margin: 20px 0 0;
+}
+#console .oc-sidebar small {
+  display: block;
+  padding: 0 10px 6px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#console .oc-sidebar a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  color: #c5c5cd;
+  border-radius: 6px;
+}
+#console .oc-sidebar .selected {
+  color: white;
+  background: #313135;
+  font-weight: 600;
+}
+#console .oc-sidebar .selected svg {
+  color: #ad8aff;
+}
+.oc-quick {
+  display: flex;
+  font-size: 12px;
+}
+.oc-stage {
+  min-width: 0;
+}
+.oc-top,
+.oc-title,
+.oc-actions,
+.oc-entry {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.oc-top {
+  padding: 10px 26px;
+  border-bottom: 1px solid var(--line);
+  color: #b7b7bf;
+}
+#console .oc-top select {
+  background: transparent;
+  border: none;
+}
+#console .oc-top button {
+  margin-left: auto;
+}
+.oc-body {
+  padding: 32px;
+  max-width: 1500px;
+  margin: auto;
+}
+.oc-title {
+  margin: 0 0 20px;
+}
+.oc-title > :first-child {
+  margin-right: auto !important;
+}
+.oc-stats,
+.oc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(198px, 100%), 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.oc-stat,
+.oc-panel,
+.oc-chart,
+.oc-table,
+.oc-entry,
+.oc-detail,
+#console .oc-form {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  min-width: 0;
+  background: #1e1e21;
+}
+.oc-stat {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.oc-stat b {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.04em;
+}
+.oc-stat small:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.oc-entry {
+  padding: 12px 16px;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.oc-entry span {
+  flex: 1;
+  min-width: 100px;
+  color: #bfbfc7;
+}
+.oc-panel,
+.oc-chart,
+.oc-table,
+#console .oc-form {
+  margin: 18px 0;
+}
+.oc-table {
+  overflow: auto;
+  padding: 0;
+}
+.oc-table table {
+  font-size: 13px;
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+}
+.oc-table :is(td, th) {
+  border-bottom: 1px solid var(--line);
+  padding: 12px;
+  text-align: left;
+}
+.oc-table th {
+  font-weight: 500;
+  color: #aaaab4;
+}
+.oc-table tbody tr:hover {
+  background: #242428;
+  cursor: pointer;
+}
+#console .oc-link {
+  background: transparent;
+  padding: 0;
+  border: none;
+}
+.oc-pill {
+  background: #42365c;
+  color: #d4b8ff;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.oc-pill[data-state='completed'],
+.oc-note {
+  background: #263320;
+  color: #b6de87;
+}
+.oc-pill[data-state='failed'] {
+  background: #44262e;
+  color: #fea1a1;
+}
+.oc-empty {
+  padding: 52px 12px;
+  text-align: center;
+  color: #a1a1ab;
+}
+.oc-actions {
+  align-items: end;
+  margin: 12px 0;
+}
+.oc-form {
+  display: grid;
+  gap: 15px;
+  max-width: 680px;
+}
+#console .oc-panel .oc-form {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.oc-note,
+.oc-message {
+  padding: 10px 14px;
+  border-radius: 6px;
+}
+.oc-message {
+  background: #42365c;
+  position: sticky;
+  top: 8px;
+  z-index: 4;
+  overflow-wrap: anywhere;
+}
+.oc-detail {
+  position: fixed;
+  inset: 10vh 20px auto auto;
+  max-height: 85dvh;
+  width: min(490px, 94vw);
+  z-index: 3;
+  overflow: auto;
+  box-shadow: 0 18px 60px #0009;
+}
+.oc-detail img,
+.oc-panel img {
+  display: block;
+  width: 100%;
+  object-fit: contain;
+  max-height: 51vh;
+  margin-bottom: 16px;
+}
+#console summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+#console a {
+  color: #c8aeff;
+}
+#console .oc-grid button {
+  display: block;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.oc-grid img {
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: cover;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+.oc-grid strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 820px) {
+  #console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #console .oc-sidebar {
+    display: none;
+  }
+  .oc-body {
+    padding: 22px 13px;
+  }
+  .oc-top {
+    padding: 10px 12px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .oc-stats,
+  .oc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .oc-stat,
+  .oc-panel,
+  .oc-chart {
+    padding: 12px;
+  }
+  .oc-stat b {
+    font-size: 17px;
+  }
+  .oc-detail {
+    right: 3vw;
+  }
+  #console .oc-top select {
+    max-width: 40vw;
+  }
+  #console .oc-title h1 {
+    width: 100%;
+  }
+}
+.oc-split {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr);
+  gap: 22px;
+}
+.oc-agent {
+  min-height: 80dvh;
+  display: flex;
+  flex-direction: column;
+}
+.oc-suggest {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 55px 15%;
+  margin: 8vh auto;
+  width: min(100%, 880px);
+}
+#console .oc-suggest button {
+  justify-content: start;
+  text-align: left;
+  max-width: 260px;
+}
+.oc-suggest button:nth-child(2n) {
+  justify-self: end;
+}
+.oc-suggest img {
+  width: 68px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+#console .oc-compose {
+  margin: auto auto 0;
+  width: min(100%, 720px);
+}
+#console textarea {
+  max-width: 100%;
+  width: 100%;
+}
+@media (max-width: 680px) {
+  .oc-split,
+  .oc-suggest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .oc-suggest {
+    margin: 10px 0 26px;
+  }
+  .oc-suggest img {
+    width: 48px;
+    height: 42px;
+  }
+}
+
+#console :is(.oc-title, .oc-top, .oc-actions) > :is(select, input) {
+  width: auto;
+  max-width: 100%;
+}
+#console .oc-top select {
+  max-width: min(44vw, 220px);
+}
+#console .oc-title h3 {
+  margin-right: auto;
+}

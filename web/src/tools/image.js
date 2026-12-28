@@ -1,0 +1,258 @@
+import { processImage } from '../console/edit.js'
+import { saveAsset } from '../console/store.js'
+
+export const imageTool = { contract: 1, version: '1.0.0', mount }
+export async function transform(src, op, options) {
+  const image = new Image()
+  image.src = src
+  await image.decode()
+  const iw = image.naturalWidth,
+    ih = image.naturalHeight
+  if (!iw || !ih || iw * ih > 24000000) throw Error('Choose an image under 24 megapixels.')
+  if (op === 'image-upscaler' && options.factor === 'AI 3×') {
+    return (await import('./super-resolution.js')).enhance(image, options)
+  }
+  if (op === 'image-upscaler' && options.factor === 'GPU 2×') {
+    if (!options.runner?.status?.comfy) {
+      options.runner?.open()
+      throw Error('Pair a local runner with ComfyUI first.')
+    }
+    if (iw * ih > 2500000 || Math.max(iw, ih) > 4096)
+      throw Error('Use an image up to 2.5 MP and 4096 pixels per side.')
+    const data = src.startsWith('data:')
+      ? src
+      : await (async () => {
+          const canvas = document.createElement('canvas')
+          canvas.width = iw
+          canvas.height = ih
+          canvas.getContext('2d').drawImage(image, 0, 0)
+          return canvas.toDataURL('image/jpeg', 0.97)
+        })()
+    return (await options.runner.upscale(data)).image
+  }
+  if (op === 'background-remover' || op === 'image-upscaler') {
+    const scale = op === 'image-upscaler' ? Number(options.factor) : 1
+    const width = Math.round(iw * scale)
+    if (width > 8192 || width * ih * scale > 20000000) throw Error('Use a smaller source or scale.')
+    return processImage(src, { width, contrast: 100, cutout: op === 'background-remover' })
+  }
+  const w = Number(options.width),
+    h = Number(options.height)
+  if (!(w >= 16 && w <= 8192 && h >= 16 && h <= 8192 && w * h <= 20000000))
+    throw Error('Choose a size under 20 megapixels.')
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')
+  const fit = Math.min(w / iw, h / ih),
+    cover = Math.max(w / iw, h / ih)
+  const extend = op === 'image-extender'
+  if (extend && options.fill === 'Blur') {
+    ctx.filter = 'blur(30px)'
+    const scale = cover * 1.3 + 60 / Math.min(iw, ih)
+    ctx.drawImage(image, (w - scale * iw) / 2, (h - scale * ih) / 2, scale * iw, scale * ih)
+    ctx.filter = 'none'
+  } else if (extend && options.fill === 'Color') {
+    ctx.fillStyle = options.color
+    ctx.fillRect(0, 0, w, h)
+  }
+  const scale = extend ? fit : cover
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(
+    image,
+    ((w - iw * scale) * Number(options.x)) / 100,
+    ((h - ih * scale) * Number(options.y)) / 100,
+    iw * scale,
+    ih * scale,
+  )
+  return canvas.toDataURL('image/png')
+}
+function mount(host, tool, runner) {
+  const op = tool.slug
+  const size = op === 'image-extender' || op === 'resize-image'
+  host.innerHTML = `<div class="ft-work">
+    <div class="ft-photo"><img src="./portrait.jpg" alt="Original"><img hidden alt="Processed"><span>Original</span><span hidden class="ft-right">Upscaled</span><i hidden aria-hidden="true">◂　▸</i>
+    <input hidden type="range" min="0" max="100" value="50" aria-label="Compare with original"></div>
+    <form>
+      <input hidden type="file" accept="image/png,image/webp,image/jpeg" aria-label="Upload image">
+      <button type="button" class="ft-pick"><b>↑</b><strong>${op === 'image-upscaler' ? 'Drop an image to upscale it' : 'Drop an image or click to browse'}</strong><small>Or click to browse · JPEG · PNG · WebP</small><small>☑　Free to use　　 ☑　No card required</small></button>
+      <div class="ft-settings">
+      ${
+        size
+          ? `<label>Preset<select name="preset"><option>1080×1080</option><option>1080×1350</option><option>1920×1080</option><option>1080×1920</option><option>Custom</option></select></label>
+      <label>Width<input type="number" min="16" max="8192" name="width" required value="1080"></label>
+      <label>Height<input type="number" min="16" max="8192" name="height" required value="1080"></label>
+      <label>Horizontal position<input name="x" type="range" value="50"></label><label>Vertical position<input name="y" type="range" value="50"></label>`
+          : ''
+      }
+      ${op === 'image-extender' ? '<label>Fill<select name="fill"><option>Blur</option><option>Color</option><option>Transparent</option></select></label><label>Background<input name="color" type="color" value="#155aed"></label>' : ''}
+      ${op === 'image-upscaler' ? '<label>Scale and engine<select name="factor"><option value="2">2× · Browser resize</option><option value="AI 3×">3× · Browser AI</option><option value="GPU 2×">2× · Real-ESRGAN on local GPU</option><option value="3">3× · Browser resize</option><option value="4">4× · Browser resize</option></select></label>' : ''}
+      </div>
+      <div class="ft-options"><button class="ft-go">Apply</button><button type="reset">Reset</button>
+      <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button></div>
+      <p role="status">Use the sample or choose an image. Processing stays in your browser.</p>
+    </form></div>`
+  const $ = (s) => host.querySelector(s)
+  const form = $('form'),
+    file = $('input[type=file]'),
+    pick = $('.ft-pick'),
+    note = $('[role=status]'),
+    [before, after] = host.querySelectorAll('.ft-photo img'),
+    photo = $('.ft-photo'),
+    handle = $('.ft-photo i'),
+    right = $('.ft-right'),
+    wipe = $('.ft-photo input'),
+    save = $('.ft-save'),
+    download = $('a[download]'),
+    label = $('.ft-photo span')
+  let source = before.src,
+    version = 0
+  function clear() {
+    version++
+    $('.ft-go').disabled = false
+    after.hidden = save.hidden = download.hidden = wipe.hidden = right.hidden = handle.hidden = true
+    photo.classList.remove('ft-sample')
+    before.src = source
+    label.textContent = 'Original'
+    download.removeAttribute('href')
+    after.removeAttribute('src')
+    note.textContent = 'Press Apply to preview.'
+  }
+  const upload = async (f) => {
+    if (!f) return
+    clear()
+    const ticket = version
+    try {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 30000000)
+        throw Error('Choose a PNG, JPEG or WebP under 30 MB.')
+      const data = await new Promise((resolve, reject) => {
+        const r = new FileReader()
+        r.onload = () => resolve(r.result)
+        r.onerror = () => reject(Error('Cannot load file.'))
+        r.readAsDataURL(f)
+      })
+      const image = new Image()
+      image.src = data
+      await image.decode()
+      if (ticket !== version) return
+      if (image.width * image.height > 24000000) throw Error('Choose an image under 24 megapixels.')
+      source = data
+      before.src = source
+      note.textContent = f.name + ' · ' + image.width + ' × ' + image.height
+    } catch (e) {
+      if (ticket === version) note.textContent = e.message
+    }
+  }
+  file.onchange = () => {
+    upload(file.files[0])
+    file.value = ''
+  }
+  pick.onclick = () => file.click()
+  pick.ondragover = (e) => {
+    e.preventDefault()
+    pick.classList.add('over')
+  }
+  pick.ondragleave = () => pick.classList.remove('over')
+  pick.ondrop = (e) => {
+    e.preventDefault()
+    pick.ondragleave()
+    upload(e.dataTransfer.files[0])
+  }
+  form.onreset = () => {
+    clear()
+    source = before.src = new URL('./portrait.jpg', location.href).href
+    preview()
+  }
+  form.oninput = (e) => {
+    if (e.target === file) return
+    clear()
+    if (e.target.name === 'factor')
+      note.textContent =
+        e.target.value === 'GPU 2×'
+          ? 'The image goes to your paired ComfyUI and may be retained there. Up to 8 MiB.'
+          : e.target.value === 'AI 3×'
+            ? 'Uses ONNX in this browser. Up to 2.2 MP.'
+            : 'Press Apply to preview.'
+    if (!size) return
+    const { preset, width, height } = form.elements
+    if (['width', 'height'].includes(e.target.name)) preset.value = 'Custom'
+    if (e.target === preset && preset.value !== 'Custom')
+      [width.value, height.value] = preset.value.split('×')
+  }
+  wipe.oninput = () => {
+    after.style.clipPath = 'inset(0 0 0 ' + wipe.value + '%)'
+    handle.style.left = wipe.value + '%'
+    wipe.setAttribute('aria-valuetext', wipe.value + '% original')
+  }
+  function compare(result, text, position = 50) {
+    after.src = result
+    right.textContent = text
+    right.hidden = handle.hidden = wipe.hidden = after.hidden = false
+    wipe.value = position
+    wipe.oninput()
+  }
+  // A single local ONNX tile shows a real comparison without submitting a job.
+  // Keep the full bundled portrait as the source for Apply.
+  async function preview() {
+    if (op !== 'image-upscaler' || navigator.connection?.saveData) return
+    const ticket = version
+    const cancelled = () => version !== ticket || !host.isConnected
+    try {
+      await before.decode()
+      if (cancelled()) return
+      const canvas = document.createElement('canvas')
+      canvas.width = 160
+      canvas.height = 200
+      const ctx = canvas.getContext('2d')
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(before, 0, 0, 160, 200)
+      const small = canvas.toDataURL()
+      const result = await transform(small, op, { factor: 'AI 3×', cancelled })
+      if (cancelled()) return
+      photo.classList.add('ft-sample')
+      before.src = small
+      compare(result, 'Upscaled · 3×')
+      note.textContent =
+        'Sample · 160 × 200 to 480 × 600 with Browser AI. Apply your settings to the full portrait or upload a photo.'
+    } catch {
+      if (!cancelled()) note.textContent = 'Choose an image or press Apply to use the full portrait.'
+    }
+  }
+  preview()
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    clear()
+    const ticket = version
+    $('.ft-go').disabled = true
+    note.textContent =
+      op === 'background-remover' ? 'Loading MediaPipe and processing the portrait…' : 'Processing…'
+    try {
+      const out = await transform(source, op, {
+        ...Object.fromEntries(new FormData(form)),
+        runner,
+        cancelled: () => ticket !== version || !host.isConnected,
+        progress: (n, total) => {
+          if (ticket === version) note.textContent = 'Enhancing · ' + n + ' / ' + total
+        },
+      })
+      if (!host.isConnected) return
+      if (ticket !== version) return
+      download.href = out
+      save.hidden = download.hidden = false
+      compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', size ? 0 : 50)
+      note.textContent = 'Ready. Move the slider to compare.'
+    } catch (e) {
+      if (ticket === version) note.textContent = e.message
+    } finally {
+      if (ticket === version) $('.ft-go').disabled = false
+    }
+  }
+  save.onclick = async () => {
+    try {
+      const id = await saveAsset(after.src, tool.name, 'Edits')
+      if (host.isConnected) location.hash = 'assets/' + id
+    } catch (e) {
+      note.textContent = e.message
+    }
+  }
+}

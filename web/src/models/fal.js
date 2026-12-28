@@ -1,0 +1,174 @@
+import featured from './slides.json' with { type: 'json' }
+import snapshot from '../catalog.json' with { type: 'json' }
+import { readOperation } from './schema.js'
+
+const api = 'https://api.fal.ai/v1/models?'
+function valid(id) {
+  return typeof id === 'string' && /^[a-z0-9_-]+(?:\/[a-z0-9_-][a-z0-9_.-]*)+$/i.test(id)
+}
+async function read(fetcher, url) {
+  const response = await fetcher(url)
+  if (!response.ok) throw Error('Catalog returned HTTP ' + response.status)
+  const data = await response.json()
+  if (!Array.isArray(data.models)) throw Error('Missing model list')
+  return data
+}
+
+export function falCatalog(fetcher = fetch) {
+  return {
+    contract: 1,
+    version: '1.0.0',
+    name: 'fal',
+    initialCursor: 'Mg',
+    initial: snapshot.map(([id, category, title, image]) => ({ id, category, title, image })),
+    slides: featured,
+    async index() {
+      const res = await fetcher('./model-index.json')
+      if (!res.ok) throw Error('HTTP ' + res.status)
+      const rows = await res.json()
+      return rows.map(([id, category, title, image, license, date, tags, kind]) => ({
+        id,
+        category,
+        title,
+        image,
+        license,
+        date,
+        tags,
+        kind,
+      }))
+    },
+    async page({ query, cursor }) {
+      const url =
+        api + new URLSearchParams({ limit: 100, ...(cursor && { cursor }), ...(query && { q: query }) })
+      const data = await read(fetcher, url)
+      const items = data.models
+        .filter(
+          ({ endpoint_id, metadata: m }) =>
+            valid(endpoint_id) && m?.status === 'active' && m.kind === 'inference',
+        )
+        .map(({ endpoint_id: id, metadata: m }) => ({
+          id,
+          category: m.category,
+          title: m.display_name,
+          image: m.thumbnail_url,
+        }))
+      return { items, nextCursor: data.has_more ? data.next_cursor : null }
+    },
+    variants(id, items) {
+      const parent = id.split('/').slice(0, -1).join('/')
+      return items.filter(
+        (item) =>
+          item.id !== id &&
+          (item.id === parent ||
+            item.id.startsWith(id + '/') ||
+            (parent.includes('/') && item.id.split('/').slice(0, -1).join('/') === parent)),
+      )
+    },
+  }
+}
+// Public aliases such as minimax/h3-image/text-to-image can expose a deployment name
+// in their schema. Use that name only to read types. Submission uses the requested id.
+export function schemaPath(openapi, id) {
+  const direct = '/' + id
+  if (openapi?.paths?.[direct]?.post) return direct
+  const internal = openapi?.info?.['x-fal-metadata']?.endpointId
+  if (valid(internal) && openapi?.paths?.['/' + internal]?.post) return '/' + internal
+  const posts = Object.keys(openapi?.paths || {}).filter(
+    (p) => p.startsWith('/') && valid(p.slice(1)) && openapi.paths[p]?.post?.requestBody,
+  )
+  if (posts.length === 1) return posts[0]
+  return direct
+}
+export function falSchema(fetcher = fetch) {
+  return {
+    contract: 1,
+    version: '1.0.0',
+    async load(id) {
+      if (!valid(id)) throw Error('Invalid endpoint')
+      const url = api + new URLSearchParams({ endpoint_id: id, expand: 'openapi-3.0' })
+      const data = await read(fetcher, url)
+      const model = data.models.find((m) => m.endpoint_id === id)
+      if (!model) throw Error('Unknown endpoint ' + id)
+      const { metadata: m, openapi } = model
+      return {
+        url,
+        image: m.thumbnail_url,
+        description: m.description,
+        category: m.category,
+        license: m.license_type,
+        ...readOperation(openapi, schemaPath(openapi, id)),
+      }
+    },
+  }
+}
+export function falOperations(runner) {
+  const call = (action, endpoint, requestId) => runner.inference({ action, endpoint, requestId })
+  return {
+    contract: 1,
+    version: '1.0.0',
+    name: 'fal',
+    ready: () => !!runner.status?.providers?.includes('fal'),
+    connect: () => runner.open(),
+    async submit(endpoint, input) {
+      const response = await runner.inference({ action: 'submit', endpoint, input })
+      if (!response.request_id) throw Error('Missing request ID. Check your queue before retrying.')
+      return response.request_id
+    },
+    async status(endpoint, id) {
+      const data = await call('status', endpoint, id)
+      return {
+        label: data.status,
+        complete: data.status === 'COMPLETED',
+        pending: ['IN_QUEUE', 'IN_PROGRESS'].includes(data.status),
+        data,
+      }
+    },
+    result: async (endpoint, id) => (await call('result', endpoint, id)).data,
+    cancel: (endpoint, id) => call('cancel', endpoint, id),
+  }
+}
+export const falReference = {
+  contract: 1,
+  version: '1.0.0',
+  languages: ['JavaScript', 'Python', 'cURL'],
+  describe(id) {
+    if (!valid(id)) throw Error('Invalid endpoint')
+    return {
+      method: 'POST  https://queue.fal.run/' + id,
+      setup: 'Set FAL_KEY on a trusted server. SDK examples wait for a result. cURL submits a queue request.',
+      examples: 'https://fal.ai/models/' + id + '/examples',
+      mcp: 'https://fal.ai/docs/documentation/setting-up/mcp',
+    }
+  },
+  snippet(id, body, lang) {
+    if (!valid(id)) throw Error('Invalid endpoint')
+    return snippets(id, body, lang)
+  },
+}
+function snippets(id, body, lang) {
+  const json = JSON.stringify(body, null, 2)
+  if (lang === 'JSON') return json
+  if (lang === 'Python')
+    return (
+      'import fal_client, json\n\nresult = fal_client.subscribe(' +
+      JSON.stringify(id) +
+      ', arguments=json.loads(' +
+      JSON.stringify(json) +
+      '))\nprint(result)'
+    )
+  if (lang === 'cURL')
+    return (
+      'curl https://queue.fal.run/' +
+      id +
+      ' -H "Authorization: Key $FAL_KEY" -H "Content-Type: application/json" --data-binary @- <<\'OPENFAL\'\n' +
+      json +
+      '\nOPENFAL'
+    )
+  return (
+    'import { fal } from "@fal-ai/client";\n\nconst { data } = await fal.subscribe(' +
+    JSON.stringify(id) +
+    ', {input: ' +
+    json +
+    '});\nconsole.log(data);'
+  )
+}
