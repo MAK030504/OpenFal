@@ -25,6 +25,7 @@ jobs:
       - run: npm test --prefix runtime
       - run: npx playwright install --with-deps chromium
       - run: npm test
+      - run: node docs/build-screen-guide.mjs --site
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

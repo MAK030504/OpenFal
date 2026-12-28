@@ -31,6 +31,8 @@
 
 [![The OpenFal homepage, with Explore and Playground](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
 
+**Search the screens.** Open [the offline guide](docs/screens/guide.html) from your checkout to compare desktop and phone views. On the packaged site, open `screen-guide/` to jump straight into a screen.
+
 **Try it with a single photo.** Open **Products → Free tools → Image Upscaler**. Drag the divider to compare the sample, then drop your photo, choose **3× · Browser AI** and download the PNG. The model runs on your device. You can also use a local GPU, prepare a Google Colab notebook or connect your own provider key.
 
 | Search 1,502 model entries | Compare an image before and after upscaling |
