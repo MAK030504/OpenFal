@@ -1,0 +1,34 @@
+.mf-project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: end;
+  gap: 12px 8px;
+  border-top: 1px solid #ddd;
+  padding-top: 14px;
+  margin-top: 16px;
+}
+.mf-project label {
+  min-width: 0;
+}
+.mf-project label :is(input[type=text], select[aria-label]) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 6px;
+  margin: 4px 0 0;
+}
+.mf-project button {
+  min-height: 36px;
+  max-width: 100%;
+}
+.mf-project [data-delete],
+.mf-project small {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+.mf-project small:empty,
+.mf-project [data-delete]:disabled {
+  display: none;
+}
