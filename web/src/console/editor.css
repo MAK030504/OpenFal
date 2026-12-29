@@ -169,3 +169,12 @@
     font-size: 12px;
   }
 }
+.oe-settings .oe-toolbar {
+  flex-wrap: wrap;
+}
+#console .oe-settings h2 {
+  font-size: 15px;
+}
+#console .oe-settings .oe-toolbar button {
+  padding-inline: 5px;
+}

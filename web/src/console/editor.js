@@ -3,15 +3,18 @@ import { createElement, ImagePlus, Upload, Download, Undo2 } from 'lucide'
 import { db, list, saveAsset } from './store.js'
 import { assetName } from './asset-model.js'
 import { fileData } from './file-data.js'
+import { imageHistory, imageShortcuts } from '../tools/image-history.js'
 import './editor.css'
 
 export async function editor({ paint, handle, id, note, signal, root }) {
   const all = await list('assets')
-  const source = id ? all.find((a) => a.id === id) : all[0]
+  const latest = all.filter((a) => a.editProject).sort((a, b) => b.editProject.at - a.editProject.at)[0]
+  const source = id ? all.find((a) => a.id === id) : latest || all[0]
   if (signal.aborted) return
-  let result,
-    original = true,
-    pending = false
+  const defaults = () => ({ width: '1024', crop: '', contrast: '100', cutout: false, original: true })
+  const edits = imageHistory(defaults(), source?.editProject)
+  let pending = false, processing
+  signal.addEventListener('abort', () => processing?.abort(), { once: true })
   const run = (task) =>
     handle(async (e) => {
       if (pending) return
@@ -36,24 +39,40 @@ export async function editor({ paint, handle, id, note, signal, root }) {
     const key = await saveAsset(data, file.name, 'Uploads')
     if (!signal.aborted) location.hash = 'editor/' + key
   })
+  const sample = run(async () => {
+    show()
+    const response = await fetch('./portrait.jpg', { signal })
+    if (!response.ok) throw Error('Could not load the example. Choose a picture from your device.')
+    const file = new File([await response.blob()], 'Portrait.jpg', { type: 'image/jpeg' })
+    const key = await saveAsset(await fileData(file), file.name, 'Examples')
+    if (!signal.aborted) location.hash = 'editor/' + key
+  })
   const open = () => root.querySelector('[type=file]').click()
   const apply = run(async (e) => {
     const options = Object.fromEntries(new FormData(e.target))
+    processing = new AbortController()
     note(options.cutout ? 'Preparing portrait cutout…' : 'Applying changes…')
     show()
     try {
-      result = await (await import('./edit.js')).processImage(source.data, options)
+      const result = await (await import('./edit.js')).processImage(source.data, {
+        ...options, signal: processing.signal,
+      })
+      processing.signal.throwIfAborted()
+      edits.change({ ...edits.state, result, original: false })
+      note('')
     } catch (error) {
+      if (processing.signal.aborted) return note('Stopped. Your picture and settings are unchanged.')
       if (options.cutout)
         throw Error(
           'Could not remove the background. Check your connection or turn off portrait cutout and try again.',
         )
       throw error
+    } finally {
+      processing = null
     }
-    original = false
-    note('')
   })
   const save = run(async () => {
+    const { result } = edits.state
     if (!result) return
     show()
     const key = await db.transaction('rw', db.assets, async () => {
@@ -63,20 +82,36 @@ export async function editor({ paint, handle, id, note, signal, root }) {
     })
     if (!signal.aborted) location.hash = 'assets/' + key
   })
-  function clear() {
-    result = null
-    original = true
+  const saveProject = run(async () => {
+    show()
+    const project = { ...edits.snapshot(), at: Date.now() }
+    const changed = await db.assets.update(source.id, { editProject: project }).catch(() => {
+      throw Error('Could not save this project. Free space in this browser, or download your picture.')
+    })
+    if (!changed) throw Error('The original was removed from Assets. Download your edit to keep it.')
+    note('Project saved in this browser. Open Image tools or edit this picture in Assets to continue.')
+  })
+  function step(direction) {
+    if (pending) return
+    edits[direction]()
     note('')
     show()
   }
-  const preview = () =>
+  function adjust({ target }) {
+    if (!target.name) return
+    const value = target.type === 'checkbox' ? target.checked : target.value
+    edits.change({ ...edits.state, [target.name]: value, result: undefined, original: true }, target)
+    note('')
+    show()
+  }
+  const preview = ({ original, result }) =>
     html` <div class="oe-preview">
       <div class="oe-toolbar">
         <div class="oe-switch" role="group" aria-label="Compare pictures">
           <button
             aria-pressed=${String(original)}
             @click=${() => {
-              original = true
+              edits.state.original = true
               show()
             }}
           >
@@ -86,7 +121,7 @@ export async function editor({ paint, handle, id, note, signal, root }) {
             ?disabled=${!result}
             aria-pressed=${String(!original)}
             @click=${() => {
-              original = false
+              edits.state.original = false
               show()
             }}
           >
@@ -109,18 +144,19 @@ export async function editor({ paint, handle, id, note, signal, root }) {
       </div>
       <a class="oe-name" href=${'#assets/' + source.id} title="View original in Assets">${source.name}</a>
     </div>`
-  const settings = () =>
+  const settings = ({ width, crop, contrast, cutout, result }) =>
     html` <form class="oe-settings" @submit=${apply} aria-busy=${String(pending)}>
-      <fieldset ?disabled=${pending} @input=${clear}>
+      <fieldset ?disabled=${pending} @input=${adjust} @change=${() => edits.commit()}>
         <div class="oe-toolbar">
           <h2>Adjust picture</h2>
+          <button type="button" ?disabled=${!edits.canUndo} @click=${() => step('undo')}>Undo</button>
+          <button type="button" ?disabled=${!edits.canRedo} @click=${() => step('redo')}>Redo</button>
           <button
             type="button"
-            @click=${(e) => {
-              const form = e.currentTarget.form
-              form.reset()
-              form.elements.contrast.closest('label').querySelector('span').textContent = '100%'
-              clear()
+            @click=${() => {
+              edits.change(defaults())
+              note('')
+              show()
             }}
           >
             ${createElement(Undo2)} Reset
@@ -137,31 +173,28 @@ export async function editor({ paint, handle, id, note, signal, root }) {
         >
         <div class="oe-pair">
           <label
-            >Output width<input type="number" name="width" min="128" max="4096" value="1024" required
+            >Output width<input type="number" name="width" min="128" max="4096" .value=${width} required
           /></label>
           <label
             >Crop<select name="crop">
-              <option value="">Original ratio</option>
-              <option>1:1</option>
-              <option>4:5</option>
-              <option>16:9</option>
-              <option>9:16</option>
+              ${['', '1:1', '4:5', '16:9', '9:16'].map((value) =>
+                html`<option value=${value} .selected=${value === crop}>${value || 'Original ratio'}</option>`)}
+
             </select></label
           >
         </div>
         <label
-          ><div class="oe-toolbar">Contrast<span aria-hidden="true">100%</span></div>
+          ><div class="oe-toolbar">Contrast<span aria-hidden="true">${contrast}%</span></div>
           <input
             type="range"
             name="contrast"
             min="50"
             max="175"
-            value="100"
-            @input=${(e) => (e.target.closest('label').querySelector('span').textContent = e.target.value + '%')}
+            .value=${contrast}
           />
         </label>
         <div>
-          <label><input type="checkbox" name="cutout" />Remove background · portraits</label>
+          <label><input type="checkbox" name="cutout" .checked=${cutout} />Remove background · portraits</label>
           <small
             >Portrait cutout downloads a model from Google on first use. Your image stays in this
             browser.</small
@@ -169,6 +202,7 @@ export async function editor({ paint, handle, id, note, signal, root }) {
         </div>
         <button class="oc-main">${pending ? 'Working…' : 'Apply'}</button>
       </fieldset>
+      ${processing ? html`<button type="button" @click=${() => processing.abort()}>Cancel</button>` : nothing}
       <div class="oe-pair oe-actions">
         <button type="button" ?disabled=${!result || pending} @click=${save}>Save a copy</button>
         <a
@@ -179,9 +213,8 @@ export async function editor({ paint, handle, id, note, signal, root }) {
           ${createElement(Download)} Download PNG
         </a>
       </div>
-      <small
-        >${result ? 'Save to Edits in Assets or download the edited PNG.' : 'Apply changes to preview and export. Your original stays in Assets.'}</small
-      >
+      <button type="button" ?disabled=${pending} @click=${saveProject}>Save project</button>
+      <small>Save your settings and undo history here. Apply changes to export a new file.</small>
     </form>`
   const show = () =>
     paint(
@@ -208,7 +241,7 @@ export async function editor({ paint, handle, id, note, signal, root }) {
         </div>
         ${
           source
-            ? html`<div class="oe-workspace">${preview()}${settings()}</div>`
+            ? html`<div class="oe-workspace">${preview(edits.state)}${settings(edits.state)}</div>`
             : html` <div class="oe-empty">
                 ${createElement(ImagePlus)}
                 <h2>${id ? 'This picture is unavailable' : 'Choose a picture to edit'}</h2>
@@ -220,11 +253,13 @@ export async function editor({ paint, handle, id, note, signal, root }) {
                   }
                 </p>
                 <button ?disabled=${pending} class="oc-main" @click=${open}>Choose a file</button>
+                <button ?disabled=${pending} @click=${sample}>Try a portrait</button>
                 <small>Up to 8 MB and 24 megapixels</small>
                 <a href="#assets">Browse Assets →</a>
               </div>`
         }
       </section>`,
     )
+  if (source) imageShortcuts(signal, () => step('undo'), () => step('redo'), saveProject)
   show()
 }
