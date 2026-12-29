@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { releaseNotices } from '../scripts/release-notices.mjs'
+import { editorAssets } from './editor-assets.js'
 
 // Serve just the public notebook from the helper. The model list and both
 // download links must follow the same source in development and on Pages.
@@ -12,6 +13,7 @@ export default defineConfig({
   optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   plugins: [
     releaseNotices,
+    editorAssets('image-studio', '../vendor/minipaint/browser/'),
     {
       name: 'openfal-studio-notebook',
       generateBundle() {

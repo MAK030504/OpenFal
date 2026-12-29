@@ -63,7 +63,8 @@ export function directory(root, tools) {
         </p>
         <div class="ft-links">
           <button @click=${() => root.querySelector('#ft-all').scrollIntoView()}>Browse the tools</button
-          ><a href="#explore">Connect from code</a>
+          ><a href="#editor">Edit an image with layers</a><a href="#mesh">Open a 3D model</a>
+          <a href="#explore">Connect from code</a>
         </div>
       </section>
       <section id="ft-all">

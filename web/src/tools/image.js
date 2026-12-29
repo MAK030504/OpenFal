@@ -127,7 +127,7 @@ function mount(host, tool, runner, signal) {
       <button type="button" data-undo hidden>Undo</button><button type="button" data-redo hidden>Redo</button>
       <button type="button" data-projects aria-expanded="false">Projects</button>
       <button type="button" class="ft-stop" data-stop hidden>Cancel</button>
-      <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button><button type="button" class="ft-again" hidden>Back to editing</button></div>
+      <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button><button class="ft-layers" hidden type="button">Edit with layers</button><button type="button" class="ft-again" hidden>Back to editing</button></div>
       <small class="ft-requirements" hidden></small>
       <p role="status">${op === 'background-remover' ? 'Try the sample with a 4.6 MB download. Your photo stays in this browser.' : 'Use the sample or choose an image. Processing stays in your browser.'}</p>
     </form>
@@ -145,6 +145,7 @@ function mount(host, tool, runner, signal) {
     right = $('.ft-right'),
     wipe = $('.ft-photo input'),
     save = $('.ft-save'),
+    layers = $('.ft-layers'),
     download = $('a[download]'),
     settings = $('.ft-settings'),
     adjust = $('.ft-adjust'),
@@ -319,7 +320,7 @@ function mount(host, tool, runner, signal) {
     animate(false)
     version++
     go.disabled = false
-    after.hidden = save.hidden = download.hidden = wipe.hidden = right.hidden = handle.hidden = true
+    after.hidden = save.hidden = layers.hidden = download.hidden = wipe.hidden = right.hidden = handle.hidden = true
     photo.classList.remove('ft-sample')
     before.src = source
     label.textContent = source === sample ? 'Example' : 'Original'
@@ -445,7 +446,7 @@ function mount(host, tool, runner, signal) {
         ' bytes'
     again.hidden = false
     download.href = out
-    save.hidden = download.hidden = false
+    save.hidden = layers.hidden = download.hidden = false
     compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', position)
     note.textContent = 'Ready. Move the slider to compare.'
   }
@@ -552,16 +553,17 @@ function mount(host, tool, runner, signal) {
       }
     }
   }
-  save.onclick = async () => {
+  save.onclick = layers.onclick = async (event) => {
+    const destination = event.currentTarget === layers ? 'editor/' : 'assets/'
     const ticket = version
-    save.disabled = true
+    save.disabled = layers.disabled = true
     try {
       const id = await saveAsset(after.src, tool.name, 'Edits')
-      if (ticket === version && host.isConnected) location.hash = 'assets/' + id
+      if (ticket === version && host.isConnected) location.hash = destination + id
     } catch {
       if (ticket === version) note.textContent = 'Could not save to Assets. Download your picture or make space in this browser.'
     } finally {
-      save.disabled = false
+      save.disabled = layers.disabled = false
     }
   }
   return {
