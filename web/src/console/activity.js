@@ -1,36 +1,67 @@
 import { liveQuery } from 'dexie'
 import { html } from 'lit-html'
+import { fleetRows, metrics } from './fleet-metrics.js'
 import { db, list, when, periodStart, usage, day, usd, exportJSON } from './store'
-const latency = (r) => (r.ended ? ((r.ended - r.at) / 1000).toFixed(2) + 's' : '—')
+const seconds = (ms) => ms == null ? '—' : (ms / 1000).toFixed(3) + 's'
+const latency = (r) => seconds(r.ended == null ? null : r.ended - r.at)
 export const tile = (title, value, detail = '') =>
   html`<div class="oc-stat"><small>${title}</small><b>${value}</b><small>${detail}</small></div>`
 const estimates = (rows) => rows.filter((r) => r.billable).reduce((sum, r) => sum + r.estimate, 0)
 export async function activity(ctx) {
-  const { view, paint, go, handle, signal } = ctx
+  const { view, paint, handle, signal } = ctx
   let generation = 0,
-    rows = [],
+    browser = [],
+    fleet,
+    runner = '',
+    endpoint = '',
+    rate = null,
     focus = ctx.id ? { id: ctx.id } : null,
     from = 0,
     term = '',
     filter = '',
     chart
+  const load = handle(async () => {
+    if (!ctx.runner.status) return ctx.runner.open()
+    const snapshot = await ctx.runner.control({ action: 'summary' })
+    if (!fleet) reset()
+    fleet = snapshot
+    show()
+  })
+  function reset() {
+    focus = null
+    runner = endpoint = filter = term = ''
+  }
   const show = () => {
     if (signal.aborted) return
     const revision = ++generation
+    const rows = fleet ? fleetRows(fleet, rate) : browser
     const data = rows.filter(
       (r) =>
         r.at >= from &&
+        (!runner || r.provider === runner) &&
+        (!endpoint || r.endpoint === endpoint) &&
         (!filter || r.state === filter) &&
         [r.provider, r.endpoint, r.id, r.external].join(' ').toLowerCase().includes(term.toLowerCase()),
     )
-    const completed = data.filter((r) => r.state === 'completed')
     const dashboard = view !== 'requests'
     const n = data.filter((r) => r.billable && !r.estimate).length
-    const download = () => exportJSON(data, 'openfal-requests')
+    const stats = metrics(data)
+    const download = () => fleet
+      ? exportJSON({ from, runner, endpoint, state: filter, search: term, hourlyUSD: rate, stats, requests: data }, 'openfal-fleet')
+      : exportJSON(data, 'openfal-requests')
+    const select = (label, key, value, change) => html`
+      <select aria-label=${label} @change=${(e) => { change(e.target.value); focus = null; show() }}>
+        <option value="" ?selected=${!value}>All ${label.toLowerCase()}s</option>
+        ${[...new Set([...rows.map((r) => r[key]), value])].filter(Boolean).sort().map((v) =>
+          html`<option ?selected=${v === value}>${v}</option>`)}
+      </select>`
+    if (focus) focus = data.find((r) => r.id === focus.id)
     chart?.destroy()
     paint(
       html`<div class="oc-title">
           <h1>${{ dashboard: 'Dashboard', usage: 'Usage & analytics', requests: 'Requests' }[view]}</h1>
+          <button @click=${load}>${fleet ? 'Refresh fleet' : 'Fleet analytics'}</button>
+          ${fleet ? html`<button @click=${() => { fleet = null; reset(); show() }}>Browser history</button>` : ''}
           <select
             aria-label="Period"
             @change=${(e) => {
@@ -45,17 +76,38 @@ export async function activity(ctx) {
           </select>
           <button @click=${download}>Export JSON</button>
         </div>
+        <div class="oc-actions">
+          ${select(fleet ? 'Runner' : 'Provider', 'provider', runner, (v) => runner = v)}
+          ${select('Endpoint', 'endpoint', endpoint, (v) => endpoint = v)}
+          ${fleet ? html`<label>USD per execution hour
+            <input type="number" min="0" max="1000000" step="any" placeholder="Unpriced"
+              .value=${rate == null ? '' : String(rate)}
+              @change=${(e) => {
+                const field = e.target
+                if (!field.reportValidity()) return
+                rate = field.value === '' ? null : field.valueAsNumber
+                show()
+              }} /></label>` : ''}
+        </div>
+        ${fleet ? html`<p>Fleet · Latest 200 deployment requests across ${fleet.apps.length} endpoints.
+          Estimates cover recorded execution time only, including failed work. Idle time and storage are excluded.
+          <a href="#serverless">Manage runners →</a></p>` : ''}
         <div class="oc-stats">
-          ${tile('Requests', data.length, 'This browser')}${tile('Completed', completed.length, data.filter((r) => r.state === 'failed').length + ' failed')}${tile('Mean time', completed.length ? latency({ at: 0, ended: completed.reduce((a, r) => a + r.ended - r.at, 0) / completed.length }) : '—', 'Observed wall time')}${tile('Estimated spend', usd.format(estimates(data)), n + ' unpriced · manual rates')}
+          ${tile('Requests', data.length, stats.completed + ' completed')}
+          ${tile('Queue', stats.queued + ' waiting', stats.running + ' running')}
+          ${tile('Errors', stats.errors, stats.errorRate == null ? 'No completions or errors' : (stats.errorRate * 100).toFixed(1) + '% of completions and errors')}
+          ${tile('Latency · p90', seconds(stats.p90Ms), 'Median ' + seconds(stats.p50Ms) + ' · mean ' + seconds(stats.meanMs))}
+          ${fleet ? tile('Queue wait · p90', seconds(stats.waitP90Ms), seconds(stats.executionMs) + ' total execution') : ''}
+          ${fleet ? tile('Estimated spend', rate == null ? '—' : usd.format(stats.estimatedUSD), rate == null ? 'Enter an hourly rate' : usd.format(rate) + ' per hour') : tile('Estimated spend', usd.format(estimates(data)), n + ' unpriced · manual rates')}
         </div>
         ${
           dashboard
             ? html`<div class="oc-chart">
                 <div class="oc-title">
-                  <h3>Requests by engine</h3>
+                  <h3>${fleet ? 'Requests by runner' : 'Requests by engine'}</h3>
                   <a href="#spending">Spending controls ↗</a>
                 </div>
-                ${data.length ? html`<div style="height:218px"><canvas></canvas></div>` : html`<div class="oc-empty">Run a model to start measuring usage. <a href="#playground/browser">Try the browser playground →</a></div>`}
+                ${data.length ? html`<div style="height:218px"><canvas></canvas></div>` : html`<div class="oc-empty">${fleet ? html`<a href="#deployments">Submit an endpoint request →</a>` : html`Run a model to start measuring usage. <a href="#playground/browser">Try the browser playground →</a>`}</div>`}
               </div>`
             : ''
         }
@@ -76,8 +128,8 @@ export async function activity(ctx) {
               show()
             }}
           >
-            <option value="">All statuses</option>
-            ${[...new Set(rows.map((r) => r.state))].map((state) => html`<option>${state}</option>`)}
+            <option value="" ?selected=${!filter}>All statuses</option>
+            ${[...new Set([...rows.map((r) => r.state), filter])].filter(Boolean).map((state) => html`<option ?selected=${filter === state}>${state}</option>`)}
           </select>
         </div>
         <div class="oc-table">
@@ -85,9 +137,11 @@ export async function activity(ctx) {
             <thead>
               <tr>
                 <th>Endpoint</th>
+                <th>${fleet ? 'Runner' : 'Provider'}</th>
                 <th>Status</th>
                 <th>Timestamp</th>
                 <th>Latency</th>
+                ${fleet ? html`<th>Wait</th><th>Execution</th><th>Estimate</th>` : ''}
                 <th>Request ID</th>
               </tr>
             </thead>
@@ -101,9 +155,11 @@ export async function activity(ctx) {
                     }}
                   >
                     <td><button class="oc-link">${r.endpoint}</button></td>
+                    <td>${r.provider}</td>
                     <td><span class="oc-pill" data-state=${r.state}>${r.state}</span></td>
                     <td>${when(r.at)}</td>
                     <td>${latency(r)}</td>
+                    ${fleet ? html`<td>${seconds(r.waitMs)}</td><td>${seconds(r.executionMs)}</td><td>${r.estimate == null ? '—' : usd.format(r.estimate)}</td>` : ''}
                     <td>${(r.external || r.id).slice(0, 12)}</td>
                   </tr>`,
               )}
@@ -125,23 +181,25 @@ export async function activity(ctx) {
                     Close
                   </button>
                 </div>
+                ${fleet ? html`<p>${fleet.jobs.find((job) => job.id === focus.id)?.error}</p>
+                  <a href=${'#local/' + focus.id}>Inspect in local queue →</a>` : ''}
                 <pre>${JSON.stringify(focus, null, 2)}</pre>
                 <div class="oc-actions">
                   ${focus.input ? html`<button @click=${() => ctx.prefill({ ...focus.input, provider: focus.provider })}>Open in Playground</button>` : ''}
                   ${focus.external ? html`<button @click=${() => ctx.recover(focus.endpoint, focus.external)}>Recover in Queue</button>` : ''}
                   ${focus.asset ? html`<a href=${'#assets/' + focus.asset}>View asset →</a>` : ''}
-                  <button
+                  ${fleet ? '' : html`<button
                     @click=${handle(async () => {
                       if (confirm('Delete this log? Saved images are separate.')) {
                         await db.runs.delete(focus.id)
                         focus = null
-                        rows = await list('runs')
+                        browser = await list('runs')
                         show()
                       }
                     })}
                   >
                     Delete log
-                  </button>
+                  </button>`}
                 </div>
               </div>`
             : ''
@@ -182,9 +240,8 @@ export async function activity(ctx) {
   }
   const subscription = liveQuery(() => list('runs')).subscribe({
     next(data) {
-      rows = data
-      if (focus) focus = rows.find((r) => r.id === focus.id)
-      show()
+      browser = data
+      if (!fleet) show()
     },
     error(err) {
       ctx.note(err.message)

@@ -24,6 +24,7 @@
     "mp4-muxer": "5.2.2",
     "onnxruntime-web": "1.31.1",
     "pica": "10.0.3",
+    "simple-statistics": "8.0.1",
     "simplex-noise": "4.0.3",
     "three": "0.188.0",
     "wavesurfer.js": "8.1.7",
