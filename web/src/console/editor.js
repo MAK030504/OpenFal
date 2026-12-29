@@ -19,7 +19,14 @@ const asDataURL = (blob) => new Promise((resolve, reject) => {
 export async function editor({ paint, handle, id, note, signal, root }) {
   const all = await list('assets')
   if (signal.aborted) return
-  const source = id ? all.find((item) => item.id === id) : all[0]
+  const editedAt = item => item.editProject?.at ?? (item.layers ? item.at : 0)
+  const latest = all.reduce((a, b) => !a || editedAt(b) > editedAt(a) ? b : a, null)
+  const source = id ? all.find((item) => item.id === id) : latest
+  // Earlier versions stored the original and a timeline of rendered edits.
+  // Leave that timeline intact when making a new layered copy.
+  const legacy = source?.editProject
+  const previous = index => legacy?.images[legacy.states[index]?.result]
+  const opened = source?.layers || !legacy ? source?.data : previous(legacy.index) || source.data
   let frame, w, busy = false, parent = source?.id
   const $ = (selector) => root.querySelector(selector)
   const lock = (value) => {
@@ -90,6 +97,24 @@ export async function editor({ paint, handle, id, note, signal, root }) {
     if (!asset) throw Error('Choose a picture from Assets first.')
     await addLayer(asset.data, asset.name)
   })
+  const recover = action(async () => {
+    const index = Number($('[data-edition]').value)
+    const state = legacy.states[index]
+    const saved = previous(index)
+    let data = saved
+    if (!data && index > 0) {
+      if (state.cutout && !confirm('This version needs a portrait model download to remove the background. Continue?')) return
+      const { processImage } = await import('./edit.js')
+      data = await processImage(source.data, { ...state, signal })
+    }
+    signal.throwIfAborted()
+    if (!confirm('Open this version as a new document? Download or save any current changes first.')) return
+    await w.miniPaint.open(data || source.data, { name: source.name })
+    parent = source.id
+    history.replaceState(null, '', '#editor/' + parent)
+    $('[data-saved]').hidden = true
+    note('Opened a previous version. Save a copy to keep editing it with layers.')
+  })
   const openFile = action(async (event) => {
     const file = event.dataTransfer?.files[0] || event.target.files?.[0]
     if (event.target.files) event.target.value = ''
@@ -143,9 +168,9 @@ export async function editor({ paint, handle, id, note, signal, root }) {
         const document = JSON.parse(await source.layers.text())
         await w.miniPaint.open(document, { name: source.name })
       } else if (source) {
-        await w.miniPaint.open(source.data, { name: source.name })
+        await w.miniPaint.open(opened, { name: source.name })
       }
-      note('')
+      note(legacy ? 'Your earlier edits are available under Saved versions.' : '')
     } catch {
       note('Could not open this document. Choose another picture or import a saved file.')
     } finally {
@@ -162,6 +187,13 @@ export async function editor({ paint, handle, id, note, signal, root }) {
     ${id && !source ? html`<h2>This picture is unavailable</h2>` : nothing}
     <p>Combine photos, add text, crop and mask layers. Save a copy in Assets to keep editing later.</p>
     <fieldset class="oe-actions" disabled>
+      ${legacy ? html`<div class="oc-actions"><label>Saved versions
+        <select data-edition>
+          ${legacy.states.map((state, i) => html`<option value=${i} ?selected=${i === legacy.index}>
+            ${i ? i + ' · ' + state.width + ' px · ' + (state.crop || 'full') + ' · contrast ' + state.contrast + '%' +
+              (state.cutout ? ' · cutout' : '') + (!previous(i) ? ' · apply settings' : '') : 'Original'}
+          </option>`)}
+        </select></label><button @click=${recover}>Open version</button></div>` : nothing}
       <div class="oc-actions">
         <button @click=${() => $('[type=file]').click()}>${createElement(Upload)} Open file</button>
         <input type="file" hidden accept="image/png,image/jpeg,image/webp,.psd,.json" aria-label="Upload a picture" @change=${openFile}>
@@ -187,6 +219,7 @@ export async function editor({ paint, handle, id, note, signal, root }) {
       </div>
     </fieldset>
     <div class="oe-workspace"><iframe title="Layered image editor" src=${entry} inert
+      allow="fullscreen; camera; clipboard-read; clipboard-write"
       sandbox="allow-scripts allow-same-origin allow-downloads allow-modals"
       referrerpolicy="no-referrer" @load=${boot}></iframe></div>
   </section>`)
