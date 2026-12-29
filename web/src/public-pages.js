@@ -8,6 +8,8 @@ const repo = 'https://github.com/imagine-art/OpenFal',
 const button = (name, href) => `<a class="fp-btn" href="${href}">${name}</a>`
 const group = (links) => links.map(([name, to]) => `<a href="${to}">${name}</a>`).join('')
 const products = [
+  ['ImagineArt', '#imagineart'],
+  ['Models and rates', '#rates'],
   ['Model APIs', '#explore'],
   ['Serverless', '#serverless'],
   ['Compute', '#compute'],

@@ -194,7 +194,7 @@ Ten lowest ImagineArt rates for one 1K image on 2026-12-29, in US dollars. A das
 
 ## Provider keys
 
-If your desktop download includes **Start with provider**, open it and choose fal, Replicate or ImagineArt with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Choose Run to review the rate and approve a paid request. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
+If your desktop download includes **Start with provider**, open it and choose ImagineArt, fal or Replicate with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Choose Run to review the rate and approve a paid request. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
 
 To open the same prompt from a source checkout, run these commands at the repository root.
 
@@ -205,13 +205,15 @@ npm run build
 node runtime/launch.mjs --with-provider
 ```
 
-Cloud text-to-image works without ComfyUI. For manual setup set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
+[Get your ImagineArt API key](https://platform.imagine.art/) and enter it only in the local launcher. In **Products → ImagineArt**, choose an image, edit, video, talking avatar, image enhancement or video upscale model. Review its inputs and USD total, then confirm. A failed ImagineArt generation is refunded. **Stop checks** stops local polling. The provider can finish an accepted job and charge for it. Use Requests to resume by ID.
+
+Cloud text-to-image works without ComfyUI. For manual ImagineArt setup, set `IMAGINE_API_KEY` or `IMAGINEART_API_KEY` in the environment of `node runtime/launch.mjs`. For the other providers, set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
 
 | Provider | Runner environment variable | Text to image | Image edit |
 |---|---|---|---|
+| ImagineArt | `IMAGINE_API_KEY` | [Image models](https://imagine-art.github.io/OpenFal/#imagineart/image) | [Edit models](https://imagine-art.github.io/OpenFal/#imagineart/edit) |
 | fal.ai | `FAL_KEY` | FLUX.1 Schnell | FLUX.1 Kontext Pro |
 | Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell | FLUX.1 Kontext Pro |
-| ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 | ImagineArt 2.0 Edit |
 
 In Playground, add an optional PNG, JPEG or WebP up to 8 MiB. Review the model, rate and files before approving a request. Replicate uses December 2026 published rates. The other two providers supply rates at request time. Provider fees and data policies apply. **Recover a provider request** checks an existing job by ID. **Stop checks** leaves the job running. Only fal and Replicate offer cancellation here. Check the provider history before retrying a timed-out job.
 
