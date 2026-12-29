@@ -255,6 +255,10 @@ export async function agent(context) {
           </form>
         </div>
         <aside class="oc-panel ag-media"><h3>Chat media</h3>
+          <button @click=${handle(async () => {
+            const { sequence } = await import('./agent-sequence.js')
+            sequence(signal, media.map(turn => ({ url: turn.image, label: turn.prompt.slice(0, 50) })))
+          })}>Edit video sequence</button>
           ${media.length ? html`<button @click=${handle(() => archive(media.map((turn) => ({ data: turn.image }))))}>Save pictures</button>
             ${media.map((turn) => html`<a download=${'picture.' + turn.image.split(';')[0].split('/').at(-1)} href=${turn.image}><img src=${turn.image} alt=${turn.prompt}>Download</a>`)}
           ` : html`<p>Finished pictures appear here.</p>`}

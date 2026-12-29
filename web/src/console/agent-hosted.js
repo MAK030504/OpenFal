@@ -437,7 +437,14 @@ export async function hosted({ paint, handle, runner, signal, note }) {
             ${compose()}
           ` : html`<p>Choose a project, then open a chat or start a new one.</p>`}
         </div>
-        <aside class="oc-panel ag-media"><h3>Chat media</h3>${Array.from(media.values(), result)}</aside>
+        <aside class="oc-panel ag-media"><h3>Chat media</h3>
+          <button @click=${handle(async () => {
+            const { sequence } = await import('./agent-sequence.js')
+            const files = Array.from(media.values()).flatMap(item => item.files || [])
+            sequence(signal, files.filter(f => usable(f.url) && /^(image|video|audio)\//.test(f.mime_type))
+              .map(f => ({ url: f.url, mime: f.mime_type, label: f.role + ' · ' + f.mime_type })))
+          })}>Edit video sequence on device</button>
+          ${Array.from(media.values(), result)}</aside>
       </div>` : nothing}
     </div>`)
   }

@@ -4,7 +4,7 @@ import Dexie from 'dexie'
 const projects = new Dexie('openfal-media-projects')
 projects.version(1).stores({ entries: '++id,kind', sources: 'id' })
 
-export function projectShelf(host, kind, { snapshot, restore, action, status }) {
+export function projectShelf(host, kind, { snapshot, restore, action, status, onSaved }) {
   const shelf = document.createElement('div')
   shelf.className = 'mf-projects mf-bars'
   shelf.innerHTML = '<input aria-label="Project name" placeholder="Project name" maxlength="80"><button data-store>Save project</button><select aria-label="Saved projects"></select><button data-open>Reopen</button><button data-delete>Delete</button>'
@@ -31,6 +31,7 @@ export function projectShelf(host, kind, { snapshot, restore, action, status }) 
       return key
     })
     if (signal.aborted) return
+    onSaved?.(content)
     await refresh(id)
     name.value = title
     status('Saved on this device. Select this version and choose Reopen to continue.')
