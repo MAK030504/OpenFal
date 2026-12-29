@@ -2,6 +2,7 @@ import { html, render, nothing } from 'lit-html'
 import EmblaCarousel from 'embla-carousel'
 import { storyPreview } from './generator-tour.js'
 import { exampleCode } from './generator-guide.js'
+import { publicArtwork } from '../models/api-examples.js'
 import { videoGuide, videoOptions, bottomHelp, videoAnswers, prepareClip, scenes } from './generator-video.js'
 import { encode } from './clip.js'
 import { mountClip } from './film-editor.js'
@@ -208,7 +209,7 @@ function creatorGuide(tool, usePrompt) {
   const ops = tool.models.map((id, i) => [
     tool.labels[i],
     id,
-    { prompt: briefs[0][2], [referenceField(id)]: ['YOUR_PRODUCT_IMAGE_URL'] },
+    { prompt: briefs[0][2], [referenceField(id)]: [publicArtwork(briefs[0][0])] },
   ])
   return html`<div class="ft-directory ft-photo-guide fg-guide fv-guide fm-content">
     <section class="fm-summary">

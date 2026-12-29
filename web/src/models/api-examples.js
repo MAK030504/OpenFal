@@ -3,6 +3,7 @@ import { compatibleFields, fieldSpec } from './schema.js'
 
 // These public requests must never read an editor draft or vendor example.
 const assets = 'https://imagine-art.github.io/OpenFal/'
+export const publicArtwork = (scene) => assets + 'studio-art/' + scene + '.jpg'
 const voices = [
   'The early train rounds the bend as the last stars fade over the harbor.',
   'Here is a quick tour of our little pottery studio by the sea.',
@@ -17,10 +18,10 @@ function publicValue(key, raw, scene, prompt, required) {
   if (/url|file/i.test(key)) {
     if (!required) return
     if (/^(?:start_|end_|reference_)?image_url$/.test(key))
-      return assets + 'studio-art/' + (key === 'end_image_url' ? 'night-crossing' : scene) + '.jpg'
+      return publicArtwork(key === 'end_image_url' ? 'night-crossing' : scene)
     if (/^(?:reference_)?image_urls$/.test(key) && (spec.minItems || 1) <= 3)
       return [scene, 'product-shot', 'interior'].slice(0, spec.minItems || 1)
-        .map((name) => assets + 'studio-art/' + name + '.jpg')
+        .map(publicArtwork)
     if (key === 'audio_url') return assets + 'examples/openfal-voice.wav'
     return
   }

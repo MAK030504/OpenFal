@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit-html'
 import { falCatalog } from '../models/fal.js'
+import { publicArtwork } from '../models/api-examples.js'
 import { exampleCode, brief } from './generator-guide.js'
 import { relatedTools } from './photo-page.js'
 import { generators } from './generator-catalog.js'
@@ -535,9 +536,9 @@ function compareModels(expand = false) {
 
 function api(tool) {
   const first = { prompt: scenes[0][2] }
-  const fromImage = { prompt: scenes[2][2], image_url: 'YOUR_IMAGE_URL' }
+  const fromImage = { prompt: scenes[2][2], image_url: publicArtwork(scenes[2][0]) }
   const ops = tool.models
-    ? tool.models.slice(0, 2).map((id, i) => [tool.labels[i], id, first])
+    ? tool.models.slice(0, 2).map((id, i) => [tool.labels[i], id, id.endsWith('/image-to-video') ? fromImage : first])
     : tool.needsImage
       ? [['From a picture', tool.reference, fromImage]]
       : [
