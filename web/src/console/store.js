@@ -1,4 +1,5 @@
 import Dexie from 'dexie'
+import { addEvent } from '../history/lifecycle.js'
 
 export const db = new Dexie('openfal-console-v1')
 db.version(1).stores({
@@ -57,7 +58,16 @@ export function createRecorder(client, landscape) {
     const billable = !['browser', 'comfyui', 'editor'].includes(provider)
     const policies = billable ? (await db.policies.toArray()).filter((p) => p.provider === provider) : []
     const estimate = policies[0]?.reserve || 0
-    const row = { id, at, provider, endpoint, billable, estimate, state: 'running' }
+    const row = {
+      id,
+      at,
+      provider,
+      endpoint,
+      billable,
+      estimate,
+      state: 'running',
+      events: [{ at, state: 'running' }],
+    }
     if (!billable || endpoint === provider)
       row.input = {
         prompt: input.prompt,
@@ -85,7 +95,14 @@ export function createRecorder(client, landscape) {
     try {
       result = await fn()
     } catch (e) {
-      await db.runs.update(id, { state: 'failed', ended: Date.now(), error: e.message }).catch(() => {})
+      await db.runs
+        .where('id')
+        .equals(id)
+        .modify((r) => {
+          addEvent(r, 'failed')
+          r.error = e.message
+        })
+        .catch(() => {})
       throw e
     }
     const patch = {
@@ -102,7 +119,14 @@ export function createRecorder(client, landscape) {
         patch.error = 'Asset storage is full. Download the current result.'
       }
     }
-    await db.runs.update(id, patch).catch(() => {})
+    await db.runs
+      .where('id')
+      .equals(id)
+      .modify((r) => {
+        Object.assign(r, patch)
+        addEvent(r, patch.state)
+      })
+      .catch(() => {})
     return result
   }
   return {
@@ -159,7 +183,9 @@ export function createRecorder(client, landscape) {
       if (state)
         await db.runs
           .filter((r) => r.external === body.requestId && r.endpoint === body.endpoint)
-          .modify({ state, ended: Date.now() })
+          .modify((r) => {
+            addEvent(r, state)
+          })
           .catch(() => {})
       return res
     },

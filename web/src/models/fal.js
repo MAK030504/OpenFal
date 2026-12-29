@@ -108,7 +108,8 @@ export function falOperations(runner) {
     contract: 1,
     version: '1.0.0',
     name: 'fal',
-    ready: () => !!runner.status?.providers?.includes('fal'),
+    ready: (endpoint) =>
+      endpoint?.startsWith('local/') ? !!runner.status : !!runner.status?.providers?.includes('fal'),
     connect: () => runner.open(),
     async submit(endpoint, input) {
       const response = await runner.inference({ action: 'submit', endpoint, input })

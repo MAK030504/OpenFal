@@ -1,3 +1,4 @@
+import { localClient } from './local-client.mjs'
 import { assetLinks } from './control/asset-links.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
 import { startDesktop } from './desktop.mjs'
@@ -256,7 +257,19 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         if (!quote.ok) throw Error('Pricing unavailable, HTTP ' + quote.status)
         return reply(200, await quote.json())
       }
-      if (req.url === '/inference') return reply(200, await deps.inference(input))
+      if (req.url === '/inference') {
+        if (typeof input.endpoint === 'string' && input.endpoint.startsWith('local/')) {
+          if (
+            !/^local\/[a-z][a-z0-9-]{0,47}$/.test(input.endpoint) ||
+            !['status', 'cancel', 'result'].includes(input.action)
+          )
+            return reply(400, { error: 'Use the local deployment to start a job.' })
+          // Route only to this authenticated runner. The SDK transport rejects
+          // remote destinations and preserves the original local request ID.
+          return reply(200, await inference(input, localClient(token, port).queue))
+        }
+        return reply(200, await deps.inference(input))
+      }
       if (req.url === '/install') {
         if (input.id !== 'z-image' && input.acceptLicense !== true)
           return reply(400, { error: 'Accept the model license before installing.' })

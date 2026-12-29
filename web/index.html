@@ -246,9 +246,11 @@
         <div class="intro">
           <div>
             <h1>Queue</h1>
-            <p>Recover a saved fal request or check an endpoint and ID. Checking a request never runs it again.</p>
+            <p>Check a saved request without running it again. Select any row to refresh its progress.</p>
           </div>
+          <div class="rh-links"><a href="#local">Local queue</a><a href="#requests">All requests</a><a href="#history">Pictures</a></div>
         </div>
+        <details class="q-advanced"><summary>Find another request by ID</summary>
         <form id="recover">
           <input required placeholder="fal-ai/flux/schnell" aria-label="Model endpoint" /><input
             required
@@ -256,7 +258,16 @@
             aria-label="Request ID"
           /><button>Check status</button>
         </form>
-        <div id="records"></div><div id="priorRequests"></div>
+        </details>
+        <p class="q-notice" role="status"></p>
+        <div id="records"></div>
+        <form class="q-filter" role="search">
+          <input name="query" type="search" aria-label="Search saved requests" placeholder="Find a model or request" />
+          <select name="state" aria-label="Queue status">
+            <option value="">All statuses</option><option value="pending">In progress</option><option value="completed">Completed</option><option value="failed">Needs attention</option>
+          </select>
+        </form>
+        <div id="priorRequests"></div>
       </section>
       <section id="colab" hidden></section>
       <section id="sandbox" hidden></section>

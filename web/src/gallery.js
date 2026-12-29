@@ -4,7 +4,7 @@ import { addOverview, addEstimate } from './models/playground.js'
 import { render } from 'lit-html'
 import { shortcuts, collections } from './models/collections.js'
 import { attachField, resultActions, validateUpload } from './models/attachments.js'
-import { list } from './console/store.js'
+import { mountQueue } from './history/queue.js'
 import { createDirectory, favorite } from './models/directory.js'
 import { createModelModules } from './models/index.js'
 import { fieldSpec, parseField, compatibleFields, validateInput } from './models/schema.js'
@@ -49,39 +49,13 @@ export async function browseCollections() {
 export function directoryView(query) {
   return directory.show($('#models'), query)
 }
-const jobs = new Map(),
-  drafts = new Map(),
-  latest = new Map()
-export async function priorRequests() {
-  const host = $('#priorRequests')
-  host.replaceChildren()
-  try {
-    const runs = (await list('runs'))
-      .filter(
-        (row) =>
-          row.provider === 'fal' &&
-          row.external &&
-          !jobs.has(row.endpoint + ' ' + row.external) &&
-          row.endpoint !== 'fal-ai/flux-lora-fast-training',
-      )
-      .slice(0, 50)
-    if (!runs.length) return
-    host.append(text('h2', 'Recent requests'))
-    for (const row of runs) {
-      const resume = button(
-        row.endpoint + ' · ' + row.state + ' · ' + new Date(row.at).toLocaleString(),
-        () => {
-          if (!operations.ready()) return operations.connect()
-          track(row.endpoint, row.external)
-          resume.remove()
-        },
-      )
-      resume.title = row.external
-      host.append(resume)
-    }
-  } catch {
-    host.textContent = 'Browser history unavailable. Enter the endpoint and ID above.'
-  }
+const drafts = new Map()
+let queue
+export function priorRequests(visible = true) {
+  queue?.view(visible)
+}
+export function reconnectQueue() {
+  queue?.connected()
 }
 function selectSlide(i) {
   const { id, category: type, title: name, image: img, tags = [] } = slides[i]
@@ -146,11 +120,17 @@ export function init(client, fallback, overrides) {
       $('#more').disabled = false
     }
   }
-  $('#recover').onsubmit = (e) => {
-    e.preventDefault()
-    const [id, req] = $('#recover').elements
-    track(id.value.trim(), req.value.trim())
-  }
+  queue = mountQueue($('#jobs'), {
+    operations,
+    output,
+    showModel(endpoint, requestId, label, result, details) {
+      if (active !== endpoint || !$('#detail #remoteStatus')) return
+      $('#remoteStatus').textContent = label + ' · ' + requestId
+      if (result !== undefined) output(result, $('#remoteOutput'))
+      else $('#remoteOutput').replaceChildren()
+      $('#remoteJSON').textContent = details || label
+    },
+  })
   return modules
 }
 export function renderCatalog(query, reset = false, entries) {
@@ -205,13 +185,15 @@ function output(data, box) {
         visit(val, k, k === 'url' && typeof v.content_type === 'string' ? v.content_type : '')
       return
     }
-    if (typeof v !== 'string' || !/^https:\/\//.test(v) || seen.has(v) || seen.size >= 10) return
+    if (typeof v !== 'string' || seen.has(v) || seen.size >= 10) return
+    const localImage = /^data:image\/(?:png|jpeg|webp);base64,/.test(v)
+    if (!localImage && !/^https:\/\//.test(v)) return
     seen.add(v)
     const a = text('a', 'Open result ↗', 'button')
     a.href = v
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
-    const kind = resultKind(v, mime)
+    const kind = localImage ? 'img' : resultKind(v, mime)
     if (['img', 'video', 'audio'].includes(kind)) {
       const media = document.createElement(kind)
       media.controls = true
@@ -222,67 +204,12 @@ function output(data, box) {
       box.append(
         button(kind === 'mesh' ? 'Inspect 3D model' : 'Edit waveform', () => handOff(kind, { url: v })),
       )
-    box.append(a, resultActions(v, kind))
+    if (!localImage) box.append(a)
+    box.append(resultActions(v, kind))
   }
   box.replaceChildren()
   visit(data)
   if (!box.childElementCount) box.append(text('pre', JSON.stringify(data, null, 2)))
-}
-function track(endpoint, requestId) {
-  const key = endpoint + ' ' + requestId
-  latest.set(endpoint, key)
-  if (jobs.has(key)) {
-    jobs.get(key).poll()
-    return
-  }
-  const row = text('article', '', 'job'),
-    status = text('p', 'Waiting…'),
-    box = text('div', '', 'outputs')
-  const cancel = button('Cancel request', async () => {
-    try {
-      await operations.cancel(endpoint, requestId)
-      status.textContent = 'Cancel requested'
-    } catch (e) {
-      status.textContent = e.message
-    }
-  })
-  let lastResult
-  const display = () => {
-    if (latest.get(endpoint) === key && active === endpoint && $('#detail #remoteStatus')) {
-      $('#remoteStatus').textContent = status.textContent + ' · ' + requestId
-      if (lastResult !== undefined) output(lastResult, $('#remoteOutput'))
-      else $('#remoteOutput').replaceChildren()
-      $('#remoteJSON').textContent = row.dataset.json || status.textContent
-    }
-  }
-  let timer,
-    running = false
-  const poll = async () => {
-    if (running) return
-    running = true
-    clearTimeout(timer)
-    try {
-      const state = await operations.status(endpoint, requestId)
-      status.textContent = state.label
-      row.dataset.json = JSON.stringify(state.data, null, 2)
-      cancel.hidden = !state.pending
-      if (state.complete) {
-        const result = await operations.result(endpoint, requestId)
-        lastResult = result
-        output(result, box)
-        row.dataset.json = JSON.stringify(result, null, 2)
-      } else if (state.pending) timer = setTimeout(poll, 2500)
-    } catch (e) {
-      status.textContent = e.message
-    } finally {
-      running = false
-      display()
-    }
-  }
-  jobs.set(key, { poll, display })
-  row.append(text('strong', endpoint), text('code', requestId), status, button('Refresh', poll), cancel, box)
-  $('#records').prepend(row)
-  poll()
 }
 export function openModel(id, data) {
   retained = { id, data }
@@ -340,9 +267,9 @@ export async function detail(encoded, tab) {
       a.href = link(id) + '/' + name.toLowerCase()
       tabs.append(a)
     }
-    const queue = text('a', 'Open Queue', 'button black')
-    queue.href = '#jobs'
-    queue.className = 'button'
+    const queueLink = text('a', 'Open Queue', 'button black')
+    queueLink.href = '#jobs'
+    queueLink.className = 'button'
     const sandbox = text('a', 'Open in Sandbox', 'button black')
     sandbox.href = '#sandbox'
     sandbox.onclick = () => {
@@ -359,7 +286,7 @@ export async function detail(encoded, tab) {
         images,
       }
     }
-    tabs.append(queue, sandbox)
+    tabs.append(queueLink, sandbox)
     let localTool
     const addMedia = (control) => {
       localTool = control
@@ -578,7 +505,7 @@ export async function detail(encoded, tab) {
       },
     })
     addOverview({ endpoint: id, model, all: allModels, right, draft: readDraft, open: openModel })
-    jobs.get(latest.get(id))?.display()
+    queue.display(id)
     form.onsubmit = async (e) => {
       e.preventDefault()
       error.hidden = true
@@ -598,7 +525,7 @@ export async function detail(encoded, tab) {
         )
           return
         submit.disabled = true
-        track(id, await operations.submit(id, input))
+        queue.track(id, await operations.submit(id, input))
       } catch (e) {
         error.textContent = e.message
         error.hidden = false

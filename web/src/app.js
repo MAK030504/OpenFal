@@ -5,7 +5,15 @@ import { publicRouter } from './public-router.js'
 import { createConsole } from './console/index.js'
 import { createRecorder } from './console/store.js'
 import { mountWorkflows } from './workflows/index.js'
-import { init, detail, renderCatalog, directoryView, priorRequests, browseCollections } from './gallery'
+import {
+  init,
+  detail,
+  renderCatalog,
+  directoryView,
+  priorRequests,
+  reconnectQueue,
+  browseCollections,
+} from './gallery'
 import './style.css'
 import './product.css'
 import { mountLanding } from './landing.js'
@@ -117,6 +125,7 @@ const rawRunner = setupRunner((status) => {
   update()
   catalog()
   sandbox?.refresh()
+  reconnectQueue()
   if (workspace && document.body.classList.contains('operator')) {
     if (['#agent', '#training', '#assets', '#editor'].includes(location.hash.split('/')[0])) {
       const button = document.querySelector('#console .oc-top button')
@@ -341,6 +350,7 @@ function navigate() {
     : 'home'
   $('#models dialog[open]')?.close()
   savedRuns.show(view === 'history')
+  priorRequests(view === 'jobs')
   const inConsole = workspace.show(route, id)
   const isPublic = showPublic(route, id)
   document.body.classList.toggle('home', !inConsole && !isPublic && view === 'home')
@@ -360,7 +370,6 @@ function navigate() {
   if (view === 'explore') browseCollections()
   if (view === 'models') directoryView(id)
   if (view === 'detail') detail(id, tab)
-  if (view === 'jobs') priorRequests()
   if (view === 'colab') {
     const el = $('#colab')
     const job =

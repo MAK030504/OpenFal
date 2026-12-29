@@ -352,6 +352,7 @@ export async function operator(ctx) {
                   Close
                 </button>
               </div>
+              <button @click=${() => ctx.recover('local/' + result.name, result.id)}>Track in Queue</button>
               <pre>
 ${result.id}
 ${result.body.prompt}
