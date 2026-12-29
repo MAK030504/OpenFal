@@ -1,3 +1,4 @@
+import { workflowEdits } from './edits.js'
 import { boardControls } from './board.js'
 import { createRunView } from './run-view.js'
 import { displayName, readyName } from '../model-choice'
@@ -45,7 +46,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   <div class="wf-toolbar"><h2><a href="#templates" title="Browse workflow templates">Workflows ↗</a></h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
-    <button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
+    <button data-undo>Undo</button><button data-redo>Redo</button><button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
     <button data-export title="Workflow settings only">Export</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-feedback">
@@ -239,7 +240,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         image.model = ''
         delete image.size
       }
-      load(graph)
+      load(graph, true)
       if (image.type === 'comfyui' && !image.model) {
         note('Set up a local image model, then return to run this project.')
         runner.open()
@@ -337,6 +338,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
               const key = await saveAsset(data, file.name, 'Uploads')
               select.add(new Option(file.name, key, true, true))
               select.value = key
+              edits.capture()
               note('Added to Assets on this device.')
             } catch (e) {
               note(e.message)
@@ -421,11 +423,14 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     },
   })
   const runView = createRunView({ root, element, inSteps, focus: board.focus })
-  function load(raw) {
+  let edits
+  function load(raw, editing = false) {
     const graph = readGraph(raw)
     for (const id of previews.keys()) release(id)
-    cache.clear()
-    completed = undefined
+    if (!editing) {
+      cache.clear()
+      completed = undefined
+    }
     $('[data-replay]').textContent = 'Run changes'
     board.clear()
     runView.clear()
@@ -442,6 +447,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       editor.addConnection(a, b, 'output_1', 'input_' + port)
     fit()
     note(inSteps() ? stepHelp : help)
+    if (editing) {
+      edits?.remember()
+      if (completed && identity(completed.graph) === identity(snapshot()))
+        showOutputs(schedule(completed.graph, cache, true), completed.results)
+    } else edits?.reset()
   }
   const extra = $('.wf-tools select')
   const addToCanvas = (type) => {
@@ -580,6 +590,44 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     controller?.abort()
     note('Stopping after the current operation. Check Queue for submitted work.')
   }
+  function showOutputs(steps, results) {
+    for (const { node } of steps) {
+      const link = element(node.id).querySelector('[data-original]')
+      const clip = cache.get(node.id)?.value
+      if (!link || !(clip instanceof Blob)) continue
+      const url = URL.createObjectURL(clip)
+      previews.set(node.id, url)
+      link.href = url
+      link.download = node.type + '-original.' + clip.type.slice(6)
+      link.hidden = false
+      editor.updateConnectionNodes('node-' + node.id)
+    }
+    for (const { node, image, video, audio } of results) {
+      const row = element(node.id)
+      if (video || audio) {
+        const url = URL.createObjectURL(video || audio)
+        previews.set(node.id, url)
+        const link = row.querySelector('a'),
+          player = row.querySelector('video, audio')
+        link.href = player.src = url
+        link.download = audio ? 'workflow.wav' : 'workflow.' + video.type.slice(6)
+        player.hidden = link.hidden = false
+        row.querySelector('span').hidden = true
+        editor.updateConnectionNodes('node-' + node.id)
+        continue
+      }
+      row.querySelector('a').href = row.querySelector('img').src = image
+      row.querySelector('a').download =
+        'workflow.' +
+        (image.startsWith('data:image/jpeg') ? 'jpg' : image.startsWith('data:image/webp') ? 'webp' : 'png')
+      row.querySelector('[data-keep]').hidden =
+        row.querySelector('a').hidden =
+        row.querySelector('[data-edit]').hidden =
+          false
+      row.querySelector('span').hidden = true
+      editor.updateConnectionNodes('node-' + node.id)
+    }
+  }
   async function start(changes) {
     const graph = snapshot()
     for (const node of graph.nodes)
@@ -652,6 +700,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       $('[data-pack]').disabled =
       $('[data-export]').disabled =
         true
+    $('[data-undo]').inert = $('[data-redo]').inert = true
     $('.wf-board').inert = true
     runView.start(steps)
     for (const { node } of steps) {
@@ -693,42 +742,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       })
       completed = { graph, results }
       replay.textContent = errors.length ? 'Retry failed steps' : stopped ? 'Resume' : 'Run changes'
-      for (const { node } of steps) {
-        const link = element(node.id).querySelector('[data-original]')
-        const clip = cache.get(node.id)?.value
-        if (!link || !(clip instanceof Blob)) continue
-        const url = URL.createObjectURL(clip)
-        previews.set(node.id, url)
-        link.href = url
-        link.download = node.type + '-original.' + clip.type.slice(6)
-        link.hidden = false
-        editor.updateConnectionNodes('node-' + node.id)
-      }
-      for (const { node, image, video, audio } of results) {
-        const row = element(node.id)
-        if (video || audio) {
-          const url = URL.createObjectURL(video || audio)
-          previews.set(node.id, url)
-          const link = row.querySelector('a'),
-            player = row.querySelector('video, audio')
-          link.href = player.src = url
-          link.download = audio ? 'workflow.wav' : 'workflow.' + video.type.slice(6)
-          player.hidden = link.hidden = false
-          row.querySelector('span').hidden = true
-          editor.updateConnectionNodes('node-' + node.id)
-          continue
-        }
-        row.querySelector('a').href = row.querySelector('img').src = image
-        row.querySelector('a').download =
-          'workflow.' +
-          (image.startsWith('data:image/jpeg') ? 'jpg' : image.startsWith('data:image/webp') ? 'webp' : 'png')
-        row.querySelector('[data-keep]').hidden =
-          row.querySelector('a').hidden =
-          row.querySelector('[data-edit]').hidden =
-            false
-        row.querySelector('span').hidden = true
-        editor.updateConnectionNodes('node-' + node.id)
-      }
+      showOutputs(steps, results)
       if (inSteps() && results.length && !stopped)
         element(results[0].node.id).scrollIntoView({ block: 'center' })
       const count = results.length
@@ -756,6 +770,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         $('[data-pack]').disabled =
         $('[data-export]').disabled =
           false
+      $('[data-undo]').inert = $('[data-redo]').inert = false
       $('.wf-board').inert = false
     }
   }
@@ -767,6 +782,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   run.onclick = guard(() => start(false))
   replay.onclick = guard(() => start(true))
   load(starter())
+  edits = workflowEdits(root, editor, snapshot, (graph) => load(graph, true))
   refresh()
   new ResizeObserver(fit).observe(canvas)
   return (id) => {
