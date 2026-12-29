@@ -63,14 +63,21 @@ export async function reconcileSubmission(id, external) {
     const row = await db.runs.get(id)
     if (!row) throw Error('This request has been removed.')
     const next = recoveryState(row, external)
+    let linked
     if (external) {
       if (row.provider !== 'fal' || !validRequest(row.endpoint, external)) throw Error('Check the request ID.')
-      const linked = await db.runs.where('provider').equals(row.provider).filter(
+      linked = await db.runs.where('provider').equals(row.provider).filter(
         (item) => item.endpoint === row.endpoint && item.external === external,
       ).first()
       if (linked && !linked.recovered) throw Error('That ID is already linked to another request.')
       if (linked) {
-        row.events.push(...linked.events || [])
+        // Keep observations made in Queue before the original submission was linked.
+        row.state = linked.state
+        row.events = [...(row.events || []), ...(linked.events || [])]
+          .sort((a, b) => a.at - b.at).slice(-30)
+        row.ended = linked.ended
+        if (linked.charge) row.charge = linked.charge
+        if (linked.outputs != null) row.outputs = linked.outputs
         await db.runs.delete(linked.id)
       }
       row.external = external
@@ -79,7 +86,7 @@ export async function reconcileSubmission(id, external) {
       await db.reservations.delete(id)
     }
     delete row.error
-    addEvent(row, next)
+    if (!linked) addEvent(row, next)
     await db.runs.put(row)
   })
 }

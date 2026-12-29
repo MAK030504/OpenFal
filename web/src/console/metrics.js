@@ -5,6 +5,11 @@ export const elapsed = (start, end) =>
 
 export const isError = row => ['failed', 'interrupted', 'unavailable', 'expired'].includes(row.state)
 
+export function completionSeconds(row) {
+  const time = elapsed(row.at, row.ended)
+  return !row.recovered && row.state === 'completed' && time !== null ? time / 1000 : null
+}
+
 // Queue times are observed intervals, never inferred from end-to-end latency.
 export function waiting(row) {
   if (Number.isFinite(row.waitMs) && row.waitMs >= 0) return row.waitMs / 1000
@@ -26,10 +31,7 @@ export function waiting(row) {
 
 export const metrics = {
   requests: ['Requests', () => 1],
-  duration: ['Mean completion time (s)', r => {
-    const time = elapsed(r.at, r.ended)
-    return !r.recovered && r.state === 'completed' && time !== null ? time / 1000 : null
-  }, 'mean'],
+  duration: ['Mean completion time (s)', completionSeconds, 'mean'],
   waiting: ['Mean queue wait (s)', waiting, 'mean'],
   failed: ['Failed or unavailable requests', r => Number(isError(r))],
   estimate: ['Estimated spend (USD)', r => r.executionMs != null ? r.estimate : r.billable || r.recovered ? quoted(r) : null],
