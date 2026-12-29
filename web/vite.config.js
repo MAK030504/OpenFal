@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { releaseNotices } from '../scripts/release-notices.mjs'
+import { splatPlugins } from '../vendor/supersplat/vite.js'
 import { editorAssets } from './editor-assets.js'
 
 // Serve just the public notebook from the helper. The model list and both
@@ -13,6 +14,7 @@ export default defineConfig({
   optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   plugins: [
     releaseNotices,
+    ...splatPlugins,
     editorAssets('image-studio', '../vendor/minipaint/browser/'),
     {
       name: 'openfal-studio-notebook',
