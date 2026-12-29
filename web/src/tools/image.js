@@ -9,6 +9,9 @@ export async function transform(src, op, options) {
   const iw = image.naturalWidth,
     ih = image.naturalHeight
   if (!iw || !ih || iw * ih > 24000000) throw Error('Choose an image under 24 megapixels.')
+  if (op === 'background-remover' && options.subject === 'auto') {
+    return (await import('./subject.js')).subject(image, options)
+  }
   if (op === 'image-upscaler' && options.factor === 'AI 3×') {
     return (await import('./super-resolution.js')).enhance(image, options)
   }
@@ -85,6 +88,7 @@ function mount(host, tool, runner) {
       <label>Horizontal position<input name="x" type="range" value="50"></label><label>Vertical position<input name="y" type="range" value="50"></label>`
           : ''
       }
+      ${op === 'background-remover' ? '<label>Subject<select name="subject"><option value="auto">People &amp; objects · 4.6 MB</option><option value="portrait">Portrait · MediaPipe</option></select></label><label>Edge trim<input type="range" name="trim" min="-40" max="40" value="0"></label>' : ''}
       ${op === 'image-extender' ? '<label>Fill<select name="fill"><option>Blur</option><option>Color</option><option>Transparent</option></select></label><label>Background<input name="color" type="color" value="#155aed"></label>' : ''}
       ${op === 'image-upscaler' ? '<label>Scale and engine<select name="factor"><option value="2">2× · Browser resize</option><option value="AI 3×">3× · Browser AI</option><option value="GPU 2×">2× · Real-ESRGAN on local GPU</option><option value="3">3× · Browser resize</option><option value="4">4× · Browser resize</option></select></label>' : ''}
       </div>
@@ -160,12 +164,14 @@ function mount(host, tool, runner) {
   }
   form.onreset = () => {
     clear()
+    if (form.elements.trim) form.elements.trim.disabled = false
     source = before.src = new URL('./portrait.jpg', location.href).href
     preview()
   }
   form.oninput = (e) => {
     if (e.target === file) return
     clear()
+    if (e.target.name === 'subject') form.elements.trim.disabled = e.target.value !== 'auto'
     if (e.target.name === 'factor')
       note.textContent =
         e.target.value === 'GPU 2×'
@@ -224,15 +230,15 @@ function mount(host, tool, runner) {
     clear()
     const ticket = version
     $('.ft-go').disabled = true
-    note.textContent =
-      op === 'background-remover' ? 'Loading MediaPipe and processing the portrait…' : 'Processing…'
+    note.textContent = op === 'background-remover' ? 'Separating your subject…' : 'Processing…'
     try {
       const out = await transform(source, op, {
         ...Object.fromEntries(new FormData(form)),
         runner,
         cancelled: () => ticket !== version || !host.isConnected,
-        progress: (n, total) => {
-          if (ticket === version) note.textContent = 'Enhancing · ' + n + ' / ' + total
+        progress: (n, total, stage) => {
+          if (ticket === version)
+            note.textContent = stage ? stage + ' · ' + n + '%' : 'Enhancing · ' + n + ' / ' + total
         },
       })
       if (!host.isConnected) return

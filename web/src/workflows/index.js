@@ -99,6 +99,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (type === 'dub') fields = '<small>Video + speech · Replaces original sound</small>'
     else if (presets[type])
       fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
+    else if (type === 'subject') fields = '<small>People and objects · 4.6 MB</small>'
     else if (type === 'cutout') fields = '<small>MediaPipe · On-device portrait mask</small>'
     else if (type === 'asset') fields = selector('Saved asset') + '<a href="#assets">Open Assets ↗</a>'
     else if (type === 'fal' || kind.provider === 'fal')

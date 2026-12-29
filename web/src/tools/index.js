@@ -13,8 +13,8 @@ const images = [
   [
     'background-remover',
     'Background Remover',
-    'Remove a portrait background',
-    'Isolate people with Google MediaPipe. The first run downloads a small model. Save the transparent result as a PNG.',
+    'Remove a photo background',
+    'Cut out an object or a person in this browser. Choose the automatic tool or the portrait model, adjust the edges and save the transparent result as a PNG.',
     'fal-ai/ideogram/remove-background',
   ],
   [

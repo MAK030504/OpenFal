@@ -80,6 +80,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     const edit = await import('../tools/image.js')
     const [x, y] = node.model.split(':').map(Number)
     const task = {
+      subject: 'background-remover',
       cutout: 'background-remover',
       upscale: 'image-upscaler',
       crop: 'resize-image',
@@ -92,9 +93,10 @@ export function createNodes({ runner, modules, overrides = {} }) {
       x: 50,
       y: 50,
       factor: node.model,
+      subject: node.type === 'subject' ? 'auto' : 'portrait',
       runner,
       cancelled: stopped,
-      progress: (n, total) => progress('Tile ' + n + ' / ' + total),
+      progress: (n, total, stage) => progress(stage ? stage + ' · ' + n + '%' : 'Tile ' + n + ' / ' + total),
     })
   })
   const local = moduleFor(async ({ node, input, stopped, progress }) => {
@@ -176,6 +178,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     }),
     filter: moduleFor(({ node, input }) => filter(input, node.model)),
     cutout: transform,
+    subject: transform,
     crop: transform,
     extend: transform,
     upscale: transform,

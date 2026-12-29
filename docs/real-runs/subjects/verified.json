@@ -1,0 +1,49 @@
+{
+  "model": "U²-Net small",
+  "license": "Apache-2.0",
+  "revision": "8e72726f035efc3d1918c96b020d536f2b69ba0c",
+  "platform": "darwin arm64",
+  "browser": "159.0.8154.113",
+  "records": [
+    {
+      "source": "web/public/portrait.jpg",
+      "seconds": 1.96,
+      "width": 1000,
+      "height": 1250,
+      "removed": 649322,
+      "solid": 570428,
+      "edge": 30250,
+      "sha256": "fb78e7eacb79d6468ff167945d61ced0dfcb710b1307cd3350ed2dbe42225271"
+    },
+    {
+      "source": "web/public/studio-art/product-shot.jpg",
+      "seconds": 1.39,
+      "width": 600,
+      "height": 640,
+      "removed": 314500,
+      "solid": 55170,
+      "edge": 14330,
+      "sha256": "26d136712a42a6127926954cb84b6367bf9b54cb345a267f7816c4a9969a93ff"
+    },
+    {
+      "source": "web/public/studio-art/figurine.jpg",
+      "seconds": 1.38,
+      "width": 600,
+      "height": 640,
+      "removed": 366824,
+      "solid": 11402,
+      "edge": 5774,
+      "sha256": "b86f84051cc7ae4ebc252f144d1015f4c6bf09c0011302d43cf8f82051db696c"
+    },
+    {
+      "source": "web/public/studio-art/headshot.jpg",
+      "seconds": 1.36,
+      "width": 600,
+      "height": 640,
+      "removed": 218685,
+      "solid": 156973,
+      "edge": 8342,
+      "sha256": "26d86e6d3e6f21cb356b478c902039a45bc8ed15baa70881e2ded473978473e0"
+    }
+  ]
+}

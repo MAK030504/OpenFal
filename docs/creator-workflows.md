@@ -132,3 +132,9 @@ Start in `#tools/ai-video-generator`, `#tools/ugc` or `#tools/text-to-video`. Al
 | Review in Playground | Select a hosted endpoint, check its current schema, provide any required files and confirm the paid submission with your paired provider. The endpoint controls supported options. |
 
 The [tool screen](../web/src/tools/index.js) composes independent [browser](../web/src/tools/clip.js) and [local GPU](../web/src/tools/video.js) modules. The runner registers the [LTX adapter](../runtime/control/ltx/index.mjs) independently of the provider adapters. [Graph attribution and licenses](../runtime/control/ltx/NOTICE.md) accompany all three graphs. Tests cover [client actions](../tests/tools.spec.js) and [graph binding](../runtime/tests/local-video.test.mjs).
+
+### Separate an object or person
+
+[Background remover](https://imagine-art.github.io/OpenFal/#tools/background-remover) runs [U²-Net small](https://github.com/xuebinqin/U-2-Net) in a browser worker with [ONNX Runtime Web](https://github.com/microsoft/onnxruntime). The first run fetches and verifies a 4.6 MB [Apache-2.0 model](https://huggingface.co/nfa04/u2netp-onnx). Uploaded pixels stay on this device. Move Edge trim toward the right to shrink the transition. Try the portrait engine for human subjects. Inspect hair and thin objects against the checkerboard before using an exported PNG.
+
+Use **Subject cutout** after any picture in Workflows. **Portrait cutout** keeps the existing MediaPipe engine. See the [original product](../web/public/studio-art/product-shot.jpg), [transparent result](../web/public/example-cuts/product-shot.png) and [four offline browser runs](real-runs/subjects/verified.json). With a verified file at ComfyUI's `models/u2net/u2netp.onnx`, run `npm run build`, then `node scripts/prove-cutout.mjs` to export fresh examples.

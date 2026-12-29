@@ -18,6 +18,7 @@ export const kinds = {
   crop: { title: 'Crop', in: 'image', out: 'image' },
   extend: { title: 'Extend', in: 'image', out: 'image' },
   upscale: { title: 'Upscale', in: 'image', out: 'image' },
+  subject: { title: 'Subject cutout', in: 'image', out: 'image' },
   cutout: { title: 'Portrait cutout', in: 'image', out: 'image' },
   filter: { title: 'Color grade', in: 'image', out: 'image' },
   output: { title: 'Output', in: 'image' },

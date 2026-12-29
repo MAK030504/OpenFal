@@ -27578,3 +27578,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+OpenFal subject cutout adapts preprocessing and postprocessing from danielgatis/rembg
+https://github.com/danielgatis/rembg/blob/main/rembg/sessions/u2netp.py (MIT, LICENSE-rembg.txt).
+The optional U²-Net small model by Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan,
+Osmar Zaiane and Martin Jagersand, Pattern Recognition 106, 2020, 107404, is Apache-2.0.
+https://github.com/xuebinqin/U-2-Net and https://huggingface.co/nfa04/u2netp-onnx
+The unmodified rembg ONNX file is downloaded and verified on use. See LICENSE-U2Net.txt.
