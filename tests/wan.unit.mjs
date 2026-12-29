@@ -102,3 +102,63 @@ test('text-only mode rejects an attached picture before any download, upload or 
   )
   assert.deepEqual(client.history, [{ model: wanModel, action: 'inspect' }])
 })
+
+test('missing settings and malformed references cannot trigger setup', async () => {
+  const client = mock([])
+  for (const changes of [
+    { prompt: '   ' }, { prompt: 42 }, { ratio: '4:3' }, { seconds: 2 },
+    { seed: -1 }, { images: 'file.png' }, { images: ['data:image/jpeg;base64,'] },
+  ]) await assert.rejects(runWan(client, { ...params, ...changes }))
+  assert.deepEqual(client.history, [])
+})
+
+test('pause only a transfer requested in this run, preserving its reviewed pack', async () => {
+  const client = mock([{ ...offer, variant: 'compact' }, { id: 'pack-id' }, { state: 'pausing' }])
+  client.deviceStatus = async () => ({ installing: true, installingModel: wanModel, progress: 18 })
+  let stop = false
+  await assert.rejects(runWan(client, params, {
+    allowInstall: () => true,
+    stopped: () => stop,
+    pause: async () => { stop = true },
+  }), /Pausing download/)
+  assert.deepEqual(client.history, [
+    { model: wanModel, action: 'inspect' },
+    { model: wanModel, action: 'install', variant: 'compact' },
+    { model: wanModel, action: 'pause-install', id: 'pack-id' },
+  ])
+  stop = false
+  const shared = mock([offer])
+  shared.status = await client.deviceStatus()
+  shared.deviceStatus = client.deviceStatus
+  await runWan(shared, params, {
+    stopped: () => stop,
+    pause: async () => { stop = true },
+  })
+  assert.deepEqual(shared.history.map(({ action }) => action), ['inspect'])
+})
+
+test('leaving a submitted job preserves the handle for resuming, including when Stop is unconfirmed', async () => {
+  const client = mock([
+    { ready: true }, { id: 'owned' }, { state: 'pending', phase: 'queued' },
+    { state: 'pending' }, { state: 'completed', video },
+  ])
+  let current, left = false
+  const messages = []
+  const onId = (id) => { current = id }
+  await runWan(client, params, {
+    onId,
+    detached: () => left,
+    progress: (msg) => messages.push(msg),
+    pause: async () => { left = true },
+  })
+  assert.equal(current, 'owned')
+  assert.match(messages.at(-1), /Waiting in queue/)
+  await assert.rejects(
+    runWan(client, {}, { onId, resume: current, stopped: () => true }),
+    /confirm the stop/,
+  )
+  assert.equal(current, 'owned')
+  assert.equal(await runWan(client, {}, { onId, resume: current }), video)
+  assert.equal(current, undefined)
+  assert.deepEqual(client.history.map(({ action }) => action), ['inspect', 'submit', 'status', 'cancel', 'status'])
+})

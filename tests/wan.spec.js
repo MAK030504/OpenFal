@@ -103,3 +103,93 @@ for (const width of [390, 1440])
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     },
   )
+
+async function pairLocal(page) {
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
+  await page.locator('#token').fill('temporary-test-pairing-token')
+  await page.locator('#pair button').click()
+  await expect(page.locator('#hardware')).toBeVisible()
+  await page.locator('#close').click()
+}
+
+for (const width of [390, 1440]) {
+  test('validate, resume after reload and cancel the same Wan clip at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route('https://**', (route) => route.abort())
+    const calls = []
+    await page.route('http://127.0.0.1:8789/**', (route) => {
+      if (route.request().url().endsWith('/status'))
+        return route.fulfill({ json: { comfy: true, providers: ['comfyui'], models: [] } })
+      const body = route.request().postDataJSON()
+      calls.push(body)
+      return route.fulfill({ json: {
+        inspect: { ready: true, supportsReference: true, referenceMode: 'first-frame' },
+        submit: { id: 'saved-clip' },
+        status: { state: 'pending', phase: 'queued' },
+        cancel: { state: 'cancelled' },
+      }[body.action] })
+    })
+    await page.goto('/#tools/text-to-video')
+    const panel = page.locator('.ft-wan')
+    const make = panel.getByRole('button', { name: 'Make video', exact: true })
+    await make.click()
+    await expect(panel).toContainText('Describe the scene above')
+    await panel.getByText('Use an example prompt').click()
+    await expect(page.getByLabel('Video prompt')).toHaveValue(/canoe/)
+    await make.click()
+    await pairLocal(page)
+    await panel.locator('[name=picture]').setInputFiles({
+      name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('invalid'),
+    })
+    await make.click()
+    await expect(panel).toContainText('readable PNG')
+    expect(calls).toEqual([])
+    await panel.getByText('Remove picture').click()
+    await panel.getByText('Advanced', { exact: true }).click()
+    await panel.locator('[name=seed]').fill('123')
+    await make.click()
+    await expect(panel).toContainText('Waiting in queue')
+    expect(calls.find(({ action }) => action === 'submit')).toMatchObject({ images: [], seed: 123 })
+    await page.reload()
+    const resume = panel.getByRole('button', { name: 'Resume clip' })
+    await resume.click()
+    await pairLocal(page)
+    await resume.click()
+    await expect(panel).toContainText('Waiting in queue')
+    await panel.getByRole('button', { name: 'Stop', exact: true }).click()
+    await expect(panel).toContainText('Clip stopped.')
+    expect(calls.filter(({ action }) => action === 'submit')).toHaveLength(1)
+    expect(calls.at(-1)).toEqual({ model: 'wan-t2v', action: 'cancel', id: 'saved-clip' })
+    await expect(make).toBeEnabled()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  })
+
+  test('carry an attached product photo and settings to the paid review without sending them at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const posts = []
+    await page.route('https://**', (route) => route.abort())
+    page.on('request', (request) => {
+      if (request.method() === 'POST') posts.push(request.url())
+    })
+    await page.goto('/#tools/ugc')
+    const panel = page.locator('.ft-wan')
+    await page.getByLabel('Video prompt').fill('Follow the wheels')
+    await page.getByLabel('Product photo').setInputFiles('web/public/studio-art/after-hours.jpg')
+    await expect(panel).toContainText('Using the product photo')
+    await panel.getByLabel('Shape').selectOption('9:16')
+    await panel.getByLabel('Length').selectOption('4')
+    await panel.getByText('Use my fal key instead').click()
+    await panel.getByRole('button', { name: 'Review paid video' }).click()
+    const root = page.locator('#detail')
+    await expect(root.locator('h1')).toHaveText('fal-ai/wan/v2.2-5b/image-to-video')
+    if (width === 390) await root.getByRole('button', { name: 'Show all inputs' }).click()
+    await root.locator('#mode').selectOption('JSON')
+    const draft = JSON.parse(await root.getByLabel('Model input JSON').inputValue())
+    expect(draft).toMatchObject({
+      prompt: 'Follow the wheels', image_url: expect.stringMatching(/^data:image\/jpeg;base64,/),
+      aspect_ratio: '9:16', num_frames: 65, frames_per_second: 16,
+    })
+    expect(posts).toEqual([])
+  })
+}

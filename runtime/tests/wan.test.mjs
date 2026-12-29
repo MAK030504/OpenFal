@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { runner } from '../server.mjs'
 import { wan, compactWan, inspectWan, createWan, composeWan } from '../workflows/wan.mjs'
 const hardware = { comfy: true, unified: true, memoryGB: 24, diskGB: 45 }
 const input = {
@@ -122,6 +121,7 @@ test('older services cannot receive an interrupt that may stop an unrelated job'
   assert.deepEqual(app.posts, [['/queue', { delete: ['studio-id'] }]])
 })
 test('video route requires the launcher session and a separate install action, then reports progress', async (t) => {
+  const { runner } = await import('../server.mjs')
   let downloads = 0
   let finish
   const server = runner('example', {

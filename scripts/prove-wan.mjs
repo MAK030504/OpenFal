@@ -1,5 +1,5 @@
-// --inspect stops at the real launcher offer. --capture requires preinstalled
-// weights and an idle local queue. Without arguments, check the saved evidence.
+// --inspect stops at the real launcher offer. --capture and --capture-image
+// require preinstalled weights and an idle local queue. No model downloads.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -10,10 +10,15 @@ import { wan, compactWan } from '../runtime/workflows/wan.mjs'
 import { measurePlayback } from './video-playback.mjs'
 
 const folder = new URL('../docs/real-runs/', import.meta.url)
-const path = (ext) => new URL('wan.' + ext, folder)
+const mode = process.argv[2]
+const guided = mode === '--capture-image' || mode === '--verify-image'
+const stem = guided ? 'wan-image' : 'wan'
+const path = (ext) => new URL(stem + '.' + ext, folder)
 const digest = (data) => createHash('sha256').update(data).digest('hex')
-const prompt =
-  'An orange sailboat races through sparkling turquoise waves past a rocky island, sea spray, wide sunny tracking shot.'
+const picture = guided ? await readFile(new URL('../web/public/studio-art/after-hours.jpg', import.meta.url)) : null
+const prompt = guided
+  ? 'Drive the orange car along the wet road. Track it from the side as reflections glide past the wheels.'
+  : 'An orange sailboat races through sparkling turquoise waves past a rocky island, sea spray, wide sunny tracking shot.'
 const route = '#tools/ai-video-generator'
 function validate(meta, data) {
   const pack = [wan, compactWan].find((p) => p.name === meta.model)
@@ -22,7 +27,11 @@ function validate(meta, data) {
   assert.equal(meta.license, 'Apache-2.0')
   assert.equal(meta.prompt, prompt)
   assert.equal(meta.route, route)
-  assert.equal(meta.file, 'wan.mp4')
+  assert.equal(meta.file, stem + '.mp4')
+  if (guided) {
+    assert.equal(meta.referenceSha256, digest(picture))
+    assert.ok(['first-frame', 'guide'].includes(meta.referenceMode))
+  }
   assert.equal(meta.platform, 'darwin arm64')
   assert(meta.seconds > 0 && meta.polls > 0 && Number.isSafeInteger(meta.seed))
   assert.equal(data.length, meta.bytes)
@@ -58,7 +67,8 @@ async function fromScreen(generate) {
       responses = []
     let submit, offer
     page.on('pageerror', (e) => errors.push(e.message))
-    page.on('dialog', (d) => d.dismiss())
+    page.on('dialog', (d) => guided && generate && d.type() === 'confirm' &&
+      d.message().startsWith('Use this reference on your computer?') ? d.accept() : d.dismiss())
     await page.route('**/*', (r) => {
       const req = r.request()
       const url = new URL(req.url())
@@ -75,7 +85,9 @@ async function fromScreen(generate) {
             body.prompt === prompt &&
             body.ratio === '16:9' &&
             body.seconds === 3 &&
-            body.images.length === 0
+            (guided
+              ? body.images.length === 1 && body.images[0] === 'data:image/jpeg;base64,' + picture.toString('base64')
+              : body.images.length === 0)
           ) {
             submit = body
             return r.continue()
@@ -129,6 +141,12 @@ async function fromScreen(generate) {
       return
     }
     assert(offer.ready && offer.installed)
+    if (guided) {
+      assert(offer.supportsReference)
+      await panel.locator('input[name=picture]').setInputFiles({
+        name: 'after-hours.jpg', mimeType: 'image/jpeg', buffer: picture,
+      })
+    }
     const start = performance.now()
     await panel.getByText('Make video', { exact: true }).click()
     await panel
@@ -150,7 +168,8 @@ async function fromScreen(generate) {
     ])
     const data = await readFile(await download.path())
     const meta = {
-      file: 'wan.mp4',
+      file: stem + '.mp4',
+      ...(guided && { referenceSha256: digest(picture), referenceMode: offer.referenceMode }),
       model: pack.name,
       license: pack.license,
       revision: pack.files[0].revision || pack.revision,
@@ -176,7 +195,7 @@ async function fromScreen(generate) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
       await panel.locator('video').evaluate((v) => v.scrollIntoView({ block: 'center' }))
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      await page.screenshot({ path: 'docs/real-runs/wan-' + width + '.jpg', quality: 90 })
+      await page.screenshot({ path: 'docs/real-runs/' + stem + '-' + width + '.jpg', quality: 90 })
     }
     console.log(meta)
   } finally {
@@ -185,11 +204,10 @@ async function fromScreen(generate) {
     await rm(temp, { recursive: true, force: true })
   }
 }
-const mode = process.argv[2]
-if (!mode) {
+if (!mode || mode === '--verify-image') {
   validate(JSON.parse(await readFile(path('json'))), await readFile(path('mp4')))
   console.log('Verified original Wan output and measured playback')
 } else {
-  assert(['--capture', '--inspect'].includes(mode))
-  await fromScreen(mode === '--capture')
+  assert(['--capture', '--capture-image', '--inspect'].includes(mode))
+  await fromScreen(mode !== '--inspect')
 }
