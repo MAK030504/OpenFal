@@ -1,0 +1,158 @@
+body > dialog[aria-labelledby='setup-title'] {
+  width: min(510px, 94vw);
+  max-height: 90dvh;
+  color: #18191d;
+  border: 1px solid #dddfe3;
+  background: white;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px #0002;
+}
+#setup-title {
+  font-size: 20px;
+  font-weight: 580;
+  letter-spacing: -0.7px;
+}
+body > dialog .body {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+}
+body > dialog .body > * {
+  min-width: 0;
+}
+body > dialog .bar {
+  padding: 16px 20px 0;
+  border: 0;
+}
+body > dialog .bar button {
+  margin-left: auto;
+}
+#modelChoices {
+  display: grid;
+  gap: 8px;
+}
+#modelChoices button,
+#availableModels button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  align-items: center;
+  color: #171717;
+  border: 1px solid #dddfe4;
+  background: white;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 15px;
+  white-space: normal;
+  height: auto;
+  font-weight: 550;
+}
+#modelChoices button::before {
+  content: '';
+  height: 14px;
+  width: 14px;
+  border-radius: 50%;
+  border: 1px solid #a3a5ac;
+  flex-shrink: 0;
+}
+#modelChoices button[aria-pressed='true'] {
+  border-color: #161618;
+  background: #f7f8fa;
+}
+#modelChoices button[aria-pressed='true']::before {
+  border-color: #19191b;
+  background: #19191b;
+  box-shadow: inset 0 0 0 3px white;
+}
+#autoModels,
+#ownModels,
+#getApp,
+#availableModels,
+#readyInfo {
+  display: grid;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+#autoModels p,
+#ownModels p,
+#manual p {
+  margin: 0;
+  line-height: 1.55;
+  color: #575a64;
+}
+#autoModels .primary,
+#ownModels .primary,
+#recommend button.primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 9px;
+  background: #19191b;
+  color: #fff;
+  padding: 13px 12px;
+  font-weight: 550;
+  font-size: 14px;
+  text-decoration: none;
+}
+#autoModels .primary:hover,
+#ownModels .primary:hover,
+#recommend button.primary:hover {
+  background: #34363d;
+}
+#availableModels button:hover,
+#modelChoices button:hover {
+  border-color: #62666e;
+}
+body > dialog a:not(.primary) {
+  color: #434958;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 13px;
+}
+#manual,
+#installReview {
+  border-top: 1px solid #e7e9ec;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+#manual summary,
+#installReview summary {
+  font-size: 13px;
+  cursor: pointer;
+  color: #535862;
+  list-style: revert;
+}
+#manual[open] summary,
+#installReview[open] summary {
+  margin-bottom: 12px;
+}
+#manual pre {
+  overflow: auto;
+}
+#manual #machine {
+  font-size: 13px;
+}
+#manual .line {
+  margin: 8px 0;
+}
+#manual input {
+  max-width: 100%;
+}
+#manual form {
+  min-width: 0;
+}
+#browserModels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+#openHint {
+  font-size: 12px;
+  color: #676975;
+}
+body > dialog [hidden] {
+  display: none !important;
+}

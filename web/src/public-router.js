@@ -9,9 +9,13 @@ export const publicScreens = Object.freeze({
   tools: 'Tools',
   'enterprise-hub': 'Enterprise hub',
   worlds: 'Worlds',
+  speech: 'Kokoro',
+  audio: 'Audio',
+  mesh: '3D viewer',
 })
 
 const loadPage = () => import('./public-pages.js').then((module) => module.mountPublic)
+const loadMedia = () => import('./media/index.js').then((m) => m.mountMedia)
 const loadWorld = () => import('./worlds.js').then((module) => module.mountWorlds)
 export function publicRouter(overrides = {}, runner) {
   const screens = new Map(
@@ -19,7 +23,8 @@ export function publicRouter(overrides = {}, runner) {
       const screen = overrides[route] ?? {
         contract: 1,
         version: '1.0.0',
-        load: route === 'worlds' ? loadWorld : loadPage,
+        load:
+          route === 'worlds' ? loadWorld : ['speech', 'audio', 'mesh'].includes(route) ? loadMedia : loadPage,
       }
       if (screen.contract !== 1 || !screen.version || typeof screen.load !== 'function')
         throw Error('Incompatible public module ' + route)
@@ -40,7 +45,7 @@ export function publicRouter(overrides = {}, runner) {
     previous?.replaceChildren()
     previous = null
     const page = screens.get(route)
-    document.body.classList.toggle('public-page', !!page)
+    document.body.classList.toggle('public-page', !!page && !['speech', 'mesh', 'audio'].includes(route))
     if (!page) return false
     const host = document.getElementById(route === 'worlds' ? 'worlds' : 'public-pages')
     previous = host

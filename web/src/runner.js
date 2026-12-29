@@ -1,4 +1,11 @@
-const origin = 'http://127.0.0.1:8789'
+import { setupChooser } from './chooser'
+const sessionInfo =
+  globalThis.location?.protocol === 'http:' && globalThis.location?.hostname === '127.0.0.1'
+    ? globalThis.__OPEN_STUDIO__
+    : null
+const local = !!sessionInfo?.token && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(sessionInfo.origin)
+if (local) Reflect.deleteProperty(globalThis, '__OPEN_STUDIO__')
+const origin = local ? sessionInfo.origin : 'http://127.0.0.1:8789'
 export const generateUrl = origin + '/generate'
 export async function request(token, path, body) {
   const response = await fetch(origin + path, {
@@ -21,6 +28,7 @@ export async function request(token, path, body) {
 
 export function setupRunner(onStatus) {
   const $ = (selector) => document.querySelector(selector)
+  const choice = setupChooser($)
   let token,
     status,
     timer,
@@ -39,9 +47,11 @@ export function setupRunner(onStatus) {
   function draw(next) {
     status = next
     $('#hardware').hidden = !next
-    $('#pair').hidden = !!next
-    $('#connection').textContent = next ? 'Runner connected' : 'Connect runner'
+    $('#pair').hidden = local || !!next
+    if (local) $('#reconnect').hidden = !!next
+    $('#connection').textContent = next ? 'Connected' : 'Choose model'
     $('#connect').classList.toggle('active', !!next)
+    choice.update(next)
     onStatus(next)
     if (!next) return
     const r = next.recommendation
@@ -58,7 +68,9 @@ export function setupRunner(onStatus) {
       .filter(Boolean)
       .join('  /  ')
     const name = document.createElement('strong')
-    name.textContent = r ? r.name + ' · ' + r.gb + ' GB' : 'No checkpoint recommended'
+    name.textContent = r
+      ? (r.id === 'sdxl' ? 'Stable Diffusion XL' : 'Stable Diffusion 1.5') + ' · ' + r.gb + ' GB'
+      : 'No model recommended'
     const reason = document.createElement('p')
     reason.textContent = next.reason
     target.append(name, reason)
@@ -90,7 +102,7 @@ export function setupRunner(onStatus) {
     accept.type = 'checkbox'
     const label = document.createElement('label')
     label.append(accept, ' I accept the model license and download size.')
-    const install = button('Install checkpoint', async () => {
+    const install = button('Download model', async () => {
       const active = session
       install.disabled = true
       showError(null)
@@ -126,7 +138,8 @@ export function setupRunner(onStatus) {
       $('#pair button').disabled = $('#refresh').disabled = false
     }
   }
-  function open() {
+  function open(manual = false) {
+    choice.select(manual === true)
     $('body > dialog').showModal()
     if (token) refresh()
   }
@@ -136,7 +149,14 @@ export function setupRunner(onStatus) {
     e.preventDefault()
     refresh($('#token').value.trim())
   }
-  $('#refresh').onclick = () => refresh()
+  $('#refresh').onclick = $('#checkAgain').onclick = () => refresh()
+  if (local) {
+    $('#pair').hidden = true
+    const reconnect = button('Reconnect this computer', () => refresh(sessionInfo.token))
+    reconnect.id = 'reconnect'
+    $('#pair').before(reconnect)
+    refresh(sessionInfo.token)
+  }
   $('#disconnect').onclick = () => {
     clearTimeout(timer)
     session++

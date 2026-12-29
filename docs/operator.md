@@ -1,6 +1,6 @@
 # Running the console
 
-With Node 22.23 or later in the 22.x series, run `npm ci`, `npm ci --prefix runtime` and `npm start` from the repository root. In a second terminal run `node runtime/server.mjs`. Open the URL printed by Vite and select **Dashboard** in Products. Use **Connect runner** to pair with the private session token. The static build works under a Pages project path with hash navigation. The runner binds only to 127.0.0.1 on port 8789.
+With Node 22.23 or later in the 22.x series, run `npm ci`, `npm ci --prefix runtime` and `npm start` from the repository root. In a second terminal run `node runtime/server.mjs`. Open the URL printed by Vite and select **Dashboard** in Products. Use **Choose model → Advanced connection settings** to pair with the private session token. The static build works under a Pages project path with hash navigation. The runner binds only to 127.0.0.1 on port 8789.
 
 ![Usage after a browser render](screens/ops-dashboard.jpg)
 

@@ -7,11 +7,17 @@
 | Destination | How to start | Where the work runs |
 |---|---|---|
 | Static site | Open `#workflows`, select **Campaign sizes** and run. Or use **Landscape Studio** in `#sandbox`. | The browser renders procedural graphics, resizes, filters, compares and saves media. Portrait masks download a MediaPipe model on first use. |
-| Local model | Start the [runner](../runtime/README.md), pair the browser, open `#compute` and select **Test ComfyUI**. Select a compatible checkpoint. | ComfyUI on this computer handles image inference. The test alone runs a small graph without a checkpoint. |
+| Local model | Open the [local app](https://github.com/imagine-art/OpenFal/releases/latest) with ComfyUI, then choose **Pick the best available model**. | ComfyUI on this computer handles image inference. The test alone runs a small graph without a checkpoint. |
 | Google GPU | Choose **Google Colab** from Sandbox or Products. Review the model, file size, memory estimate and license. Download and open the notebook in Colab. | Run cells interactively with an assigned GPU. Bring the output back through `#colab`. A notebook contains the prompt. The user supplies any required starting image in Colab. |
 | Provider | Start the runner with the selected [provider variable](../README.md#provider-keys). Review the destination and confirm generation. | fal, Replicate or ImagineArt processes the request. Credentials remain in the local process. Charges and retention depend on the provider. |
 
 The static site can load remote media, schemas and the optional portrait mask. Opening a screen never starts a paid render. Use a local preview if your browser prevents a hosted page from reaching the paired runner. A GitHub Pages project path shares its origin with sibling projects. Use a trusted origin and browser profile.
+
+## Speech, audio and depth
+
+- **Speech** at `#speech` and `#speech/british` uses [Kokoro](https://github.com/hexgrad/kokoro) and [Transformers.js](https://github.com/huggingface/transformers.js) inside a browser worker. Select a voice and speed and enter up to 350 characters. The first synthesis loads about 90 MB plus a voice file. Text is processed on the device. Use the result to preview or save a WAV.
+- **Audio** at `#audio` uses [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) and Web Audio. Import a supported audio file, adjust the region, preview the selection and export it. Reloading clears unsaved changes.
+- **3D** at `#mesh` uses [Three.js](https://github.com/mrdoob/three.js) for GLB inspection, camera controls and export. For photos, [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) estimates relative distance. Its [quantized ONNX file](https://huggingface.co/onnx-community/depth-anything-v2-small) is about 27 MB and verified before inference. Export a PNG depth map or a textured surface. The back of the object is unknown. A GPU with WebGL support is needed for the viewer.
 
 ## Choose a generator
 

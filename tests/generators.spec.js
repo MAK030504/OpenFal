@@ -97,6 +97,8 @@ test('paid generator uses separate quote and generation approvals, then tracks t
   await expect(form.getByText('Remove image')).toBeVisible()
   const submit = form.getByText('Generate image', { exact: true })
   await submit.click()
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
   await page.locator('#token').fill('temporary-test-pairing-token')
   await page.locator('#pair button').click()
   await expect(page.locator('#hardware')).toBeVisible()

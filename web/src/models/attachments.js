@@ -208,7 +208,7 @@ export function resultActions(url, kind) {
           throw Error('Open the result to download this large file.')
         const file = await response.blob()
         if (action === 'download')
-          download(file, 'result.' + (file.type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin'))
+          download(file, 'result.' + (kind==='mesh'?'glb':file.type.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin'))
         else {
           const id = await saveAsset(await read(file), 'Model result', 'Generated')
           if (action === 'edit') location.hash = 'editor/' + id

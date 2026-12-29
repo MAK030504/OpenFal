@@ -1,5 +1,16 @@
 # OpenFal screen map
 
+## Setup and media
+
+| Route | Controls | Implementation |
+|---|---|---|
+| `#setup`, `#setup/manual` | Automatic or manual choice, installed models, local app, consent and optional connection controls | [Chooser](../web/src/chooser.js), [runner](../web/src/runner.js), [launcher](../runtime/launch.mjs) |
+| `#speech`, `#speech/british` | Prompt and voice at left, speech waveform and download on the right | [Speech worker](../web/src/media/speech-worker.js) |
+| `#audio` | File input, selection playback, trim, fade and WAV export | [Waveform editor](../web/src/media/audio.js) |
+| `#mesh` | GLB or photo, orbit camera, depth preview, PNG and GLB export | [3D viewer](../web/src/media/mesh.js) |
+
+[Media modules](../web/src/media/index.js) check contract version 1 before mounting. Speech, depth inference and rendering are independently replaceable. [Usage and source libraries](creator-workflows.md#speech-audio-and-depth).
+
 ## Workflow views
 
 Open `#workflows` for the canvas or full-size phone steps. [Video workflows](creator-workflows.md#build-a-video-workflow) covers `#workflows/postcard` (shared photo and video output), `#workflows/clip` (local caption encoding), `#workflows/movie` (hosted animation), `#workflows/ltx` (local video), `#workflows/remix` (hosted editing) and `#workflows/localEdit` (local editing). The toolbar saves, imports and exports the graph. Output nodes show the rendered file. The execution log reports failed, skipped and reused nodes.

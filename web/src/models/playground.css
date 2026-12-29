@@ -327,3 +327,12 @@
     min-width: 0;
   }
 }
+#detail .remoteForm .pg-media {
+  background:#f0eaff;
+  color:#5028ad;
+  border:1px solid #ded0ff;
+  padding:9px 15px;
+  font-size:14px;
+  width:100%;
+  margin:8px auto;
+}

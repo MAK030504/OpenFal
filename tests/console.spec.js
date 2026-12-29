@@ -53,6 +53,8 @@ test('operator console pairs with test service and runs a real CPU endpoint', as
     })
     await page.goto('/#deployments')
     await page.locator('.oc-top button').click()
+    if (!(await page.locator('#manual').evaluate((el) => el.open)))
+      await page.locator('#manual summary').click()
     await page.locator('#token').fill('local-fixture')
     await page.locator('#pair button').click()
     await expect(page.locator('#machine')).toBeVisible()
@@ -130,6 +132,8 @@ test('trainer requires permission, queues one ZIP, retrieves the weights without
   await expect(page.getByText('Include image')).toHaveCount(3)
   for (const box of await page.getByText('Include image').all()) await box.click()
   await page.locator('.oc-top button').click()
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
   await page.locator('#token').fill('local-fixture')
   await page.locator('#pair button').click()
   await expect(page.locator('#machine')).toBeVisible()
@@ -141,7 +145,7 @@ test('trainer requires permission, queues one ZIP, retrieves the weights without
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByText('Review training').click()
   await expect(page.getByLabel('Training request ID')).toHaveValue('training-request')
-  await page.getByRole('button', { name:'Check status', exact: true }).click()
+  await page.getByRole('button', { name: 'Check status', exact: true }).click()
   await expect(page.getByText(/Download weights/)).toHaveAttribute(
     'href',
     'https://fal.media/weights.safetensors',

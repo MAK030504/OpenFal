@@ -26,11 +26,11 @@ page.innerHTML=`
     <a class="fal-wordmark" href="#home"><img src="./logo-on-light.svg" alt="OpenFal"></a>
     <button class="fal-menu" aria-expanded="false" aria-controls="fal-links" aria-label="Toggle navigation">■</button>
     <div id="fal-links">
-      <details><summary>Products</summary><div><a href="#explore">Model APIs</a><a href="#infrastructure">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
+      <details><summary>Products</summary><div><a href="#explore">Model APIs</a><a href="#infrastructure">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
       <a href="${docs}">Docs</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise</a>
       <details><summary>Resources</summary><div><a href="https://fal.ai/blog">Blog ↗</a><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#catalog-guide">Learn</a><a href="https://fal.ai/events">Events ↗</a><a href="https://fal.ai/grants">Grants ↗</a><a href="https://fal.ai/careers">Careers ↗</a><a href="#release-notes">Changelog</a><a href="https://fal.ai/gen-media-report-volume-2">GenMedia Report ↗</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
     </div>
-    <div class="fal-actions"><button type="button">Connect runner</button><a href="#dashboard">Get Started</a></div>
+    <div class="fal-actions"><button type="button">Choose model</button><a href="#dashboard">Get Started</a></div>
   </div>
   <section class="fal-band"><div>${[0,1].map(i=>['OpenFal','ComfyUI','fal','Replicate','ImagineArt','Hugging Face','ONNX Runtime','MediaPipe'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
     <p>Connect your own GPU or bring an API key to the open-source playground.</p></section>
@@ -76,7 +76,7 @@ page.innerHTML=`
     <div class="fal-final"><h2>Build and create with OpenFal.</h2><p>Start with a browser preview, connect a local GPU or run a hosted model with your own key.</p><a href="#explore">Get Started</a> <a href="#playground">Open playground</a></div>
   </section>
   <div class="fal-directory">
-    <div><strong>Learn more</strong><a href="#tools">Free tools</a><a href="#tools/ai-image-generator">Image generator</a><a href="#tools/ai-video-generator">Video generator</a><a href="${docs}">Documentation</a><a href="#rates">Pricing</a><a href="#infrastructure">Serverless</a><a href="#enterprise-hub">Enterprise</a><a href="#worlds">Worlds</a><a href="${repo}/issues">Support</a><a href="${repo}">GitHub</a></div>
+    <div><strong>Learn more</strong><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#tools/ai-image-generator">Image generator</a><a href="#tools/ai-video-generator">Video generator</a><a href="${docs}">Documentation</a><a href="#rates">Pricing</a><a href="#infrastructure">Serverless</a><a href="#enterprise-hub">Enterprise</a><a href="#worlds">Worlds</a><a href="${repo}/issues">Support</a><a href="${repo}">GitHub</a></div>
     <div><strong>Workspace</strong><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#sandbox">Sandbox</a><a href="#workflows">Workflows</a><a href="#training">Training</a><a href="#compute">Compute</a><a href="#jobs">Queue</a></div>
     <img src="./logo-on-light.svg" alt="OpenFal">
   </div>`

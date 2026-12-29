@@ -101,6 +101,8 @@ test('paid step requires consent, a downstream change does not resubmit it', asy
   })
   await page.goto('/#workflows')
   await page.locator('#connect').click()
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
   await page.locator('#token').fill('temporary-test-pairing-token')
   await page.locator('#pair button').click()
   await expect(page.locator('#hardware')).toBeVisible()
@@ -123,13 +125,11 @@ test('paid step requires consent, a downstream change does not resubmit it', asy
       [3, 4],
     ],
   }
-  await root
-    .locator('[type=file]')
-    .setInputFiles({
-      name: 'custom.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(graph)),
-    })
+  await root.locator('[type=file]').setInputFiles({
+    name: 'custom.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(graph)),
+  })
   await expect(root.locator('.replicate')).toBeVisible()
   page.once('dialog', (d) => d.dismiss())
   await root.locator('[data-run]').click()

@@ -59,6 +59,10 @@ try {
       await page.waitForTimeout(width === 1440 ? 360 : 160)
       if (width === 1440) {
         const selector =
+          route.startsWith('#setup') ? '#modelChoices' :
+          route.startsWith('#speech') ? '.mf textarea' :
+          route === '#audio' ? '.mf [data-export]' :
+          route === '#mesh' ? '.mf-board canvas' :
           route === '#colab'
             ? '#colab form'
             : route.startsWith('#tools')

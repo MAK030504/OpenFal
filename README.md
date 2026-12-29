@@ -25,7 +25,7 @@
 <p align="center">
   <a href="https://imagine-art.github.io/OpenFal/"><strong>Open the studio</strong></a> ·
   <a href="https://imagine-art.github.io/OpenFal/screen-guide/">Browse screens</a> ·
-  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="https://github.com/imagine-art/OpenFal/releases/latest"><strong>Get the local app</strong></a> ·
   <a href="#automatic-model-selection">Model selection</a> ·
   <a href="runtime/README.md">Runner guide</a> ·
   <a href="#roadmap">Roadmap</a>
@@ -43,9 +43,23 @@
 | **Connect a prompt, model and output** | **Take an endpoint into your own app** |
 | [![Workflow canvas with three connected nodes](docs/screens/preview/workflows-1440.jpg)](docs/creator-workflows.md) | [![API guide with a first request, queue and schema navigation](docs/screens/preview/detail-fal-ai-2Fflux-2Fschnell-api-1440.jpg)](docs/model-modules.md) |
 
-[Browse all 121 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
+[Browse all 127 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
 
 ## Quick start
+
+**[Pick the best available model](https://imagine-art.github.io/OpenFal/#setup)** checks your computer in the local app. **[Choose a model](https://imagine-art.github.io/OpenFal/#setup/manual)** opens the manual choices. Browser tools are available immediately.
+
+1. [Download OpenFal](https://github.com/imagine-art/OpenFal/releases/latest) for your computer and extract the folder.
+2. For AI images, open [ComfyUI](https://www.comfy.org/download). Open **Start OpenFal.command** on Mac, **Start OpenFal.cmd** on Windows or **Start OpenFal.sh** on Linux.
+3. Choose **Pick the best available model**. Use a compatible installed model or review the download before approving it. No terminal setup or pairing code is needed with the launcher.
+
+| Model selection | In-browser speech |
+|---|---|
+| [![Choose automatically or browse models](docs/screens/preview/setup-1440.jpg)](https://imagine-art.github.io/OpenFal/#setup) | [![Kokoro speech editor](docs/screens/preview/speech-1440.jpg)](https://imagine-art.github.io/OpenFal/#speech) |
+
+**Try it in the browser.** [Read text aloud](https://imagine-art.github.io/OpenFal/#speech) with Kokoro, [trim an audio clip](https://imagine-art.github.io/OpenFal/#audio) or [turn a photo into a depth relief](https://imagine-art.github.io/OpenFal/#mesh). The speech and depth tools fetch model files when you run them. [See browser limits and file formats](docs/creator-workflows.md#speech-audio-and-depth).
+
+### Build from source
 
 Use Node.js 22.23 or newer on the 22.x line. If you already have a checkout of the latest release, start at `npm ci`.
 
@@ -103,6 +117,10 @@ The hosted catalog covers multiple media types. Custom widgets, file arrays, spe
 
 ## Local AI with ComfyUI
 
+For automatic setup, follow [Quick start](#quick-start). [Launcher details and requirements](runtime/README.md) cover the included runtime, supported systems and troubleshooting.
+
+### Manual pairing for developers
+
 1. Install and start [ComfyUI](https://github.com/Comfy-Org/ComfyUI). The default address is `http://127.0.0.1:8188`.
 2. In another terminal at the repository root, install the runner dependencies once and start it. Replace the sample path with the directory containing `models/checkpoints`.
 
@@ -111,16 +129,12 @@ The hosted catalog covers multiple media types. Custom widgets, file arrays, spe
    COMFYUI_DIR="/path/to/ComfyUI" node runtime/server.mjs
    ```
 
-3. Choose **Connect runner** and paste the temporary pairing token printed in that terminal. The token stays in memory. Stopping the runner revokes it.
-4. Open **Compute → Test ComfyUI** to verify a round trip with no model download. Review the recommendation or choose an installed checkpoint. Select **Open ComfyUI model**, enter a prompt and run. For image-to-image, attach a PNG, JPEG or WebP up to 8 MiB and adjust denoise strength.
+3. Choose **Choose model → Advanced connection settings** and paste the temporary pairing token printed in that terminal. The token stays in memory. Stopping the runner revokes it.
+4. Open **Compute → Test ComfyUI** to verify a round trip with no model download. Review the recommendation or choose an installed checkpoint. Select **Create an image**, enter a prompt and run. For image-to-image, attach a PNG, JPEG or WebP up to 8 MiB and adjust denoise strength.
 
 ### Automatic model selection
 
-Open **Connect runner** from Playground. The same hardware report appears under **Check hardware**.
-
-![Example of Connect your runner showing the suggested SDXL model and license](docs/screens/model-picker.png)
-
-*Example with a sample hardware report. A separate live check on a Mac with 24 GB of unified memory also suggested SDXL Base. The check stopped before downloading the weights.*
+On this Mac with 24 GB of unified memory, the local studio found ComfyUI in a custom project directory and recommended SDXL. The check stopped at download review.
 
 The [picker](runtime/models.mjs) checks the reported GPU, system memory and free disk space in the checkpoint folder. It prefers a compatible catalog model already visible in ComfyUI, then tries SDXL and SD 1.5 in order. These are screening thresholds. Memory use varies with image dimensions and other workloads.
 
@@ -129,7 +143,7 @@ The [picker](runtime/models.mjs) checks the reported GPU, system memory and free
 | [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | 8 GiB VRAM and 8 GiB RAM | 24 GiB | 8 GB |
 | [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | 4 GiB VRAM and 8 GiB RAM | 16 GiB | 6 GB |
 
-**You approve the download.** Review the model card, license and size, tick the acceptance box and choose **Install checkpoint**. The runner downloads a pinned Hugging Face revision to a temporary file. It verifies the byte count and SHA-256 digest before placing the checkpoint in ComfyUI, leaves existing files intact and removes incomplete downloads.
+**You approve the download.** Review the model card, license and size, tick the acceptance box and choose **Download model**. The runner downloads a pinned Hugging Face revision to a temporary file. It verifies the byte count and SHA-256 digest before placing the checkpoint in ComfyUI, leaves existing files intact and removes incomplete downloads.
 
 Once ComfyUI reports the recommended file, the playground selects it. Restart ComfyUI and choose **Refresh** in the runner panel if needed. If no model fits, the panel explains why. If disk space is unknown, set `COMFYUI_DIR` and restart the runner.
 
@@ -139,7 +153,7 @@ Open **Products → Google Colab** or follow the link from Sandbox. Choose a mod
 
 ## Provider keys
 
-Cloud text-to-image works without ComfyUI. Set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Connect runner**. Keep provider keys out of the browser, repository and Pages build.
+Cloud text-to-image works without ComfyUI. Set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
 
 | Provider | Runner environment variable | Image model |
 |---|---|---|

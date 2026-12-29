@@ -7,6 +7,42 @@ globalThis.screenGuide = [
   ],
   [
     "OpenFal",
+    "#setup",
+    "preview/setup-1440.jpg",
+    "preview/setup-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#setup/manual",
+    "preview/setup-manual-1440.jpg",
+    "preview/setup-manual-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#speech",
+    "preview/speech-1440.jpg",
+    "preview/speech-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#speech/british",
+    "preview/speech-british-1440.jpg",
+    "preview/speech-british-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#audio",
+    "preview/audio-1440.jpg",
+    "preview/audio-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#mesh",
+    "preview/mesh-1440.jpg",
+    "preview/mesh-390.jpg"
+  ],
+  [
+    "OpenFal",
     "#explore",
     "preview/explore-1440.jpg",
     "preview/explore-390.jpg"

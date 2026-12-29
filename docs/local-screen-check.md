@@ -1,6 +1,6 @@
 # Static build screen check
 
-29 December 2026 · 121 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 127 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
 Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
 
@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-99 checks passed across 46 browser cases, 17 module tests and 36 runner tests. Chrome exported playable MP4 and WebM clips. The connected LTX inventory check found four missing files. A simulated ComfyUI service exercised the video submission and return path. Chrome ran the ONNX upscaler in the browser and the Real-ESRGAN model through local ComfyUI on a Mac. Paid calls and diffusion checkpoint installations used fixtures. [See evidence and remaining differences](verification.md).
+107 checks passed across 50 browser cases, 20 module tests and 37 runner tests. Chrome exported playable MP4 and WebM clips. The connected LTX inventory check found four missing files. A simulated ComfyUI service exercised the video submission and return path. Chrome ran the ONNX upscaler in the browser and the Real-ESRGAN model through local ComfyUI on a Mac. Paid calls and diffusion checkpoint installations used fixtures. [See evidence and remaining differences](verification.md).
 
 ### Hardware recommendation
 
@@ -32,6 +32,12 @@ node docs/check-screens.mjs '#sandbox'
 | Route | Desktop | Mobile | Check |
 |---|---|---|---|
 | `#home` | [1440](screens/preview/home-1440.jpg) | [390](screens/preview/home-390.jpg) | Rendered |
+| `#setup` | [1440](screens/preview/setup-1440.jpg) | [390](screens/preview/setup-390.jpg) | Rendered |
+| `#setup/manual` | [1440](screens/preview/setup-manual-1440.jpg) | [390](screens/preview/setup-manual-390.jpg) | Rendered |
+| `#speech` | [1440](screens/preview/speech-1440.jpg) | [390](screens/preview/speech-390.jpg) | Rendered |
+| `#speech/british` | [1440](screens/preview/speech-british-1440.jpg) | [390](screens/preview/speech-british-390.jpg) | Rendered |
+| `#audio` | [1440](screens/preview/audio-1440.jpg) | [390](screens/preview/audio-390.jpg) | Rendered |
+| `#mesh` | [1440](screens/preview/mesh-1440.jpg) | [390](screens/preview/mesh-390.jpg) | Rendered |
 | `#explore` | [1440](screens/preview/explore-1440.jpg) | [390](screens/preview/explore-390.jpg) | Rendered |
 | `#tools` | [1440](screens/preview/tools-1440.jpg) | [390](screens/preview/tools-390.jpg) | Rendered |
 | `#tools/background-remover` | [1440](screens/preview/tools-background-remover-1440.jpg) | [390](screens/preview/tools-background-remover-390.jpg) | Rendered |

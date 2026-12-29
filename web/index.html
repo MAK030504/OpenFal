@@ -10,7 +10,7 @@
   </head>
   <body>
     <div class="news">
-      Find a checkpoint for your GPU <button id="check">Check hardware</button
+      Find the best model for this computer <button id="check">Get started</button
       ><button id="dismiss" aria-label="Dismiss">×</button>
     </div>
     <header>
@@ -22,7 +22,7 @@
           <details>
             <summary>Products ⌄</summary>
             <div>
-              <a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#connectors">MCP</a><a href="#assets">Assets</a><a href="#explore">Model gallery</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#colab">Google Colab</a><a href="#training">Training</a><a href="#infrastructure">Serverless</a><a href="#deployments">Deployments</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise hub</a><a href="#worlds">Worlds</a><a href="#compute">Compute</a><a href="#workflows">Workflows</a><a href="#playground/comfyui">Local GPU</a
+              <a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#connectors">MCP</a><a href="#assets">Assets</a><a href="#explore">Model gallery</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#training">Training</a><a href="#infrastructure">Serverless</a><a href="#deployments">Deployments</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise hub</a><a href="#worlds">Worlds</a><a href="#compute">Compute</a><a href="#workflows">Workflows</a><a href="#playground/comfyui">Local GPU</a
               ><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a>
             </div>
           </details>
@@ -35,7 +35,7 @@
           >
         </nav>
         <button id="connect">
-          <span class="dot"></span><span id="connection">Connect runner</span>
+          <span class="dot"></span><span id="connection">Choose model</span>
         </button>
       </div>
     </header>
@@ -255,10 +255,38 @@
     </main>
     <dialog aria-labelledby="setup-title">
       <div class="bar">
-        <h2 id="setup-title">Connect your runner</h2>
+        <h2 id="setup-title">How do you want to create?</h2>
         <button id="close" class="quiet" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <div class="body">
+        <div id="modelChoices" role="group" aria-label="Model selection">
+          <button id="automaticChoice">Pick the best available model</button>
+          <button id="manualChoice">Choose a model</button>
+        </div>
+        <section id="autoModels">
+          <p id="modelSummary" aria-live="polite"></p>
+          <div id="getApp">
+            <a class="primary" href="https://github.com/imagine-art/OpenFal/releases/latest" rel="noopener" target="_blank">Get OpenFal for this computer</a>
+            <small id="openHint">Choose your computer, unzip, then open Start OpenFal.</small>
+          </div>
+          <div id="readyInfo" hidden>
+            <button id="tryLocal" class="primary">Create an image</button>
+            <button id="reviewModel" class="primary">Review download</button>
+            <a id="getComfy" href="https://www.comfy.org/download" target="_blank" rel="noreferrer">Get ComfyUI</a>
+            <button id="checkAgain">Check again</button>
+          </div>
+          <details id="installReview" hidden><summary>Download details</summary><div id="recommend"></div></details>
+          <p>Or use a tool in this tab</p>
+          <div id="browserModels"><a href="#speech">Read text aloud</a><a href="#tools/image-upscaler">Upscale a photo</a><a href="#mesh">Create depth</a></div>
+        </section>
+        <section id="ownModels" hidden>
+          <div id="availableModels"></div>
+          <a class="primary" href="#models">Browse all models</a>
+          <a href="#explore">Use my provider</a>
+          <a href="#colab">Run on Google Colab</a>
+          <p>Browser tools work here. Paid models require a provider key and a separate run.</p>
+        </section>
+        <details id="manual"><summary>Advanced connection settings</summary>
         <form id="pair">
           <p>
             Start the runner in your local OpenFal checkout with Node.js. Run
@@ -282,7 +310,6 @@
         </form>
         <div id="hardware" hidden>
           <div id="machine"></div>
-          <div id="recommend"></div>
           <div class="line">
             <button id="refresh">Refresh</button><button id="disconnect">Disconnect</button>
           </div>
@@ -293,6 +320,7 @@
           <code>IMAGINEART_API_KEY</code> before starting it. Never paste a provider key into the
           browser.
         </p>
+        </details>
         <div id="setupError" role="alert" hidden></div>
       </div>
     </dialog>

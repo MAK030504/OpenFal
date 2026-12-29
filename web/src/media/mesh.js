@@ -1,0 +1,338 @@
+import { depthEngine } from './depth.js'
+import {
+  Scene,
+  PerspectiveCamera,
+  WebGLRenderer,
+  HemisphereLight,
+  DirectionalLight,
+  Box3,
+  Vector3,
+  LoadingManager,
+  AnimationMixer,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { checkGlb, relief } from './geometry.js'
+import { landscape } from '../landscape.js'
+import { download } from '../console/store.js'
+import { readResult } from './bridge.js'
+import { openModel } from '../gallery.js'
+
+export const meshTool = { contract: 1, version: '1.0.0', mount }
+function release(obj) {
+  obj?.traverse((child) => {
+    child.geometry?.dispose()
+    for (const m of [child.material].flat().filter(Boolean)) {
+      for (const v of Object.values(m))
+        if (v?.isTexture) {
+          v.source?.data?.close?.()
+          v.dispose()
+        }
+      m.dispose()
+    }
+  })
+}
+async function parse(blob) {
+  const bytes = await blob.arrayBuffer()
+  checkGlb(bytes)
+  const manager = new LoadingManager()
+  manager.setURLModifier((url) => {
+    if (!url.startsWith('blob:')) throw Error('External model resources are disabled.')
+    return url
+  })
+  return new GLTFLoader(manager).parseAsync(bytes, '')
+}
+function mount({ $, out, controls, run, status, describe, action, input, depthModel = depthEngine }) {
+  controls.innerHTML = `<label>Image or GLB<input type="file" accept=".glb,model/gltf-binary,image/png,image/jpeg,image/webp"></label>
+ <p>Drop a file here, or use the sample landscape. The browser creates a relief from image brightness.</p>
+ <img class="mf-photo" alt="Source image" hidden>
+ <div class="mf-bars"><button data-depth disabled>Estimate AI depth</button><button data-map hidden>Save depth PNG</button></div>
+ <small>Depth Anything V2 Small · 27 MB on first use. Measures the visible surface only.</small>
+ <details open><summary>Additional Settings</summary><label>Relief depth <output></output><input type="range" value=".54" min="0" max="1.5" step=".02"></label>
+ <div class="mf-bars"><label><input type="checkbox" data-wire> Wireframe</label><label><input type="checkbox" data-rotate> Auto rotate</label></div>
+ <label data-animations hidden>Animation<select></select></label></details>`
+  out.innerHTML =
+    '<div class="mf-board"></div><div class="mf-bars"><button data-home>Reset camera</button><button data-glb>Download GLB</button><button data-shot>Snapshot PNG</button></div>'
+  $('[data-info]').textContent = 'PNG, JPEG or WebP up to 10 MiB · Self-contained GLB up to 64 MiB'
+  const board = $('.mf-board'),
+    slider = $('[type=range]'),
+    wire = $('[data-wire]'),
+    rotate = $('[data-rotate]'),
+    pic = $('.mf-photo'),
+    animations = $('[data-animations] select')
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  renderer.setClearColor(0xf7f7f7)
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio))
+  renderer.domElement.setAttribute('aria-label', '3D preview. Drag to rotate and pinch to zoom.')
+  board.append(renderer.domElement)
+  const scene = new Scene(),
+    camera = new PerspectiveCamera(40, 1, 0.001, 5000),
+    orbit = new OrbitControls(camera, renderer.domElement)
+  const light = new DirectionalLight(0xffffff, 2.3)
+  light.position.set(-2, 4, 3)
+  scene.add(new HemisphereLight(0xffffff, 0xddddff, 1.9), light)
+  let measurement,
+    object,
+    photo,
+    source,
+    original,
+    frame,
+    dead = false,
+    mixer,
+    clips = [],
+    last = 0,
+    dirty = true,
+    details
+  function resize() {
+    const { clientWidth: w, clientHeight: h } = board
+    if (!w || !h) return
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    dirty = true
+  }
+  const observer = new ResizeObserver(resize)
+  observer.observe(board)
+  resize()
+  orbit.addEventListener('change', () => (dirty = true))
+  function draw(time) {
+    if (dead) return
+    frame = requestAnimationFrame(draw)
+    const seconds = Math.min(0.1, (time - last) / 1000)
+    last = time
+    if (!board.clientWidth || document.hidden) return
+    if (orbit.autoRotate) orbit.update(seconds)
+    if (mixer && animations.value !== '') {
+      mixer.update(seconds)
+      dirty = true
+    }
+    if (dirty) {
+      renderer.render(scene, camera)
+      dirty = false
+    }
+  }
+  function home() {
+    if (!object) return
+    const box = new Box3().setFromObject(object),
+      focus = box.getCenter(new Vector3()),
+      sz = box.getSize(new Vector3())
+    const radius = Math.max(0.001, sz.length() * 0.5)
+    orbit.target.copy(focus)
+    camera.position
+      .copy(focus)
+      .add(
+        new Vector3(photo ? 0.35 : 0.6, 0.38, 1)
+          .normalize()
+          .multiplyScalar((radius * 2.85) / Math.min(1, camera.aspect)),
+      )
+    camera.near = radius / 200
+    camera.far = radius * 80
+    camera.updateProjectionMatrix()
+    orbit.minDistance = radius * 0.12
+    orbit.maxDistance = radius * 16
+    orbit.update()
+    dirty = true
+  }
+  const updateWire = () => {
+    object?.traverse((child) => {
+      for (const m of [child.material].flat().filter(Boolean)) m.wireframe = wire.checked
+    })
+    dirty = true
+  }
+  wire.onchange = updateWire
+  rotate.onchange = () => {
+    orbit.autoRotate = rotate.checked
+  }
+  animations.onchange = () => {
+    mixer?.stopAllAction()
+    if (animations.value !== '') mixer.clipAction(clips[Number(animations.value)]).play()
+    dirty = true
+  }
+  $('[data-home]').onclick = home
+  function replace(next, data, fit = true) {
+    if (dead) {
+      release(next)
+      return
+    }
+    if (object) {
+      scene.remove(object)
+      release(object)
+    }
+    object = next
+    scene.add(object)
+    let triangles = 0
+    object.traverse((c) => {
+      if (c.isMesh)
+        triangles += Math.floor((c.geometry.index?.count || c.geometry.attributes.position?.count || 0) / 3)
+    })
+    details = { ...data, triangles }
+    describe(details)
+    status(triangles.toLocaleString() + ' triangles · Drag to orbit · Scroll or pinch to zoom')
+    updateWire()
+    if (fit) home()
+  }
+  function depth(fit) {
+    $('output').textContent = slider.value
+    if (photo)
+      replace(
+        relief(photo, slider.valueAsNumber, measurement),
+        {
+          type: measurement ? 'Depth Anything V2 Small' : 'Image relief',
+          depth: slider.valueAsNumber,
+          width: photo.width,
+          height: photo.height,
+        },
+        fit,
+      )
+  }
+  $('[data-depth]').onclick = () =>
+    action(async (signal) => {
+      if (!photo) throw Error('Open a photograph first.')
+      if (depthModel.contract !== 1 || !depthModel.version) throw Error('Incompatible depth model')
+      status('Loading and verifying the depth model…')
+      const result = await depthModel.run(photo, signal, status)
+      if (signal.aborted) return
+      measurement = result
+      $('[data-map]').hidden = false
+      depth(false)
+      status('Measured depth · ' + result.w + ' × ' + result.h + ' · Ready for GLB export')
+    })
+  $('[data-map]').onclick = () => {
+    if (!measurement) return
+    const { w, h, pixels } = measurement
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d'),
+      image = ctx.createImageData(w, h)
+    pixels.forEach((v, i) => image.data.set([v, v, v, 255], 4 * i))
+    ctx.putImageData(image, 0, 0)
+    canvas.toBlob((file) => {
+      if (file && !dead) download(file, 'depth.png')
+    })
+  }
+  slider.oninput = () => depth(false)
+  async function load(blob, signal) {
+    if (!blob.size || blob.size > 64 * 1024 * 1024) throw Error('Choose a nonempty file up to 64 MiB.')
+    status('Reading file…')
+    if (/^image\/(png|jpeg|webp)$/.test(blob.type)) {
+      if (blob.size > 10 * 1024 * 1024) throw Error('Choose a photo up to 10 MiB.')
+      const bitmap = await createImageBitmap(blob)
+      if (signal.aborted) {
+        bitmap.close()
+        return
+      }
+      const canvas = document.createElement('canvas')
+      const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height))
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      bitmap.close()
+      measurement = null
+      photo = canvas
+      source = blob
+      original = null
+      clips = []
+      mixer = null
+      pic.src = canvas.toDataURL('image/jpeg', 0.9)
+      pic.hidden = false
+      slider.disabled = false
+      depth(true)
+    } else {
+      const gltf = await parse(blob)
+      if (signal.aborted) {
+        release(gltf.scene)
+        return
+      }
+      const bounds = new Box3().setFromObject(gltf.scene)
+      if (bounds.isEmpty() || !Number.isFinite(bounds.getSize(new Vector3()).length())) {
+        release(gltf.scene)
+        throw Error('No visible geometry found.')
+      }
+      measurement = null
+      photo = source = null
+      original = blob
+      pic.hidden = true
+      slider.disabled = true
+      clips = gltf.animations
+      mixer = clips.length ? new AnimationMixer(gltf.scene) : null
+      replace(gltf.scene, { type: 'Binary glTF', bytes: blob.size, animations: clips.length })
+    }
+    $('[data-depth]').disabled = !photo
+    $('[data-map]').hidden = true
+    $('[data-animations]').hidden = !clips.length
+    animations.replaceChildren(
+      new Option('Off', ''),
+      ...clips.map((clip, i) => new Option(clip.name || 'Clip ' + (i + 1), i)),
+    )
+  }
+  const file = $('[type=file]')
+  file.onchange = () => {
+    const f = file.files[0]
+    if (f) action((signal) => load(f, signal))
+    file.value = ''
+  }
+  for (const el of [controls, board]) {
+    el.ondragover = (e) => e.preventDefault()
+    el.ondrop = (e) => {
+      e.preventDefault()
+      const blob = e.dataTransfer.files[0]
+      if (blob) action((signal) => load(blob, signal))
+    }
+  }
+  run.onclick = () => file.click()
+  $('[data-shot]').onclick = () => {
+    if (!object) return
+    renderer.render(scene, camera)
+    renderer.domElement.toBlob((blob) => {
+      if (!dead && blob) download(blob, 'openfal-view.png')
+    })
+  }
+  $('[data-glb]').onclick = () =>
+    action(async (signal) => {
+      if (!object) throw Error('Open a model first.')
+      if (original) return download(original, 'model.glb')
+      const bytes = await new GLTFExporter().parseAsync(object, { binary: true })
+      if (!signal.aborted) download(new Blob([bytes], { type: 'model/gltf-binary' }), 'openfal-relief.glb')
+    })
+  $('[data-hosted]').onclick = (e) => {
+    e.preventDefault()
+    if (!source) return openModel('fal-ai/trellis', {})
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (!dead) openModel('fal-ai/trellis', { image_url: reader.result })
+    }
+    reader.readAsDataURL(source)
+  }
+  const reset = () =>
+    action(async (signal) => {
+      slider.value = '.54'
+      wire.checked = rotate.checked = orbit.autoRotate = false
+      await load(
+        await (
+          await fetch(landscape({ prompt: 'Sunset on a mountain lake', seed: 500, width: 768, height: 512 }))
+        ).blob(),
+        signal,
+      )
+    })
+  $('[data-reset]').onclick = reset
+  draw(0)
+  if (input?.url)
+    action(async (signal) => {
+      status('Reading model…')
+      await load(await readResult(input.url, signal), signal)
+    })
+  else if (input?.blob) action((signal) => load(input.blob, signal))
+  else reset()
+  return () => {
+    dead = true
+    cancelAnimationFrame(frame)
+    observer.disconnect()
+    orbit.dispose()
+    mixer?.stopAllAction()
+    release(object)
+    renderer.dispose()
+    renderer.forceContextLoss()
+  }
+}

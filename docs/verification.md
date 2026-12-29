@@ -2,10 +2,13 @@
 
 ## 29 December 2026
 
-The [static build review](local-screen-check.md) now covers 121 routes and filter states. The current build passed 46 Playwright cases, 17 module tests and 36 runner tests. See [creator workflows](creator-workflows.md) for setup and data retention. The older measurements below remain as the baseline.
+The [static build review](local-screen-check.md) now covers 127 routes and filter states. The current build passed 50 Playwright cases, 20 module tests and 37 runner tests. See [creator workflows](creator-workflows.md) for setup and data retention. The older measurements below remain as the baseline.
 
 | Area | Verified | Limit |
 |---|---|---|
+| [Model selection](https://imagine-art.github.io/OpenFal/#setup) | Checked the local server, automatic pairing, recommendation, invalid token response, explicit consent, progress and selected image model. | Download, successful installation and cloud inference were simulated. |
+| [Kokoro](https://fal.ai/models/fal-ai/kokoro/american-english) | Synthesized a 2.45-second spoken phrase locally in Chrome, edited and reopened the exported mono WAV. | Browser voice selection and limits differ from the hosted model. |
+| [3D](https://fal.ai/models/fal-ai/trellis) | Local Depth Anything V2 Small generated a 518 × 350 depth map. Exported and reopened a GLB containing 27,648 triangles. | Relative depth creates a relief of the visible side. Full object generation requires a separate model. |
 | [Home](https://fal.ai/) and [directory](https://fal.ai/tools) | At desktop and phone widths, the first heading started 303 and 217 px down on home and 258 and 208 px down in Tools. Checked wrapping at 320 px. All 16 tools open their own routes. | Matching heading positions do not certify an entire page. OpenFal uses its own artwork, copy and onboarding. |
 | [Generator shortcuts](creator-workflows.md#choose-a-generator) | Nine tools, 18 published text and reference schemas and three ratio requests per schema. All 54 local input checks passed. Two reference operations defer output size to the provider. | Schema checks do not predict billing, service availability or the generated output. The paid flow used intercepted requests. |
 | [API](https://fal.ai/models/fal-ai/flux/schnell/api) | Checked the first request, queue code, language changes, section navigation, phone menu and JSON download. | Live pricing requires the paired runner and a provider account. The snippets were inspected without running paid requests. |

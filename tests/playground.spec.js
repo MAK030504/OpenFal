@@ -11,9 +11,7 @@ test.beforeEach(async ({ page }) => {
     return route.abort()
   })
 })
-test('procedural image, JSON, session history, repeatable download and mobile layout', async ({
-  page,
-}) => {
+test('procedural image, JSON, session history, repeatable download and mobile layout', async ({ page }) => {
   await page.goto('/#playground')
   await expect(page.locator('#output')).toBeVisible()
   const initial = await page.locator('#output').getAttribute('src')
@@ -98,20 +96,25 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
   })
   await page.goto('/#playground/comfyui')
   await page.locator('#run').click()
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
   await page.locator('#token').fill('bad')
   await page.locator('#pair button').click()
   await expect(page.locator('#setupError')).toHaveText('Bad token')
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
   await page.locator('#token').fill(fakeToken)
   await page.locator('#pair button').click()
   await expect(page.locator('#machine')).toContainText('Local CUDA')
   await expect(page.locator('#machine')).toContainText('Provider keys · fal, replicate, imagineart')
-  const install = page.getByRole('button', { name: 'Install checkpoint' })
+  await page.locator('#reviewModel').click()
+  const install = page.getByRole('button', { name: 'Download model' })
   await expect(install).toBeDisabled()
   expect(requests).toHaveLength(0)
   await page.locator('#recommend input').check()
   await install.click()
   await expect(page.locator('#recommend')).toContainText('45%')
-  await page.getByRole('button', { name: 'Open ComfyUI model' }).click()
+  await page.locator('#tryLocal').click()
   await expect(page.locator('#checkpoint')).toHaveValue(name)
   await page.locator('#file').setInputFiles({
     name: 'reference.png',
@@ -134,18 +137,15 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
     await page.locator('#catalog button:has(.' + provider + ')').click()
     await expect(page.locator('#cost')).toContainText('fees apply')
     await page.locator('#run').click()
-    if (provider === 'replicate')
-      await expect(page.locator('#error')).toContainText('Provider unavailable')
+    if (provider === 'replicate') await expect(page.locator('#error')).toContainText('Provider unavailable')
     else await expect(page.locator('#status')).toContainText('Completed')
     expect(requests.at(-1)).toEqual({ provider, prompt: await page.locator('#prompt').inputValue() })
   }
   await page.locator('#connect').click()
   await page.locator('#disconnect').click()
   await page.locator('#close').click()
-  await expect(page.locator('#run')).toContainText('Set up runner')
-  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(
-    fakeToken,
-  )
+  await expect(page.locator('#run')).toContainText('Choose model')
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain(fakeToken)
 })
 
 test('local HTTP runner accepts pairing and serves device metadata', async ({ page }) => {
@@ -158,28 +158,27 @@ test('local HTTP runner accepts pairing and serves device metadata', async ({ pa
     await page.addInitScript(
       ({ host, target }) => {
         const initial = window.fetch
-        window.fetch = (url, opts) =>
-          initial(typeof url === 'string' ? url.replace(host, target) : url, opts)
+        window.fetch = (url, opts) => initial(typeof url === 'string' ? url.replace(host, target) : url, opts)
       },
       { host, target },
     )
     await page.route(target + '/status', (route) => route.continue())
     await page.goto('/#playground')
     await page.locator('#connect').click()
+    if (!(await page.locator('#manual').evaluate((el) => el.open)))
+      await page.locator('#manual summary').click()
     await page.locator('#token').fill(fakeToken)
     await page.locator('#pair button').click()
     await expect(page.locator('#machine')).toContainText('GB memory', { timeout: 15000 })
     await expect(page.locator('#token')).toHaveValue('')
-    await expect(page.locator('#connection')).toHaveText('Runner connected')
+    await expect(page.locator('#connection')).toHaveText('Connected')
   } finally {
     local.closeAllConnections()
     local.close()
   }
 })
 
-test('public gallery, model schema, API, hosted queue recovery and comparison sandbox', async ({
-  page,
-}) => {
+test('public gallery, model schema, API, hosted queue recovery and comparison sandbox', async ({ page }) => {
   const endpoint = 'fal-ai/flux/schnell'
   await page.route('https://api.fal.ai/v1/models**', (route) =>
     route.fulfill({
@@ -242,6 +241,8 @@ test('public gallery, model schema, API, hosted queue recovery and comparison sa
   await expect(page.locator('.reference pre').first()).toContainText('fal.subscribe')
   await page.locator('#detail .tabs a').first().click()
   await page.locator('#connect').click()
+  if (!(await page.locator('#manual').evaluate((el) => el.open)))
+    await page.locator('#manual summary').click()
   await page.locator('#token').fill(fakeToken)
   await page.locator('#pair button').click()
   await expect(page.locator('#hardware')).toBeVisible()

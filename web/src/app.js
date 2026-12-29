@@ -94,8 +94,8 @@ const rawRunner = setupRunner((status) => {
   const recommended = status?.recommendation
   const available = status?.models ?? []
   select.replaceChildren(...available.map((m) => new Option(m, m)))
-  if (recommended?.installed && available.includes(recommended.name)) select.value = recommended.name
-  else if (available.includes(previous)) select.value = previous
+  if (available.includes(previous)) select.value = previous
+  else if (recommended?.installed && available.includes(recommended.name)) select.value = recommended.name
   if (!available.length) select.add(new Option('No checkpoints available', ''))
   update()
   catalog()
@@ -142,7 +142,7 @@ function update() {
       ? cloud()
         ? 'Run with provider key'
         : 'Run'
-      : 'Set up runner'
+      : 'Choose model'
   $('#run').disabled = busy || (comfy() && readingFile)
   $('#cost').hidden = !cloud()
   $('#cost').textContent = ready()
@@ -282,6 +282,8 @@ const showPublic = publicRouter({}, runner)
 let lastRoute, colabView
 function navigate() {
   const [route, id, tab] = location.hash.slice(1).split('/')
+  if (route === 'setup') runner.open(id === 'manual')
+  else if (lastRoute === 'setup') $('body > dialog').close()
   const source = lastRoute
   if (source === 'workflows' && route !== source) openWorkflow()
   lastRoute = route

@@ -1,3 +1,4 @@
+import { handOff, resultKind } from './media/bridge.js'
 import { addOverview, addEstimate } from './models/playground.js'
 import { render } from 'lit-html'
 import { shortcuts, collections } from './models/collections.js'
@@ -183,22 +184,32 @@ export function renderCatalog(query, reset = false, entries) {
   $('#more').textContent = (query ? 'Search more on ' : 'Load more from ') + catalog.name
 }
 function output(data, box) {
-  const visit = (v, key = '') => {
-    if (typeof v === 'object' && v) for (const [k, val] of Object.entries(v)) visit(val, k)
-    if (typeof v !== 'string' || !/^https:\/\//.test(v) || box.childElementCount >= 10) return
+  const seen = new Set()
+  const visit = (v, key = '', mime = '') => {
+    if (box.childElementCount >= 30) return
+    if (typeof v === 'object' && v) {
+      for (const [k, val] of Object.entries(v))
+        visit(val, k, k === 'url' && typeof v.content_type === 'string' ? v.content_type : '')
+      return
+    }
+    if (typeof v !== 'string' || !/^https:\/\//.test(v) || seen.has(v) || seen.size >= 10) return
+    seen.add(v)
     const a = text('a', 'Open result ↗', 'button')
     a.href = v
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
-    if (/\.(png|jpe?g|webp|mp4|webm|mp3|wav)(\?|$)/i.test(v)) {
-      const media = document.createElement(
-        /\.(mp4|webm)/i.test(v) ? 'video' : /\.(mp3|wav)/i.test(v) ? 'audio' : 'img',
-      )
+    const kind = resultKind(v, mime)
+    if (['img', 'video', 'audio'].includes(kind)) {
+      const media = document.createElement(kind)
       media.controls = true
       media.src = v
       box.append(media)
     }
-    box.append(a, resultActions(v, /\.(png|jpe?g|webp)(\?|$)/i.test(v) ? 'img' : ''))
+    if (kind === 'mesh' || kind === 'audio')
+      box.append(
+        button(kind === 'mesh' ? 'Inspect 3D model' : 'Edit waveform', () => handOff(kind, { url: v })),
+      )
+    box.append(a, resultActions(v, kind))
   }
   box.replaceChildren()
   visit(data)
@@ -336,6 +347,28 @@ export async function detail(encoded, tab) {
       }
     }
     tabs.append(queue, sandbox)
+    let localTool
+    const addMedia = (control) => {
+      localTool = control
+      tabs.append(control)
+    }
+    const kokoro = /^fal-ai\/kokoro\/(american|british)-english$/.exec(id)
+    if (kokoro) {
+      const route = kokoro[1] === 'british' ? 'speech/british' : 'speech'
+      addMedia(button('Run in browser', () => handOff(route, readDraft())))
+    } else if (/3d/.test(model.category) || /audio|speech/.test(model.category)) {
+      const route = /3d/.test(model.category) ? 'mesh' : 'audio'
+      addMedia(
+        button(route === 'mesh' ? '3D viewer' : 'Audio editor', async () => {
+          const data = readDraft()
+          const file = route === 'mesh' ? data.model_url || data.image_url : data.audio_url
+          if (typeof file === 'string' && /^data:(?:image|audio|model)\//.test(file)) {
+            const blob = await (await fetch(file)).blob()
+            if (root.ticket === ticket) handOff(route, { blob })
+          } else handOff(route, {})
+        }),
+      )
+    }
     const body = $('#remoteBody')
     if (tab === 'mcp') {
       body.append(
@@ -444,6 +477,10 @@ export async function detail(encoded, tab) {
     }
     body.className = 'workspace'
     body.append(form, right)
+    if (localTool) {
+      localTool.className = 'pg-media'
+      form.querySelector('.actions').before(localTool)
+    }
     const mode = $('#mode'),
       editor = form.querySelector(':scope > textarea'),
       error = form.querySelector('[role=alert]')
