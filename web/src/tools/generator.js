@@ -7,6 +7,8 @@ import { endpointFor, samples, quickDefaults } from './generator-catalog.js'
 import { mountWan } from './wan-panel.js'
 import { mountVideo } from './video.js'
 import { mountClip } from './clip.js'
+import { imageHeader, imageGuide, gallery, initGallery } from './generator-guide.js'
+import './generator-layout.css'
 const read = (file) =>
   new Promise((resolve, reject) => {
     if (!file.size || file.size > 8 * 1024 * 1024 || !/^image\/(png|webp|jpeg)$/.test(file.type))
@@ -27,13 +29,15 @@ const read = (file) =>
     }
     reader.readAsDataURL(file)
   })
-export function generator(root, tool, runner, openModel, signal) {
+export function generator(root, tool, runner, openModel, signal, tools) {
   const { video, name, slug } = tool
   const schema = falSchema(),
     ops = falOperations(runner)
   const engine = comparisonEngine({ runner, schema, operations: ops })
   const aspects = video ? ['16:9', '9:16', '1:1'] : ['1:1', '4:3', '3:4']
-  let startWan, explicit = false, inputFile,
+  let startWan,
+    explicit = false,
+    inputFile,
     source,
     reading = 0,
     loading = false,
@@ -77,20 +81,26 @@ export function generator(root, tool, runner, openModel, signal) {
     >Prepare Colab notebook ↗</a
   >`
   const variants = tool.slug === 'ai-image-generator'
+  function usePrompt(text) {
+    if (working || signal.aborted) return
+    prompt.value = text
+    prompt.focus({ preventScroll: true })
+    prompt.scrollIntoView({ block: 'center' })
+    notice('Prompt ready. Review the engine and picture shape before generating.')
+  }
   document.title = tool.title + ' · OpenFal'
   render(
     html`<div class="fg ${video ? 'fg-video' : 'fg-photo'}" data-generator=${slug}>
-      ${video ? nothing : html`<div class="ft-crumb"><a href="#home">Home</a>　/　<a href="#tools">Tools</a>　/　${name} Generator</div>`}
-      <div class="fg-heading">
-        ${video ? nothing : html`<span>${variants ? 'Powered by ' + name : 'AI Image Generator'}</span>`}
-        <h1>
-          ${video ? html`${name} <em>AI Video Generator</em>` : variants ? html`AI Image Generator<br /><em>Text to image and photo editing</em>` : name}
-        </h1>
-        <p>
-          ${tool.description}
-          ${video ? tool.seconds + 's · ' + tool.resolution + ' target. Provider settings apply.' : ''}
-        </p>
-      </div>
+      ${
+        video
+          ? html`<div class="fg-heading">
+              <h1>${name} <em>AI Video Generator</em></h1>
+              <p>
+                ${tool.description} ${tool.seconds}s · ${tool.resolution} target. Provider settings apply.
+              </p>
+            </div>`
+          : imageHeader(tool)
+      }
       <div class="fg-desk">
         <form class="fg-compose">
           <fieldset>
@@ -115,8 +125,9 @@ export function generator(root, tool, runner, openModel, signal) {
                 : nothing
             }
             <div class="fg-row">
+              ${video ? nothing : html`<strong>Aspect ratio</strong>`}
               <div class="fg-ratios">
-                ${aspects.map((r, i) => html`<label><input type="radio" name="ratio" value=${r} ?checked=${!i} /><i style=${'aspect-ratio:' + r.replace(':', '/')}></i>${r}</label>`)}
+                ${aspects.map((r, i) => html`<label><input type="radio" name="ratio" value=${r} ?checked=${!i} />${video ? html`<i style=${'aspect-ratio:' + r.replace(':', '/')}></i>` : ['Square', 'Wide', 'Tall'][i]}<span>${r}</span></label>`)}
               </div>
               <button class="fg-generate" type="submit">Generate ${video ? 'video' : 'image'}</button>
             </div>
@@ -155,7 +166,8 @@ export function generator(root, tool, runner, openModel, signal) {
             <code></code><a href="#jobs">Open Queue</a><button type="button">Stop tracking</button>
           </div>
         </form>
-        <div class="fg-output">
+        ${variants ? gallery() : nothing}
+        <div class="fg-output" ?hidden=${variants}>
           <div>
             <b aria-hidden="true"></b><strong>Start with an idea.</strong>
             <p>Describe a scene or start with a picture. Your result will appear here.</p>
@@ -169,29 +181,33 @@ export function generator(root, tool, runner, openModel, signal) {
               <div class="ft-local-video"></div>`
           : nothing
       }
-      <section class="fg-help">
-        <small>Getting started</small>
-        <h2>How to use ${name}</h2>
-        <ol>
-          <li>
-            ${tool.needsImage ? 'Choose a starting picture.' : 'Write a prompt or try an example.'} Add the
-            details you want to keep.
-          </li>
-          <li>
-            Choose a shape and review the engine. The named model runs through fal with a paid key. The local
-            options run different models.
-          </li>
-          <li>
-            Check the price before submitting. Save the result before leaving or use Queue to recover a
-            provider request.
-          </li>
-        </ol>
-        <a href="#tools">All tools ↗</a>　<a
-          class="fg-doc"
-          href=${'#detail/' + encodeURIComponent(endpoint()) + '/api'}
-          >API reference ↗</a
-        >　<a href="#sandbox">Compare in Sandbox ↗</a>
-      </section>
+      ${
+        video
+          ? html`<section class="fg-help">
+              <small>Getting started</small>
+              <h2>How to use ${name}</h2>
+              <ol>
+                <li>
+                  ${tool.needsImage ? 'Choose a starting picture.' : 'Write a prompt or try an example.'} Add
+                  the details you want to keep.
+                </li>
+                <li>
+                  Choose a shape and review the engine. The named model runs through fal with a paid key. The
+                  local options run different models.
+                </li>
+                <li>
+                  Check the price before submitting. Save the result before leaving or use Queue to recover a
+                  provider request.
+                </li>
+              </ol>
+              <a href="#tools">All tools ↗</a>　<a
+                class="fg-doc"
+                href=${'#detail/' + encodeURIComponent(endpoint()) + '/api'}
+                >API reference ↗</a
+              >　<a href="#sandbox">Compare in Sandbox ↗</a>
+            </section>`
+          : imageGuide(tool, tools, usePrompt)
+      }
     </div>`,
     root,
   )
@@ -205,6 +221,15 @@ export function generator(root, tool, runner, openModel, signal) {
     status = $('[role=status]'),
     job = $('.fg-job')
   const notice = (s) => (status.textContent = s)
+  let disposeGallery
+  if (!video) {
+    const settings = document.createElement('fieldset')
+    settings.className = 'fg-settings'
+    form.append(settings)
+    settings.append($('.fg-engine'), $('.fg-checkpoint'), $('.fg-options'))
+    form.querySelector('fieldset').append(status)
+    if (variants) disposeGallery = initGallery(root, signal, usePrompt)
+  }
   function refresh() {
     if (!explicit && !working && runner.status?.comfy) {
       if (video) provider.value = 'wan'
@@ -218,7 +243,8 @@ export function generator(root, tool, runner, openModel, signal) {
     )
     if (models.includes(selected)) checkpoint.value = selected
     else if (readyName(runner.status)) checkpoint.value = readyName(runner.status)
-    else if (models.length) checkpoint.insertBefore(new Option('Choose a model', '', true, true), checkpoint.firstChild)
+    else if (models.length)
+      checkpoint.insertBefore(new Option('Choose a model', '', true, true), checkpoint.firstChild)
     $('.fg-checkpoint').hidden = provider.value !== 'comfyui'
     $('[data-estimate]').hidden = $('[data-advanced]').hidden = provider.value !== 'fal'
     if ($('.fg-model a')) $('.fg-model a').href = '#detail/' + encodeURIComponent(endpoint())
@@ -284,7 +310,10 @@ export function generator(root, tool, runner, openModel, signal) {
     change(e.dataTransfer.files[0])
   }
   remove.onclick = () => change()
-  provider.onchange = () => { explicit = true; refresh() }
+  provider.onchange = () => {
+    explicit = true
+    refresh()
+  }
   form.oninput = () => {
     if (!working) notice('')
   }
@@ -415,6 +444,8 @@ export function generator(root, tool, runner, openModel, signal) {
       } else media.alt = 'Generated result'
       media.src = url
       const current = $('.fg-output')
+      disposeGallery?.()
+      current.hidden = false
       current.replaceChildren(media, resultActions(url, video ? 'video' : 'img'))
       notice('Ready. ' + warnings)
     } catch (e) {

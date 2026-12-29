@@ -87,7 +87,7 @@ function cards(items) {
 function mount(root, slug, openModel, runner, signal) {
   if (!slug) return directory(root, [...images, ...videos])
   const gen = generators.find((t) => t.slug === slug)
-  if (gen) return generator(root, gen, runner, openModel, signal)
+  if (gen) return generator(root, gen, runner, openModel, signal, [...images, ...videos])
   const t = [...images, ...videos].find((t) => t.slug === slug)
   const photo = t && !t.models
   let editor
