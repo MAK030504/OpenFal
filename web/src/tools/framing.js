@@ -2,7 +2,7 @@ import 'cropperjs'
 
 // Cropper.js owns mouse and touch interactions. The position and zoom fields
 // are also usable by keyboard. Keep both views of the same crop synchronized.
-export function framing(photo, fields, signal) {
+export function framing(photo, fields, signal, change) {
   const host = document.createElement('div')
   host.className = 'ft-reframe'
   host.hidden = true
@@ -47,11 +47,14 @@ export function framing(photo, fields, signal) {
     const { x, y, width, height } = e.detail
     const maxX = Math.max(0, parseFloat(area.style.width) - width)
     const maxY = Math.max(0, parseFloat(area.style.height) - height)
+    const prevX = fields.x.value, prevY = fields.y.value
     if (maxX > 0.01) fields.x.value = (100 * contain(x, maxX)) / maxX
     if (maxY > 0.01) fields.y.value = (100 * contain(y, maxY)) / maxY
     e.preventDefault()
     place()
+    if (fields.x.value !== prevX || fields.y.value !== prevY) change?.(false)
   })
+  area.addEventListener('actionend', () => change?.(true))
   const observer = new ResizeObserver(place)
   observer.observe(host)
   signal?.addEventListener(

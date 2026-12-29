@@ -76,6 +76,7 @@ export function imageShortcuts(signal, undo, redo, save) {
   document.addEventListener('keydown', (event) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented || document.querySelector('dialog[open]')) return
     const key = event.key.toLowerCase()
+    if (key !== 's' && event.target.closest?.('.mf-project')) return
     const action = key === 's' ? save : key === 'y' || (event.shiftKey && key === 'z') ? redo : key === 'z' ? undo : null
     if (!action) return
     event.preventDefault()

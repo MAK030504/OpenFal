@@ -73,6 +73,35 @@
   gap: 9px;
   min-height: 423px;
 }
+.ft-picture .ft-projects {
+  grid-column: 1 / -1;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.ft-picture .ft-projects .mf-project {
+  max-width: 620px;
+  margin: 0 auto;
+}
+.ft-picture .ft-projects p {
+  max-width: 620px;
+  margin: 0 auto 8px;
+}
+.ft-picture .ft-settings label:has(input[type='range']:disabled) {
+  color: #666;
+}
+.ft-picture .ft-requirements {
+  font-size: 13px;
+  color: var(--ink);
+}
+.ft-picture .ft-options button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+.ft-picture .ft-options [aria-expanded='true'] {
+  background: var(--tint);
+  color: var(--ink);
+}
 .ft-picture .ft-pick {
   flex: 1;
   min-height: 218px;

@@ -2,12 +2,17 @@ import { framing, encoded, fileInfo } from './framing.js'
 import { layout, fillOutside } from './fill.js'
 import { processImage } from '../console/edit.js'
 import { saveAsset } from '../console/store.js'
+import { fileData } from '../console/file-data.js'
+import { readyName } from '../model-choice.js'
+import { projectPicker } from '../media/projects.js'
+import { imageHistory, imageShortcuts } from './image-history.js'
 
 export const imageTool = { contract: 1, version: '1.0.0', mount }
 export async function transform(src, op, options) {
   const image = new Image()
   image.src = src
   await image.decode()
+  if (options.cancelled?.()) throw Error('Processing stopped.')
   const iw = image.naturalWidth,
     ih = image.naturalHeight
   if (!iw || !ih || iw * ih > 24000000) throw Error('Choose an image under 24 megapixels.')
@@ -39,7 +44,7 @@ export async function transform(src, op, options) {
     const scale = op === 'image-upscaler' ? Number(options.factor) : 1
     const width = Math.round(iw * scale)
     if (width > 8192 || width * ih * scale > 20000000) throw Error('Use a smaller source or scale.')
-    return processImage(src, { width, contrast: 100, cutout: op === 'background-remover' })
+    return processImage(src, { width, contrast: 100, cutout: op === 'background-remover', signal: options.signal })
   }
   const w = Number(options.width),
     h = Number(options.height)
@@ -92,9 +97,16 @@ function mount(host, tool, runner, signal) {
       ${op === 'image-upscaler' ? '<label>Scale and engine<select name="factor"><option value="2">2× · Browser resize</option><option value="AI 3×">3× · Browser AI</option><option value="GPU 2×">2× · Real-ESRGAN on local GPU</option><option value="3">3× · Browser resize</option><option value="4">4× · Browser resize</option></select></label>' : ''}
       </div>
       <div class="ft-options"><button class="ft-go">${trial}</button><button type="button" class="ft-adjust">Adjust</button><button type="reset" hidden>Reset</button>
+      <button type="button" data-undo hidden>Undo</button><button type="button" data-redo hidden>Redo</button>
+      <button type="button" data-projects aria-expanded="false">Projects</button>
+      <button type="button" data-stop hidden>Cancel</button>
       <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button><button type="button" class="ft-again" hidden>Back to editing</button></div>
-      <p role="status">Use the sample or choose an image. Processing stays in your browser.</p>
-    </form></div>`
+      <small class="ft-requirements" hidden></small>
+      <p role="status">${op === 'background-remover' ? 'Try the sample with a 4.6 MB download. Your photo stays in this browser.' : 'Use the sample or choose an image. Processing stays in your browser.'}</p>
+    </form>
+    <section class="ft-projects" aria-label="Picture projects" hidden>
+      <p>Save your source photos, recent changes and preview in this browser.</p>
+    </section></div>`
   const $ = (s) => host.querySelector(s)
   const form = $('form'),
     file = $('input[type=file]'),
@@ -112,12 +124,98 @@ function mount(host, tool, runner, signal) {
     reset = $('button[type=reset]'),
     play = $('.ft-pause'),
     label = $('.ft-photo span')
-  const frame = op === 'resize-image' ? framing(photo, form.elements, signal) : null
-  const again = $('.ft-again')
-  const displayFrame = () => {
+  const again = $('.ft-again'),
+    go = $('.ft-go'),
+    stop = $('[data-stop]'),
+    projects = $('.ft-projects'),
+    toggle = $('[data-projects]'),
+    undo = $('[data-undo]'),
+    redo = $('[data-redo]'),
+    requirements = $('.ft-requirements')
+  const sample = before.src
+  const fields = () => Object.fromEntries([...settings.querySelectorAll('[name]')].map((el) => [el.name, el.value]))
+  const defaults = { source: sample, fields: fields(), editing: false }
+  let edits = imageHistory(defaults), source = sample, version = 0, processing, projectBusy = false
+  const frame = op === 'resize-image' ? framing(photo, form.elements, signal, (finished) => {
+    if (finished) return edits.commit()
+    change(frame)
+  }) : null
+
+  function historyControls() {
+    undo.hidden = redo.hidden = settings.hidden && !edits.canUndo && !edits.canRedo
+    undo.disabled = !edits.canUndo
+    redo.disabled = !edits.canRedo
+  }
+  function change(field, patch = {}) {
+    edits.change({
+      ...edits.state, source, fields: fields(), editing: !settings.hidden, result: undefined, ...patch,
+    }, field)
+    historyControls()
+  }
+  function step(direction) {
+    if (projectBusy || (direction === 'undo' ? !edits.canUndo : !edits.canRedo)) return
+    edits[direction]()
+    restore()
+  }
+  undo.onclick = () => step('undo')
+  redo.onclick = () => step('redo')
+
+  function reveal(visible) {
+    projects.hidden = !visible
+    toggle.setAttribute('aria-expanded', String(visible))
+  }
+  toggle.onclick = () => {
+    reveal(projects.hidden)
+    if (!projects.hidden) projects.querySelector('input').focus()
+  }
+  const resetName = projectPicker({
+    root: projects, tool: op,
+    status: (message) => { note.textContent = message },
+    async action(task) {
+      if (projectBusy) return
+      if (processing) {
+        note.textContent = 'Wait for the picture to finish or stop it before using projects.'
+        return
+      }
+      projectBusy = form.inert = projects.inert = true
+      try {
+        await task(signal)
+      } catch (error) {
+        if (!signal.aborted) note.textContent = error.message
+      } finally {
+        projectBusy = form.inert = projects.inert = false
+      }
+    },
+    snapshot: () => edits.snapshot(),
+    restore: (data) => {
+      edits = imageHistory(defaults, data)
+      restore()
+    },
+  })
+  imageShortcuts(signal, undo.onclick, redo.onclick, () => {
+    reveal(true)
+    const name = projects.querySelector('input')
+    if (name.value.trim()) projects.querySelector('[data-save]').click()
+    else name.focus()
+  })
+
+  function positionControls() {
+    if (!size || !before.naturalWidth || before.src !== source) return
+    const { width, height, x, y, zoom } = form.elements
+    if (!width.valueAsNumber || !height.valueAsNumber) return
+    const [, , w, h] = layout(width.valueAsNumber, height.valueAsNumber, before.naturalWidth,
+      before.naturalHeight, x.value, y.value, op === 'image-extender', zoom?.value)
+    x.disabled = w === width.valueAsNumber
+    y.disabled = h === height.valueAsNumber
+    x.title = x.disabled ? 'The photo already fits across the frame.' : ''
+    y.title = y.disabled ? 'The photo already fits the frame height.' : ''
+  }
+  before.onload = positionControls
+  function displayFrame() {
     if (!size || settings.hidden) return
     const { width, height, quality, format, zoom } = form.elements
     const readout = $('span.ft-readout')
+    positionControls()
     quality.parentElement.hidden = format.value === 'png'
     readout.textContent =
       width.value +
@@ -130,67 +228,107 @@ function mount(host, tool, runner, signal) {
       if (!signal?.aborted) note.textContent = 'Choose an image the browser can open.'
     })
   }
-  again.onclick = () => {
-    clear()
-    displayFrame()
+  function describe() {
+    const { subject, trim, fill, color, prompt, factor, quality, format } = form.elements
+    if (trim) trim.disabled = subject.value !== 'auto'
+    if (fill) {
+      color.parentElement.hidden = fill.value !== 'Color'
+      prompt.parentElement.hidden = fill.value !== 'Generate'
+    }
+    if (quality) quality.parentElement.hidden = format.value === 'png'
+    const generate = fill?.value === 'Generate'
+    const gpu = factor?.value === 'GPU 2×'
+    const setup = (generate && !readyName(runner?.status)) || (gpu && !runner?.status?.comfy)
+    go.textContent = settings.hidden ? trial : setup ? 'Set up my computer' : 'Apply'
+    requirements.hidden = settings.hidden || !(subject || generate || gpu || factor?.value === 'AI 3×')
+    requirements.textContent = subject
+      ? subject.value === 'auto'
+        ? 'Downloads the 4.6 MB subject finder on first use. Your photo stays in this browser.'
+        : 'Downloads the portrait model from Google on first use. Your photo stays in this browser.'
+      : generate
+        ? 'Requires a local picture model. Your computer receives this photo and description and may save them.'
+        : gpu
+          ? 'Requires Real-ESRGAN on your connected computer. It receives your photo and may keep it. Up to 8 MB.'
+          : 'Runs in this browser. Choose an image up to 2.2 megapixels.'
+    return setup
   }
-  let source = before.src,
-    version = 0
   function controls(enabled) {
     settings.hidden = reset.hidden = !enabled
     adjust.hidden = enabled
-    $('.ft-go').textContent = enabled ? 'Apply' : trial
+    describe()
+    historyControls()
   }
-  adjust.onclick = () => {
-    controls(true)
-    displayFrame()
-    settings.querySelector('input,select')?.focus()
-  }
+  document.querySelector('body > dialog')?.addEventListener('close', describe, { signal })
   function animate(running) {
     photo.classList.toggle('ft-animating', running)
     play.textContent = running ? 'Pause demo' : 'Play demo'
   }
   play.onclick = () => animate(!photo.classList.contains('ft-animating'))
   function clear() {
+    processing?.abort()
+    processing = null
     frame?.hide()
-    again.hidden = true
-    play.hidden = true
+    again.hidden = play.hidden = stop.hidden = true
     animate(false)
     version++
-    $('.ft-go').disabled = false
+    go.disabled = false
     after.hidden = save.hidden = download.hidden = wipe.hidden = right.hidden = handle.hidden = true
     photo.classList.remove('ft-sample')
     before.src = source
-    label.textContent = 'Original'
+    label.textContent = source === sample ? 'Example' : 'Original'
     download.removeAttribute('href')
     after.removeAttribute('src')
     note.textContent = 'Press Apply to preview.'
   }
-  const upload = async (f) => {
-    if (!f) return
+  function restore() {
+    const state = edits.state
+    source = state.source
     clear()
-    const ticket = version
+    for (const [name, value] of Object.entries(state.fields)) form.elements.namedItem(name).value = value
+    controls(state.editing)
+    if (state.result) showResult(state.result, state.position)
+    else if (state.editing) displayFrame()
+    else {
+      note.textContent = op === 'background-remover'
+        ? 'Try the sample with a 4.6 MB download. Your photo stays in this browser.'
+        : 'Use the sample or choose an image. Processing stays in your browser.'
+      preview()
+    }
+  }
+  signal.addEventListener('abort', () => {
+    version++
+    processing?.abort()
+  }, { once: true })
+  again.onclick = adjust.onclick = () => {
+    clear()
+    controls(true)
+    displayFrame()
+    change()
+    settings.querySelector('input,select')?.focus()
+  }
+  async function upload(f) {
+    if (!f || projectBusy) return
+    const ticket = ++version
+    processing?.abort()
+    note.textContent = 'Checking your picture…'
     try {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 30000000)
-        throw Error('Choose a PNG, JPEG or WebP under 30 MB.')
-      const data = await new Promise((resolve, reject) => {
-        const r = new FileReader()
-        r.onload = () => resolve(r.result)
-        r.onerror = () => reject(Error('Cannot load file.'))
-        r.readAsDataURL(f)
-      })
+      if (f.size > 30000000) throw Error('Choose a PNG, JPEG or WebP under 30 MB.')
+      const data = await fileData(f, 30)
       const image = new Image()
       image.src = data
       await image.decode()
       if (ticket !== version) return
-      if (image.width * image.height > 24000000) throw Error('Choose an image under 24 megapixels.')
-      controls(true)
       source = data
-      before.src = source
+      clear()
+      controls(true)
+      resetName()
+      change(undefined, { name: f.name })
       displayFrame()
       note.textContent = f.name + ' · ' + image.width + ' × ' + image.height
     } catch (e) {
-      if (ticket === version) note.textContent = e.message
+      if (ticket !== version) return
+      restore()
+      note.textContent = e.message
     }
   }
   file.onchange = () => {
@@ -208,47 +346,31 @@ function mount(host, tool, runner, signal) {
     pick.ondragleave()
     upload(e.dataTransfer.files[0])
   }
-  form.onreset = () => {
-    clear()
-    controls(false)
-    if (form.elements.trim) form.elements.trim.disabled = false
-    if (form.elements.fill) {
-      form.elements.prompt.parentElement.hidden = true
-      form.elements.color.parentElement.hidden = true
-    }
-    source = before.src = new URL('./portrait.jpg', location.href).href
-    preview()
+  form.onreset = (event) => {
+    event.preventDefault()
+    edits.change({ ...defaults })
+    restore()
   }
   form.oninput = (e) => {
     if (e.target === file) return
     clear()
-    if (e.target.name === 'fill') {
-      form.elements.color.parentElement.hidden = e.target.value !== 'Color'
-      form.elements.prompt.parentElement.hidden = e.target.value !== 'Generate'
+    describe()
+    if (size) {
+      const { preset, width, height } = form.elements
+      if (['width', 'height'].includes(e.target.name)) preset.value = 'Custom'
+      if (e.target === preset && preset.value !== 'Custom')
+        [width.value, height.value] = preset.value.split('×')
+      displayFrame()
     }
-    if (form.elements.fill?.value === 'Generate')
-      note.textContent =
-        'Apply sends this photo and description to your own computer. It can save them locally.'
-    if (e.target.name === 'subject') form.elements.trim.disabled = e.target.value !== 'auto'
-    if (e.target.name === 'factor')
-      note.textContent =
-        e.target.value === 'GPU 2×'
-          ? 'The image goes to your paired ComfyUI and may be retained there. Up to 8 MiB.'
-          : e.target.value === 'AI 3×'
-            ? 'Uses ONNX in this browser. Up to 2.2 MP.'
-            : 'Press Apply to preview.'
-    if (!size) return
-    const { preset, width, height } = form.elements
-    if (['width', 'height'].includes(e.target.name)) preset.value = 'Custom'
-    if (e.target === preset && preset.value !== 'Custom')
-      [width.value, height.value] = preset.value.split('×')
-    displayFrame()
+    change(e.target)
   }
+  form.onchange = () => edits.commit()
   wipe.oninput = () => {
     animate(false)
     after.style.clipPath = 'inset(0 0 0 ' + wipe.value + '%)'
     handle.style.left = wipe.value + '%'
     wipe.setAttribute('aria-valuetext', wipe.value + '% original')
+    if (!download.hidden) edits.state.position = wipe.value
   }
   function compare(result, text, position = 50) {
     after.src = result
@@ -257,9 +379,28 @@ function mount(host, tool, runner, signal) {
     wipe.value = position
     wipe.oninput()
   }
+  function showResult(out, position) {
+    const { ext, bytes } = fileInfo(out)
+    download.download = 'openfal.' + ext
+    download.textContent = 'Download ' + ext.toUpperCase()
+    if (size)
+      $('.ft-readout').textContent =
+        form.elements.width.value +
+        ' × ' +
+        form.elements.height.value +
+        ' px · ' +
+        bytes.toLocaleString('en-US') +
+        ' bytes'
+    again.hidden = false
+    download.href = out
+    save.hidden = download.hidden = false
+    compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', position)
+    note.textContent = 'Ready. Move the slider to compare.'
+  }
   // A single local ONNX tile shows a real comparison without submitting a job.
   // Keep the full bundled portrait as the source for Apply.
   async function preview() {
+    label.textContent = 'Example'
     if (navigator.connection?.saveData) return
     const ticket = version
     const cancelled = () => version !== ticket || !host.isConnected
@@ -299,56 +440,74 @@ function mount(host, tool, runner, signal) {
   preview()
   form.onsubmit = async (e) => {
     e.preventDefault()
-    controls(true)
+    if (processing || projectBusy) return
+    if (describe()) {
+      runner.open()
+      note.textContent = 'Finish setup, then return here to apply your edit.'
+      return
+    }
+    if (settings.hidden) {
+      controls(true)
+      change()
+    }
     clear()
     const ticket = version
-    $('.ft-go').disabled = true
-    note.textContent =
-      form.elements.fill?.value === 'Generate'
-        ? 'Drawing on your computer…'
-        : op === 'background-remover'
-          ? 'Separating your subject…'
-          : 'Processing…'
+    processing = new AbortController()
+    go.disabled = true
+    const local = form.elements.fill?.value === 'Generate' || form.elements.factor?.value === 'GPU 2×'
+    stop.hidden = false
+    stop.textContent = local ? 'Stop waiting' : 'Cancel'
+    stop.onclick = () => {
+      restore()
+      note.textContent = local
+        ? 'Stopped waiting. The job may still finish on your connected computer.'
+        : 'Stopped. Your previous picture and settings are unchanged.'
+    }
+    note.textContent = local ? 'Working on your computer…'
+      : op === 'background-remover' ? 'Separating your subject…' : 'Processing…'
     try {
       const out = await transform(source, op, {
-        ...Object.fromEntries(new FormData(form)),
+        ...fields(),
         runner,
+        signal: processing.signal,
         cancelled: () => ticket !== version || !host.isConnected,
         progress: (n, total, stage) => {
           if (ticket === version)
-            note.textContent = stage ? stage + ' · ' + n + '%' : 'Enhancing · ' + n + ' / ' + total
+            note.textContent = stage
+              ? stage + (/^(Downloading|Reading)/.test(stage) ? ' · ' + n + '%' : '')
+              : 'Enhancing · ' + n + ' / ' + total
         },
       })
-      if (!host.isConnected) return
-      if (ticket !== version) return
-      const { ext, bytes } = fileInfo(out)
-      download.download = 'openfal.' + ext
-      download.textContent = 'Download ' + ext.toUpperCase()
-      if (size)
-        $('.ft-readout').textContent =
-          form.elements.width.value +
-          ' × ' +
-          form.elements.height.value +
-          ' px · ' +
-          bytes.toLocaleString('en-US') +
-          ' bytes'
-      again.hidden = false
-      download.href = out
-      save.hidden = download.hidden = false
-      compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', size ? 0 : 50)
-      note.textContent = 'Ready. Move the slider to compare.'
+      if (!host.isConnected || ticket !== version) return
+      if (!/^data:image\/(?:png|jpeg|webp);base64,/.test(out)) throw Error('No image was returned. Try a smaller picture.')
+      const position = size ? 0 : 50
+      change(undefined, { result: out, position })
+      showResult(out, position)
     } catch (e) {
-      if (ticket === version) note.textContent = e.message
+      if (ticket !== version) return
+      if (edits.state.result) showResult(edits.state.result, edits.state.position)
+      else displayFrame()
+      note.textContent = form.elements.subject?.value === 'portrait'
+        ? 'Portrait cutout failed. Check your connection or try People & objects.'
+        : e.message
     } finally {
-      if (ticket === version) $('.ft-go').disabled = false
+      if (ticket === version) {
+        go.disabled = false
+        stop.hidden = true
+        processing = null
+      }
     }
   }
   save.onclick = async () => {
+    const ticket = version
+    save.disabled = true
     try {
       const id = await saveAsset(after.src, tool.name, 'Edits')
-      if (host.isConnected) location.hash = 'assets/' + id
-    } catch (e) {
-      note.textContent = e.message
+      if (ticket === version && host.isConnected) location.hash = 'assets/' + id
+    } catch {
+      if (ticket === version) note.textContent = 'Could not save to Assets. Download your picture or make space in this browser.'
+    } finally {
+      save.disabled = false
     }
   }
   return {
