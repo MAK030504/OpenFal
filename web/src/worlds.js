@@ -171,10 +171,22 @@ const markup = `
 <div class="wo-hero">
  <nav class="wo-nav" aria-label="Worlds navigation">
   <a href="#home" class="wo-logo"><img src="./logo-on-light.svg" alt="OpenFal home"></a>
-  <div><a href="#explore">●　Products</a><a href="https://github.com/imagine-art/OpenFal#quick-start">Docs</a><a href="#tools">Tools</a><a href="#mesh">3D editor</a><a href="#workflows">●　Workflows</a></div>
-  <div><a href="#assets">Saved files</a><a href="#models/q=world">World models</a></div>
+  <button class="wo-menu" aria-expanded="false" aria-controls="wo-links">Menu</button>
+  <div id="wo-links">
+   <details name="wo-dropdown"><summary>Products</summary><div>
+    <a href="#explore">Explore models</a><a href="#serverless">Serverless</a>
+    <a href="#compute">Compute</a><a href="#workflows">Workflows</a>
+   </div></details>
+   <a href="https://github.com/imagine-art/OpenFal#quick-start">Docs</a>
+   <a href="#tools">Tools</a><a href="#mesh">3D editor</a>
+   <details name="wo-dropdown"><summary>Resources</summary><div>
+    <a href="#connectors">MCP</a><a href="#templates">Workflow templates</a>
+    <a href="#release-notes">Changelog</a><a href="https://github.com/imagine-art/OpenFal/issues">Support</a>
+   </div></details>
+  </div>
+  <div class="wo-actions"><a href="#assets">Saved files</a><a href="#models/q=world">World models</a></div>
  </nav>
- <div class="wo-orbs">${presets.map((name, i) => `<button aria-label="Explore ${name}" data-scene="${i}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div>
+ <div class="wo-orbs">${presets.map((name, i) => `<button aria-label="Explore ${name}" title="Explore ${name}" data-scene="${i}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div>
  <h1>Worlds</h1>
  <div class="wo-bottom"><p>Look around a panorama and save a view.</p><button data-enter>Open viewer ↘</button></div>
 </div>
@@ -208,7 +220,7 @@ const markup = `
  <p role="status" data-message>Choose an image or drop a panorama here.</p>
  <footer><p>Drop a JPEG, PNG or WebP up to 32 MB here. A 360° picture twice as wide as it is tall works best. Keep the original in Assets to reopen a saved view.</p>
  <a href="#assets">See saved views in Assets ↗</a>
- <a href="#models/collection=worlds">Explore world models ↗</a>
+ <a href="#models/capability=Worlds">Explore world models ↗</a>
  <a href="#mesh">Make a relief from a photo ↗</a>
  <a href="#detail/fal-ai%2Fhyper3d%2Frodin%2Fv2.5">Open Rodin · provider key required ↗</a></footer>
 </div>`
@@ -219,6 +231,38 @@ export function mountWorlds(host, route, savedView, runner) {
   const on = (el, name, fn, options = {}) =>
     el.addEventListener(name, fn, { ...options, signal: controller.signal })
   const find = (selector) => host.querySelector(selector)
+  const nav = find('.wo-nav')
+  const menu = find('.wo-menu')
+  function closeMenu() {
+    menu.setAttribute('aria-expanded', 'false')
+    nav.querySelectorAll('details[open]').forEach((details) => { details.open = false })
+  }
+  on(menu, 'click', () => {
+    if (menu.getAttribute('aria-expanded') === 'true') closeMenu()
+    else menu.setAttribute('aria-expanded', 'true')
+  })
+  on(nav, 'keydown', (event) => {
+    if (event.key !== 'Escape') return
+    const dropdown = nav.querySelector('details[open]')
+    if (dropdown) {
+      dropdown.open = false
+      dropdown.querySelector('summary').focus()
+    } else if (menu.getAttribute('aria-expanded') === 'true') {
+      closeMenu()
+      menu.focus()
+    }
+  })
+  on(document, 'click', (event) => {
+    if (!nav.contains(event.target) || event.target.closest('a')) closeMenu()
+  })
+  on(document, 'focusin', (event) => {
+    if (!nav.contains(event.target)) closeMenu()
+    else {
+      const dropdown = nav.querySelector('details[open]')
+      if (dropdown && !dropdown.contains(event.target)) dropdown.open = false
+    }
+  })
+  on(matchMedia('(max-width: 900px)'), 'change', closeMenu)
   const stage = find('.wo-studio'),
     screen = find('.wo-screen'),
     canvas = find('.wo-screen canvas')
