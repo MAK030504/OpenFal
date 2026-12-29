@@ -1,3 +1,4 @@
+import { mediaFields } from '../media/hosted.js'
 import bundled from './bundled-fields.json' with { type: 'json' }
 import { promptsFor } from './starter-scenes.js'
 import { artwork } from './art.js'
@@ -88,7 +89,7 @@ export function falSchema(fetcher = fetch) {
   const pending = new Map()
   async function loadFresh(id) {
     const url = api + new URLSearchParams({ endpoint_id: id, expand: 'openapi-3.0' })
-    const preset = bundled[id]
+    const preset = bundled[id] ?? mediaFields[id]
     let data
     try {
       data = await read(fetcher, url)
