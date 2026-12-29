@@ -71,9 +71,19 @@ export async function execute(
           (!(output instanceof Blob) || !['video/mp4', 'video/webm'].includes(output.type) || !output.size)
         )
           throw Error('Expected a playable MP4 or WebM file.')
+        if (
+          (kinds[node.type].out === 'audio' || node.type === 'audioOutput') &&
+          (!(output instanceof Blob) || output.type !== 'audio/wav' || output.size <= 44)
+        )
+          throw Error('Expected a WAV recording.')
+        if (signal?.aborted || stopped()) {
+          report(node, 'Stopped')
+          break
+        }
         cache.set(node.id, { key, value: output })
       }
       report(node, reuse ? 'Reused' : 'Done')
+      if (node.type === 'audioOutput') results.push({ node, audio: cache.get(node.id).value })
       if (node.type === 'videoOutput') results.push({ node, video: cache.get(node.id).value })
       if (node.type === 'output') results.push({ node, image: cache.get(node.id).value })
     } catch (error) {

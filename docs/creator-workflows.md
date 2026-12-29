@@ -15,7 +15,7 @@ The static site can load remote media, schemas and the optional portrait mask. O
 
 ## Speech, audio and depth
 
-- **Speech** at `#speech` and `#speech/british` uses [Kokoro](https://github.com/hexgrad/kokoro) and [Transformers.js](https://github.com/huggingface/transformers.js) inside a browser worker. Select a voice and speed and enter up to 350 characters. The first synthesis loads about 90 MB plus a voice file. Text is processed on the device. Use the result to preview or save a WAV.
+- **Speech** at `#speech` and `#speech/british` uses [Kokoro](https://github.com/hexgrad/kokoro) and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) inside a browser worker with [CMUdict](https://github.com/cmusphinx/cmudict) pronunciations. All 28 English voice styles are available. Proper names and unfamiliar words can sound different from a native speaker. Select a voice and speed and enter up to 350 characters. The first synthesis loads about 97 MB plus a voice file. Text is processed on the device. Use the result to preview or save a WAV.
 - **Audio** at `#audio` uses [WaveSurfer.js](https://github.com/katspaugh/wavesurfer.js) and Web Audio. Import a supported audio file, adjust the region, preview the selection and export it. Reloading clears unsaved changes.
 - **3D** at `#mesh` uses [Three.js](https://github.com/mrdoob/three.js) for GLB inspection, camera controls and export. For photos, [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) estimates relative distance. Its [quantized ONNX file](https://huggingface.co/onnx-community/depth-anything-v2-small) is about 27 MB and verified before inference. Export a PNG depth map or a textured surface. The back of the object is unknown. A GPU with WebGL support is needed for the viewer.
 
@@ -47,6 +47,12 @@ The local and browser options use different models and can produce different res
 6. The latest twelve comparisons persist in IndexedDB, including prompts, references and result data or URLs. Remove private comparisons after use. Removing one does not erase a saved Asset or provider-side copy. Save an image to the editor or download media while available. Exported metadata can contain sensitive input text.
 
 The [public Sandbox](https://fal.ai/sandbox) informed the two-column comparison view and floating controls. Local history, charges, auth and the available models differ from a hosted account.
+
+## Make a badge or a spoken message
+
+[Pixel badge](https://imagine-art.github.io/OpenFal/#workflows/sprite) connects a prompt to the Mini Pixel Art model, a color adjustment, a pixel-preserving enlargement and PNG export. The browser downloads about 35.6 MB on first use. [Spoken message](https://imagine-art.github.io/OpenFal/#workflows/talk) joins two pieces of text, makes speech with Kokoro, adjusts the peak level and exports a WAV. This uses about 97 MB on first use. Both run locally. Select Save, then use Open workflow to reopen a project. On phones, each step has a source menu.
+
+Choose **Stop** to cancel work. **Resume** or **Retry failed steps** keeps completed steps in the current tab when their inputs are unchanged. Reloading or opening a different project clears that cache. A provider may continue a submitted job after you stop tracking it.
 
 ## Build an image workflow
 

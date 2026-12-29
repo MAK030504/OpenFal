@@ -80,6 +80,10 @@ The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editi
 
 ### Browser tools
 
+**[Run a pixel-art workflow](https://imagine-art.github.io/OpenFal/#workflows/sprite)** in your browser. Type a short description, choose **Run workflow** and download your badge. The original model creates 16 × 16 pixels. The remaining steps apply a color grade and enlarge the result with crisp edges. Save your own variation and reopen it from **Open workflow**.
+
+[![A five-step workflow turns an English prompt into a golden crown](docs/real-runs/workflow.jpg)](docs/real-runs/README.md)
+
 Open **Products → Free tools** to remove a portrait background, enlarge a picture, expand a canvas or crop to a precise size. **Image Upscaler → 3× · Browser AI** runs a neural model on your device with no account or API key. For **2× · Real-ESRGAN on local GPU**, follow the [ComfyUI upscaler setup](runtime/README.md#neural-upscaling). Pica remains available for conventional resizing. Drop a JPEG, PNG or WebP. Compare your edit with the original, download a PNG or save a copy in Assets. The portrait tool downloads a MediaPipe model on first use.
 
 **Run a film workflow without a key.** Open [Caption film](https://imagine-art.github.io/OpenFal/#workflows/clip) and select **Run workflow**. The first prompt paints the backdrop in your browser. The second supplies a caption for each scene. Change the text, choose **Run changes** and download the result. On a phone, edit full-size steps and select each input without dragging tiny ports.

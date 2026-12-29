@@ -2,6 +2,11 @@ import postcard from './alpine-postcard.json' with { type: 'json' }
 // Persist only typed data. Never hydrate Drawflow's HTML from a file.
 export const kinds = {
   prompt: { title: 'Prompt', out: 'text' },
+  sprite: { title: 'Mini Pixel Art', in: 'text', out: 'image' },
+  pixelScale: { title: 'Enlarge pixel art', in: 'image', out: 'image' },
+  speech: { title: 'Make speech', in: 'text', out: 'audio' },
+  level: { title: 'Normalize speech', in: 'audio', out: 'audio' },
+  audioOutput: { title: 'Audio output', in: 'audio' },
   browser: { title: 'Landscape Studio', in: 'text', out: 'image' },
   comfyui: { title: 'ComfyUI', in: 'text', out: 'image' },
   asset: { title: 'Saved image', out: 'image' },
@@ -53,6 +58,9 @@ export const kinds = {
   videoOutput: { title: 'Video output', in: 'video' },
 }
 export const presets = {
+  speech: ['Heart', 'Bella', 'Michael', 'Emma'],
+  level: ['−3 dB', '−6 dB', '−12 dB'],
+  pixelScale: ['256', '512', '1024'],
   crop: ['1:1', '16:9', '9:16', '4:5'],
   extend: ['16:9', '1:1', '9:16', '4:5'],
   upscale: ['2', '3', '4', 'AI 3×', 'GPU 2×'],
@@ -61,6 +69,8 @@ export const presets = {
 
 export const mediaTemplates = {
   postcard: [postcard.name],
+  sprite: ['Pixel badge'],
+  talk: ['Spoken message'],
   clip: ['Caption film', 'clip', 'A ridge in the morning light\nOne quiet moment'],
   movie: ['Image to video · fal', 'falAnimate', 'A slow move forward. Mist rises from the lake.'],
   ltx: ['Animate locally · LTX', 'ltx', 'A slow move forward. Mist rises from the lake.'],
@@ -89,6 +99,34 @@ function storyboard(key) {
   }
 }
 export function template(key) {
+  if (key === 'sprite' || key === 'talk') {
+    const badge = key === 'sprite'
+    return {
+      version: 1,
+      name: mediaTemplates[key][0],
+      nodes: badge
+        ? [
+            { id: 1, type: 'prompt', x: 20, y: 130, prompt: 'Small golden crown with red jewels' },
+            { id: 2, type: 'sprite', x: 316, y: 130, seed: 42 },
+            { id: 3, type: 'filter', x: 612, y: 130, model: 'Warm' },
+            { id: 4, type: 'pixelScale', x: 908, y: 130, model: '512' },
+            { id: 5, type: 'output', x: 1204, y: 130 },
+          ]
+        : [
+            { id: 1, type: 'prompt', x: 20, y: 200, prompt: 'A quiet afternoon' },
+            { id: 2, type: 'suffix', x: 316, y: 200, prompt: 'and a cup of tea by the window.' },
+            { id: 3, type: 'speech', x: 612, y: 200, model: 'Heart' },
+            { id: 4, type: 'level', x: 908, y: 200, model: '−3 dB' },
+            { id: 5, type: 'audioOutput', x: 1204, y: 200 },
+          ],
+      edges: [
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 5],
+      ],
+    }
+  }
   if (key === 'postcard') return structuredClone(postcard)
   if (Object.hasOwn(mediaTemplates, key)) return storyboard(key)
   if (key === 'variants')
@@ -230,14 +268,14 @@ export function plan(graph) {
     const target = kinds[byId.get(to).type]
     const expected = port === 1 ? target.in : port <= 1 + (target.frames || 0) ? 'image' : undefined
     if (!output || output !== expected)
-      throw Error('Incompatible connection. Match text, image and video ports.')
+      throw Error('Incompatible connection. Match text, image, audio and video ports.')
     const sources = parent.get(to) || []
     if (sources[port - 1]) throw Error('Each input needs exactly one connection.')
     sources[port - 1] = byId.get(from)
     parent.set(to, sources)
     used.add(from)
   }
-  const outputs = graph.nodes.filter((n) => n.type === 'output' || n.type === 'videoOutput')
+  const outputs = graph.nodes.filter((n) => ['output', 'videoOutput', 'audioOutput'].includes(n.type))
   if (!outputs.length) throw Error('Add an Output node.')
   for (const n of graph.nodes) {
     const sources = parent.get(n.id) || []

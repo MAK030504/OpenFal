@@ -81,3 +81,62 @@ test('multi-image requests, unsupported inputs, hosted media and incomplete esti
     ['a', 'b'],
   )
 })
+
+test('spoken message validates audio ports, skips a failed branch and resumes without repeating synthesis', async () => {
+  const graph = readGraph(template('talk'))
+  const cache = new Map()
+  let spoken = 0,
+    leveled = 0
+  const node = (run) => ({ version: '1.0.0', contract: 1, run })
+  const modules = {
+    prompt: node(({ node }) => node.prompt),
+    suffix: node(({ node, input }) => input + ', ' + node.prompt),
+    speech: node(() => {
+      spoken++
+      return new Blob([new Uint8Array(100)], { type: 'audio/wav' })
+    }),
+    level: node(({ input }) => {
+      if (!leveled++) throw Error('Check the volume')
+      return input
+    }),
+    audioOutput: node(({ input }) => input),
+  }
+  const trace = []
+  const first = await execute(schedule(graph, cache), cache, modules, {
+    report: (n, msg) => trace.push([n.type, msg]),
+  })
+  assert.equal(first.results.length, 0)
+  assert.equal(first.errors[0].error, 'Check the volume')
+  assert.deepEqual(trace.at(-1), ['audioOutput', 'Skipped'])
+  const next = schedule(graph, cache, true)
+  assert.deepEqual(
+    next.map((x) => x.reuse),
+    [true, true, true, false, false],
+  )
+  const second = await execute(next, cache, modules)
+  assert.equal(spoken, 1)
+  assert.equal(leveled, 2)
+  assert.equal(second.results[0].audio.type, 'audio/wav')
+  graph.edges[3] = [2, 5]
+  assert.throws(() => plan(graph), /Incompatible/)
+})
+
+test('stopping during inference discards the unfinished output but keeps completed steps', async () => {
+  const graph = readGraph(template('sprite'))
+  const cache = new Map()
+  const controller = new AbortController()
+  const node = (run) => ({ version: '1.0.0', contract: 1, run })
+  const modules = {
+    prompt: node(({ node }) => node.prompt),
+    sprite: node(() => {
+      controller.abort()
+      return 'data:image/png;base64,AA=='
+    }),
+  }
+  const stopped = await execute(schedule(graph, cache), cache, modules, { signal: controller.signal })
+  assert.equal(stopped.results.length, 0)
+  assert.deepEqual(
+    schedule(graph, cache, true).map((x) => x.reuse),
+    [true, false, false, false, false],
+  )
+})

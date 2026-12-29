@@ -116,6 +116,54 @@ export function createNodes({ runner, modules, overrides = {} }) {
     prompt: moduleFor(({ node }) => node.prompt.trim()),
     suffix: moduleFor(({ node, input }) => [input, node.prompt.trim()].filter(Boolean).join(', ')),
     browser: image,
+    sprite: moduleFor(({ node, input, signal, progress }) =>
+      runner.render(
+        {
+          provider: 'sprite',
+          model: 'mini-pixel-art/l-p1',
+          prompt: input,
+          seed: node.seed,
+          width: 16,
+          height: 16,
+        },
+        { signal, onProgress: (n, label) => progress(label + ' · ' + n + '%') },
+      ),
+    ),
+    pixelScale: moduleFor(async ({ node, input }) => {
+      const img = new Image()
+      img.src = input
+      await img.decode()
+      if (img.width * img.height > 20000000) throw Error('Choose a smaller image before resizing.')
+      const canvas = document.createElement('canvas')
+      const scale = Number(node.model) / Math.max(img.width, img.height)
+      canvas.width = Math.max(1, Math.round(img.width * scale))
+      canvas.height = Math.max(1, Math.round(img.height * scale))
+      const context = canvas.getContext('2d')
+      context.imageSmoothingEnabled = false
+      context.drawImage(img, 0, 0, canvas.width, canvas.height)
+      return canvas.toDataURL()
+    }),
+    speech: moduleFor(async ({ node, input, signal, progress }) => {
+      const { speechEngine } = await import('../media/speech.js')
+      const voice = { Heart: 'af_heart', Bella: 'af_bella', Michael: 'am_michael', Emma: 'bf_emma' }[
+        node.model
+      ]
+      const engine = speechEngine()
+      try {
+        return await engine.run(
+          { prompt: input, voice, speed: 1 },
+          signal || new AbortController().signal,
+          progress,
+        )
+      } finally {
+        engine.dispose()
+      }
+    }),
+    level: moduleFor(async ({ node, input }) => {
+      const { levelSpeech } = await import('../on-device/kokoro.ts')
+      return levelSpeech(input, -Number(node.model.slice(1).split(' ')[0]))
+    }),
+    audioOutput: moduleFor(({ input }) => input),
     comfyui: image,
     fal: image,
     replicate: image,

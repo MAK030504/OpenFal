@@ -25,7 +25,7 @@ export function mountSteps({ root, editor, getNodes, element, fit }) {
         const medium = primary ? kind.in : 'image'
         const label = document.createElement('label')
         label.textContent = primary
-          ? { text: 'Text from', image: 'Image from', video: 'Video from' }[medium]
+          ? { text: 'Text from', image: 'Image from', video: 'Video from', audio: 'Audio from' }[medium]
           : port === 'input_2'
             ? kind.required
               ? 'Reference image from'

@@ -85,6 +85,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (type === 'output')
       fields =
         '<a download="workflow.png" hidden><img alt="Workflow result">Download image ↓</a><span>Run to preview</span><button data-edit hidden>Edit result</button>'
+    else if (type === 'audioOutput')
+      fields =
+        '<audio controls hidden></audio><a hidden download>Download speech ↓</a><span>Run to preview</span>'
+    else if (type === 'sprite') fields = '<small>16 × 16 · Browser · 35.6 MB</small>' + seedControl
     else if (type === 'videoOutput')
       fields =
         '<video controls playsinline hidden></video><a hidden download>Download video ↓</a><span>Run to preview</span>'
@@ -93,7 +97,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         type === 'clip'
           ? '<small>Browser · One caption per line</small>'
           : '<small>Local GPU · ComfyUI</small>' + seedControl
-    else if (presets[type]) fields = selector(label + ' preset')
+    else if (presets[type])
+      fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
     else if (type === 'cutout') fields = '<small>MediaPipe · On-device portrait mask</small>'
     else if (type === 'asset') fields = selector('Saved asset') + '<a href="#assets">Open Assets ↗</a>'
     else if (type === 'fal' || kind.provider === 'fal')
@@ -290,6 +295,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const graph = readGraph(raw)
     for (const id of previews.keys()) release(id)
     cache.clear()
+    $('[data-replay]').textContent = 'Run changes'
     $('.wf-trace').replaceChildren()
     editor.clear()
     title.value = graph.name
@@ -444,9 +450,9 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       entry.textContent = kinds[node.type].title + ' · Waiting'
       log.set(node.id, entry)
       trace.append(entry)
-      if (node.type === 'videoOutput') {
+      if (node.type === 'videoOutput' || node.type === 'audioOutput') {
         const row = element(node.id)
-        const video = row.querySelector('video')
+        const video = row.querySelector('video, audio')
         video.pause()
         video.removeAttribute('src')
         video.load()
@@ -472,15 +478,16 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           note(kinds[node.type].title + ' · ' + state)
         },
       })
-      for (const { node, image, video } of results) {
+      replay.textContent = errors.length ? 'Retry failed steps' : stopped ? 'Resume' : 'Run changes'
+      for (const { node, image, video, audio } of results) {
         const row = element(node.id)
-        if (video) {
-          const url = URL.createObjectURL(video)
+        if (video || audio) {
+          const url = URL.createObjectURL(video || audio)
           previews.set(node.id, url)
           const link = row.querySelector('a'),
-            player = row.querySelector('video')
+            player = row.querySelector('video, audio')
           link.href = player.src = url
-          link.download = 'workflow.' + video.type.slice(6)
+          link.download = audio ? 'workflow.wav' : 'workflow.' + video.type.slice(6)
           player.hidden = link.hidden = false
           row.querySelector('span').hidden = true
           editor.updateConnectionNodes('node-' + node.id)

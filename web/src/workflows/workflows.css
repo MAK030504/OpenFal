@@ -387,3 +387,10 @@
     max-height: 50vh;
   }
 }
+#workflows .drawflow_content_node audio {
+  width: 100%;
+  margin: 8px 0;
+}
+#workflows [data-medium='audio'] {
+  background: #d96d37;
+}
