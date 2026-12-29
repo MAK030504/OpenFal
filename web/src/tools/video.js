@@ -1,3 +1,4 @@
+import { mediaSession } from './edit-session.js'
 import { html, render, nothing } from 'lit-html'
 const read = (file) =>
   new Promise((resolve, reject) => {
@@ -19,6 +20,15 @@ export function mountVideo(root, runner) {
     video,
     tracking = false,
     revision = 0
+  const savedKey = 'openfal.local-video.' + location.hash
+  const remember = (job) => {
+    try {
+      if (job) sessionStorage.setItem(savedKey, job)
+      else sessionStorage.removeItem(savedKey)
+    } catch {}
+  }
+  try { id = sessionStorage.getItem(savedKey) || undefined } catch {}
+  if (id) message = 'You have an earlier clip. Resume tracking to check it without starting another.'
   const settings = () => new FormData(host.querySelector('form'))
   const frames = () => Array.from(host.querySelectorAll('input[type=file]'), (el) => el.files[0])
   function stop() {
@@ -27,8 +37,35 @@ export function mountVideo(root, runner) {
     message = 'Tracking stopped. The render may continue in ComfyUI.'
     draw()
   }
+  async function cancel() {
+    if (busy || !id) return
+    if (!runner.status?.comfy) return runner.open()
+    const job = id
+    revision++
+    tracking = false
+    busy = true
+    message = 'Stopping this render…'
+    draw()
+    try {
+      const result = await runner.localVideo({ action: 'cancel', id: job })
+      if (result.state !== 'cancelled') throw Error('Check this clip in the local queue before trying again.')
+      id = undefined
+      remember()
+      message = 'Cancellation sent to your computer.'
+    } catch (error) {
+      message = error.message
+      if (/Unknown local video/.test(message)) {
+        id = undefined
+        remember()
+      }
+    } finally {
+      busy = false
+      draw()
+    }
+  }
   const track = async () => {
     if (tracking || !id) return
+    if (!runner.status?.comfy) return runner.open()
     tracking = true
     draw()
     const job = id,
@@ -38,7 +75,11 @@ export function mountVideo(root, runner) {
         const result = await runner.localVideo({ action: 'status', id: job })
         if (session !== revision || !tracking || !host.isConnected) return
         if (result.state === 'completed') {
+          if (!/^data:video\/mp4;base64,[A-Za-z0-9+/]+=*$/.test(result.video))
+            throw Error('The clip could not be read. Check your local output folder.')
           video = result.video
+          remember()
+          history.capture()
           message = 'Ready. Your MP4 is also in ComfyUI output.'
           return
         }
@@ -48,7 +89,13 @@ export function mountVideo(root, runner) {
       }
       if (tracking && session === revision) message = 'Check the ComfyUI queue before submitting again.'
     } catch (e) {
-      if (session === revision) message = e.message
+      if (session === revision) {
+        message = e.message
+        if (/Unknown local video|generation failed|No MP4/.test(message)) {
+          id = undefined
+          remember()
+        }
+      }
     } finally {
       if (session === revision) {
         tracking = false
@@ -58,6 +105,11 @@ export function mountVideo(root, runner) {
   }
   const submit = async (run) => {
     if (busy || tracking) return
+    if (run && id && !video) {
+      message = 'Resume or cancel the previous render before making another.'
+      draw()
+      return
+    }
     if (!runner?.status?.comfy) {
       runner?.open()
       message = 'Connect to the OpenFal runner with ComfyUI enabled.'
@@ -78,6 +130,7 @@ export function mountVideo(root, runner) {
       return
     }
     const chosen = [a, b].filter(Boolean)
+    history.capture()
     report = undefined
     busy = true
     message = 'Checking local nodes and model files…'
@@ -108,7 +161,9 @@ export function mountVideo(root, runner) {
         seed: Number(data.get('seed')),
         images,
       })
+      if (!result.id) throw Error('Check the queue before trying again. No job number was returned.')
       id = result.id
+      remember(id)
       video = undefined
       message = 'Job submitted.'
       void track()
@@ -154,14 +209,16 @@ export function mountVideo(root, runner) {
             <label
               >Seed<input type="number" required min="0" max="2147483647" value="42" name="seed"
             /></label>
-            <label>Start frame<input type="file" accept="image/jpeg,image/png,image/webp" /></label>
-            <label>End frame<input type="file" accept="image/jpeg,image/png,image/webp" /></label>
+            <label>Start frame<input type="file" name="start" accept="image/jpeg,image/png,image/webp" /></label>
+            <label>End frame<input type="file" name="end" accept="image/jpeg,image/png,image/webp" /></label>
             <button
               type="button"
               @click=${() => {
                 host.querySelector('form').reset()
                 report = undefined
+                invalidate()
                 message = ''
+                history.capture()
                 draw()
               }}
             >
@@ -188,10 +245,32 @@ export function mountVideo(root, runner) {
         }
         ${id ? html`<p>Job · ${id}</p>` : nothing}
         ${tracking ? html`<button @click=${stop}>Stop tracking</button>` : id && !video ? html`<button ?disabled=${busy} @click=${track}>Resume tracking</button>` : nothing}
+        ${id && !video ? html`<button ?disabled=${busy} @click=${cancel}>Cancel render</button>` : nothing}
         ${video ? html`<video controls src=${video}></video><a class="button" href=${video} download="openfal-ltx.mp4">Download MP4</a>` : nothing}
       </details>`,
       host,
     )
   }
   draw()
+  const invalidate = () => {
+    if (!video || busy || tracking) return
+    video = id = undefined
+    message = 'The settings changed. Generate a new clip or undo the change.'
+    draw()
+  }
+  host.querySelector('form').addEventListener('change', invalidate)
+  prompt.addEventListener('input', invalidate)
+  const history = mediaSession({
+    host, prompt, panel: 'ltx',
+    busy: () => busy || tracking || !!(id && !video),
+    notice: (text) => { message = text; draw() },
+    read: () => ({ video, completed: video ? id : undefined }),
+    restore: (state) => {
+      report = undefined
+      video = state.video
+      id = state.completed
+      message = video ? 'Saved clip ready.' : 'Review the settings before generating.'
+      draw()
+    },
+  })
 }

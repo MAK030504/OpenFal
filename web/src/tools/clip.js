@@ -1,3 +1,4 @@
+import { mediaSession } from './edit-session.js'
 import { html, render } from 'lit-html'
 const dimensions = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [960, 960] }
 function linesFor(text, ctx, width) {
@@ -111,7 +112,7 @@ export async function encode({ script, files, voice, seconds, ratio, theme, form
 export function mountClip(root, signal) {
   const host = root.querySelector('.ft-clip')
   const prompt = root.querySelector('[name=prompt]')
-  let url, job
+  let url, job, rendered
   render(
     html`<details>
       <summary>Make a caption video in your browser</summary>
@@ -179,7 +180,7 @@ export function mountClip(root, signal) {
   const clear = () => {
     job?.abort()
     if (url) URL.revokeObjectURL(url)
-    url = undefined
+    url = rendered = undefined
     player.removeAttribute('src')
     link.removeAttribute('href')
     player.hidden = link.hidden = true
@@ -197,14 +198,43 @@ export function mountClip(root, signal) {
       ? 'Add your own video and a WAV recording, each up to one minute. The new audio replaces all sound. A longer track holds the last frame. The video stays on this device.'
       : description
   }
+  function showResult(blob, format) {
+    rendered = blob
+    url = URL.createObjectURL(blob)
+    player.src = link.href = url
+    player.hidden = link.hidden = false
+    link.textContent = 'Download ' + format.toUpperCase()
+    link.download = 'openfal-clip.' + format
+  }
+  const invalidate = () => {
+    if (!job && rendered) {
+      clear()
+      status.textContent = 'Create the clip again to include your changes.'
+    }
+  }
+  form.addEventListener('change', invalidate)
+  prompt.addEventListener('input', invalidate)
+  const history = mediaSession({
+    host, prompt, panel: 'clip',
+    busy: () => !!job,
+    notice: (text) => { status.textContent = text },
+    read: () => ({ rendered }),
+    restore: (state) => {
+      clear()
+      mode.onchange()
+      if (state.rendered) showResult(state.rendered, state.format)
+      status.textContent = state.rendered ? 'Saved clip ready.' : 'Review your changes before exporting.'
+    },
+  })
   form.onsubmit = async (e) => {
     e.preventDefault()
     if (job) return
+    history.capture()
     clear()
     const data = new FormData(form),
       format = data.get('format')
     job = new AbortController()
-    fieldset.disabled = true
+    fieldset.disabled = prompt.readOnly = true
     cancel.hidden = false
     status.textContent = 'Preparing export…'
     try {
@@ -226,17 +256,14 @@ export function mountClip(root, signal) {
               theme: data.get('theme'),
             })
       job.signal.throwIfAborted()
-      url = URL.createObjectURL(blob)
-      player.src = link.href = url
-      player.hidden = link.hidden = false
-      link.textContent = 'Download ' + format.toUpperCase()
-      link.download = 'openfal-clip.' + format
+      showResult(blob, format)
+      history.capture()
       status.textContent = 'Ready. Save the clip before you leave this page.'
     } catch (error) {
       status.textContent = job.signal.aborted ? 'Export cancelled.' : error.message
     } finally {
       job = undefined
-      fieldset.disabled = false
+      fieldset.disabled = prompt.readOnly = false
       cancel.hidden = true
     }
   }

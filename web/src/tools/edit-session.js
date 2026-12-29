@@ -115,3 +115,33 @@ export function editSession({ key, host, form, read, restore, notice, busy = () 
   refresh()
   return { capture, refresh }
 }
+
+// A media form stores File objects, never blob URLs. One draft per panel and route.
+export function mediaSession({ host, prompt, panel, read, restore, ...options }) {
+  const form = host.querySelector('form')
+  const slug = host.closest('[data-generator],[data-tool]')?.dataset
+  const fields = [...form.querySelectorAll('[name]')]
+  const edits = editSession({
+    ...options,
+    key: panel + '/' + (slug?.generator || slug?.tool || location.hash),
+    host: form, form,
+    read: () => ({
+      prompt: prompt.value,
+      ...Object.fromEntries(fields.map((f) => [f.name, f.type === 'file' ? f.files : f.value])),
+      ...read(),
+    }),
+    restore: (state) => {
+      prompt.value = state.prompt
+      for (const field of fields) {
+        if (field.type === 'file') field.files = state[field.name]
+        else field.value = state[field.name]
+      }
+      restore(state)
+    },
+  })
+  form.addEventListener('change', edits.capture)
+  prompt.addEventListener('change', () => {
+    if (host.querySelector('details')?.open) edits.capture()
+  })
+  return edits
+}
