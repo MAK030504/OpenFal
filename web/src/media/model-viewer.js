@@ -66,6 +66,7 @@ export async function openModelView(board, { blob, photo, depth, measurement, si
     loading: 'eager',
     interactionPrompt: 'none',
     cameraControls: true,
+    interpolationDecay: 0,
     cameraOrbit: photo ? '19deg 70deg 105%' : '31deg 70deg 105%',
     minCameraOrbit: 'auto auto 2%',
     maxCameraOrbit: 'auto auto 800%',
@@ -147,12 +148,30 @@ function connect(element, photo, onMove) {
     restore({ target, position: savedCamera.position.toArray(), fov: savedCamera.fov })
   else restore(home)
 
-  // One history entry per gesture, including wheel, touch and keyboard motion.
+  // Finish a drag before the next edit can reach the history. Wheel and key
+  // events have no pointer release, so let a short burst form one edit.
+  const pointers = new Set()
+  const pressed = (event) => {
+    clearTimeout(timer)
+    pointers.add(event.pointerId)
+  }
+  const released = (event) => {
+    if (!pointers.delete(event.pointerId) || pointers.size || controls.changeSource !== 'user-interaction') return
+    clearTimeout(timer)
+    controls.changeSource = 'none'
+    controls.jumpToGoal()
+    scene.jumpToGoal()
+    element.jumpCameraToGoal()
+    onMove(element.getFieldOfView())
+  }
   const moved = ({ detail }) => {
-    if (detail.source !== 'user-interaction') return
+    if (pointers.size || detail.source !== 'user-interaction') return
     clearTimeout(timer)
     timer = setTimeout(() => onMove(element.getFieldOfView()), 150)
   }
+  element.addEventListener('pointerdown', pressed, true)
+  element.addEventListener('pointerup', released, true)
+  element.addEventListener('pointercancel', released, true)
   element.addEventListener('camera-change', moved)
   return {
     triangles,
@@ -208,6 +227,9 @@ function connect(element, photo, onMove) {
     },
     dispose() {
       clearTimeout(timer)
+      element.removeEventListener('pointerdown', pressed, true)
+      element.removeEventListener('pointerup', released, true)
+      element.removeEventListener('pointercancel', released, true)
       element.removeEventListener('camera-change', moved)
       element.pause()
       element.src = null
