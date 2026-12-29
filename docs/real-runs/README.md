@@ -4,9 +4,18 @@ Chrome opened the local launcher on an ephemeral loopback port. An isolated brow
 
 | Model | Native download | Desktop | Phone | Record |
 |---|---|---|---|---|
+| Z-Image Turbo | [768 × 768 PNG](zimage.png) | [1440 px](zimage.jpg) | [390 px](zimage-390.jpg) | [Prompt, time and SHA-256](zimage.json) |
 | Mini Pixel Art L-P1 | [16 × 16 PNG](sprite.png) | [1440 px](sprite.jpg) | [390 px](sprite-390.jpg) | [Prompt, time and SHA-256](sprite.json) |
 | Pixel badge | [512 × 512 PNG](workflow.png) | [1440 px](workflow.jpg) | [390 px](workflow-390.jpg) | [Workflow run](workflow.json) |
 | Kokoro 82M | [24 kHz WAV](speech.wav) | [1440 px](speech.jpg) | [390 px](speech-390.jpg) | [Speech run](speech.json) |
+
+## A full-size image on Apple silicon
+
+An M4 Pro with 24 GB of shared memory ran [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) through the local app and ComfyUI. From the chooser we opened the Playground, chose square and full detail, typed the prompt and pressed Run. It took **71.08 seconds** from the click to the download becoming available. That excludes installation. The 768 × 768 latent went through eight sampling steps. The downloaded PNG matched the original ComfyUI file byte for byte.
+
+Verify the saved picture with `node scripts/check-generation.mjs zimage`. With the [verified pack](../../runtime/workflows/z-image.files.json) already installed, an idle ComfyUI and Chrome, `node scripts/prove-local.mjs zimage` starts a new generation from the app and replaces this record.
+
+## Small browser models
 
 The sprite uses [AnticPan's sampler](https://github.com/AnticPan/mini-pixel-art/tree/b0ba29f8994082ab1af89351bcce9f2d86919269) with [MIT weights](https://huggingface.co/AnticPan/mini-pixel-art), [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) and a loader adapted from [massless](https://github.com/ChuckGPTX/massless). The browser enlarges only the preview. The PNG is the direct output of the 16-step model and palette decoder.
 

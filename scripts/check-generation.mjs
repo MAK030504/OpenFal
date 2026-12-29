@@ -45,6 +45,9 @@ if (kind === 'story') {
       await readFile(new URL('../runtime/workflows/z-image.files.json', import.meta.url)),
     )
     assert.equal(meta.revision, pack.revision)
+    assert.equal(meta.native.sha256, meta.sha256)
+    assert.deepEqual([meta.native.width, meta.native.height], [image.width, image.height])
+    assert(Number.isSafeInteger(meta.native.seed) && meta.native.steps > 0)
   }
   const context = createCanvas(image.width, image.height).getContext('2d')
   context.drawImage(image, 0, 0)

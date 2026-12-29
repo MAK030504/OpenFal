@@ -1,0 +1,25 @@
+{
+  "model": "Z-Image Turbo",
+  "license": "Apache-2.0",
+  "revision": "6fc90a3b1b653e935a0d175e260736de25b84df5",
+  "prompt": "A mustard yellow ceramic teapot beside fresh sage on white linen, warm window light, fine analog film grain",
+  "route": "playground/comfyui",
+  "width": 768,
+  "height": 768,
+  "quality": "full",
+  "files": [],
+  "native": {
+    "seed": 42,
+    "width": 768,
+    "height": 768,
+    "steps": 8,
+    "sha256": "a2a6527bb53bcad564d461d7d17b20f7158bc206102da168801abe4c385081f1"
+  },
+  "file": "zimage.png",
+  "seconds": 71.08,
+  "bytes": 803121,
+  "sha256": "a2a6527bb53bcad564d461d7d17b20f7158bc206102da168801abe4c385081f1",
+  "date": "2026-12-29T05:39:21.217Z",
+  "platform": "darwin arm64",
+  "browser": "Chrome 159.0.8154.113"
+}

@@ -82,6 +82,26 @@ try {
   })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1050 }, acceptDownloads: true })
   const errors = []
+  let imageRequest
+  if (kind === 'zimage') {
+    await page.route('**/generate', async (route) => {
+      const request = route.request()
+      const body = request.postDataJSON()
+      if (
+        imageRequest ||
+        request.method() !== 'POST' ||
+        body.provider !== 'comfyui' ||
+        !['model', 'prompt', 'width', 'height', 'quality'].every((key) => body[key] === config[key]) ||
+        body.image ||
+        new URL(request.url()).hostname !== '127.0.0.1'
+      ) {
+        errors.push('Unexpected generation request')
+        return route.abort()
+      }
+      imageRequest = body
+      return route.continue()
+    })
+  }
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(app.url)
   await page.locator('#automaticChoice').waitFor()
@@ -198,7 +218,39 @@ try {
   } else {
     assert.equal(data.toString('ascii', 1, 4), 'PNG')
     assert.equal(data.readUInt32BE(16), config.width)
-    if (kind === 'zimage') assert.equal(data.readUInt32BE(20), config.height)
+    if (kind === 'zimage') {
+      assert.equal(data.readUInt32BE(20), config.height)
+      assert(imageRequest)
+      const { comfyOrigin, request } = await import('../runtime/transport.mjs')
+      const history = await request(comfyOrigin + '/history?max_items=1')
+      const entry = Object.values(history).at(-1)
+      const graph = Object.values(entry.prompt[2])
+      const node = (type) => graph.find((n) => n.class_type === type)?.inputs
+      assert.equal(entry.status.status_str, 'success')
+      assert.equal(node('CLIPTextEncode').text, config.prompt)
+      assert.equal(node('KSampler').seed, imageRequest.seed)
+      const latent = node('EmptySD3LatentImage')
+      assert.deepEqual([latent.width, latent.height], [config.width, config.height])
+      const file = Object.values(entry.outputs)
+        .find((o) => o.images?.some((i) => i.type === 'output'))
+        .images.find((i) => i.type === 'output')
+      const query = new URLSearchParams({
+        filename: file.filename,
+        subfolder: file.subfolder || '',
+        type: 'output',
+      })
+      const native = await fetch(comfyOrigin + '/view?' + query, { redirect: 'error' })
+      assert(native.ok)
+      const original = Buffer.from(await native.arrayBuffer())
+      assert(original.equals(data), 'Download differs from native ComfyUI output')
+      config.native = {
+        seed: imageRequest.seed,
+        width: latent.width,
+        height: latent.height,
+        steps: node('KSampler').steps,
+        sha256: createHash('sha256').update(original).digest('hex'),
+      }
+    }
   }
   assert.deepEqual(errors, [])
   const folder = 'docs/real-runs/'

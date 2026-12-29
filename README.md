@@ -45,6 +45,12 @@
 
 [Browse all 127 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
 
+## A picture made on a Mac
+
+[![A yellow teapot and fresh sage generated in the local Playground](docs/real-runs/zimage.jpg)](docs/real-runs/zimage.png)
+
+OpenFal made this [768 × 768 image](docs/real-runs/zimage.png) in **71.08 seconds** on an M4 Pro with 24 GB of shared memory. Z-Image Turbo ran locally through ComfyUI. The time starts at Run and excludes the initial download. [See the prompt, measurements and phone view](docs/real-runs/README.md).
+
 ## Quick start
 
 **[Use the best model for my computer](https://imagine-art.github.io/OpenFal/#setup)** checks your computer in the local app. **[Choose a model](https://imagine-art.github.io/OpenFal/#setup/manual)** opens the manual choices. Browser tools are available immediately.
