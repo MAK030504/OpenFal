@@ -154,6 +154,7 @@ export function createRecorder(client, landscape) {
     upscale: client.upscale,
     checkComfy: client.checkComfy,
     estimate: client.estimate,
+    platform: client.platform,
     assetLinks: client.assetLinks,
     workflows: client.workflows,
     realtime: client.realtime,

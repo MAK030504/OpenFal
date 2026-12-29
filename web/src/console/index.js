@@ -15,6 +15,7 @@ import {
   Coins,
   Webhook,
   Terminal,
+  Braces,
   Sparkles,
   Scissors,
   GraduationCap,
@@ -46,6 +47,7 @@ const groups = [
   [
     'Manage',
     ['usage', 'Usage & analytics', ChartNoAxesCombined, activity],
+    ['platform', 'Hosted API', Braces, async ctx => (await import('./platform.js')).platform(ctx)],
     ['pricing', 'Pricing', Coins, operator],
     ['spending', 'Spending controls', Gauge, spending],
     ['keys', 'API keys', KeyRound, operator],

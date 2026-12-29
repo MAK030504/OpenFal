@@ -9,6 +9,7 @@ import { upscale } from './control/upscale.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
+import { platformClient, servePlatform } from './control/platform-api.mjs'
 import { platform } from './control/platform.mjs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -105,6 +106,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     serverNodes(deps, selected),
     deps.configured,
   )
+  const hostedApi = platformClient({ key: env.FAL_KEY, transport: overrides.platformFetch })
   const sharedImages = assetLinks()
   const templates = templateJobs({
     video: (input) => video({ model: 'wan-t2v', ...input }, { status }),
@@ -150,6 +152,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.method === 'POST' && req.url === '/asset-links')
         return reply(200, sharedImages.call(await body(req), port))
       if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))
+      if (owner && req.method === 'POST' && req.url === '/platform')
+        return await servePlatform(hostedApi, await body(req), res)
       if (req.url === '/workflows') {
         if (req.method === 'GET') return reply(200, { releases: workflows.list() })
         if (req.method === 'POST') {
