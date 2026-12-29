@@ -7,6 +7,7 @@ import { fileData } from '../console/file-data.js'
 import { readyName } from '../model-choice.js'
 import { projectPicker } from '../media/projects.js'
 import { imageHistory, imageShortcuts } from './image-history.js'
+import { examplePicture } from './example-picture.js'
 
 export const imageTool = { contract: 1, version: '1.0.0', mount }
 const pictureData = /^data:image\/(?:png|jpeg|webp);base64,./
@@ -437,11 +438,9 @@ function mount(host, tool, runner, signal) {
     try {
       let f = input
       if (example) {
-        const response = await fetch(input, { signal: processing.signal })
-        if (!response.ok) throw Error('Picture unavailable.')
-        const blob = await response.blob()
+        const blob = await examplePicture(input, processing.signal)
         if (ticket !== version) return
-        f = new File([blob], input.split('/').pop(), { type: blob.type })
+        f = new File([blob], input.split('/').pop().replace(/\.avif$/, '.jpg'), { type: blob.type })
       }
       if (f.size > 30000000) throw Error('Choose a PNG, JPEG or WebP up to 30 MB.')
       const data = await fileData(f, 30)

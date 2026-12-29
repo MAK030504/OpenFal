@@ -8,7 +8,7 @@ export function editorAssets(name, folder) {
   const mime = {
     '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript',
     '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff',
-    '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
+    '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp', '.avif': 'image/avif', '.jpg': 'image/jpeg',
     '.txt': 'text/plain', '.md': 'text/plain', '.gif': 'image/gif', '.ttf': 'font/ttf',
   }
   const files = () => new Map(readdirSync(dir, { recursive: true, withFileTypes: true })

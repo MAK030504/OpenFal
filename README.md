@@ -1,7 +1,8 @@
 <h1 align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/hero.jpg">
-    <img src="docs/brand/hero.webp" width="100%" alt="OpenFal. Aerial view of a black beach where thousands of printed photos form a giant blue macaw, with crew in yellow raincoats and waves running up the sand.">
+    <source type="image/avif" srcset="docs/brand/hero.avif">
+    <img src="docs/brand/hero.jpg" width="100%" alt="OpenFal. Aerial view of a black beach where thousands of printed photos form a giant blue macaw, with crew in yellow raincoats and waves running up the sand.">
   </picture>
 </h1>
 

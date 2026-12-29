@@ -10,7 +10,7 @@ test('all catalogue covers are original studio illustrations and work offline', 
   const data = JSON.parse(await readFile('docs/studio-art.json'))
   const keys = new Set()
   for (const { path, sha256 } of data) {
-    assert.ok(isArtwork(path))
+    assert.ok(isArtwork(path.replace(/\.jpg$/, '.avif')))
     assert.equal(
       createHash('sha256')
         .update(await readFile('web/public/' + path))

@@ -59,7 +59,7 @@ function reviewedFiles() {
   }
   const art = new Set()
   for (const { path, sha256 } of json('docs/studio-art.json')) {
-    if (!/^\.\/studio-art\/[a-z0-9-]+\.jpg$/.test(path)) throw Error('Unexpected illustration path ' + path)
+    if (!/^\.\/studio-art\/[a-z0-9-]+\.(?:avif|jpg)$/.test(path)) throw Error('Unexpected illustration path ' + path)
     art.add(path)
     record(prefix + path.slice(2), sha256)
   }

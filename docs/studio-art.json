@@ -1,5 +1,14 @@
 [
   {
+    "path": "./studio-art/after-hours.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "A full-size vintage convertible car covered completely in hand-knitted orange wool, knitted tyres, knitted mirrors, one loose thread leading to a ball of wool, teal backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 1440,
+    "height": 810,
+    "bytes": 144021,
+    "sha256": "9c4854c87021961e1f8f31f4660a4122c968cefb5c85c7b653cdf94535a0979a"
+  },
+  {
     "path": "./studio-art/after-hours.jpg",
     "model": "ImagineArt 2.0",
     "prompt": "A full-size vintage convertible car covered completely in hand-knitted orange wool, knitted tyres, knitted mirrors, one loose thread leading to a ball of wool, teal backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
@@ -7,6 +16,15 @@
     "height": 810,
     "bytes": 137648,
     "sha256": "bb58972f280867a7f311dcb6999111f4a162fa10df2dc51883376ea32848a0eb"
+  },
+  {
+    "path": "./studio-art/amber-dunes.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "A desert landscape made of heaps of turmeric, paprika and cinnamon powder with a caravan of thumb-sized brass camels, seen low like a real desert, sky-blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 1600,
+    "height": 900,
+    "bytes": 185787,
+    "sha256": "61d45bea8c43405937477418752a7ddc5843bef08a36ab01ccd23a20fe17ce86"
   },
   {
     "path": "./studio-art/amber-dunes.jpg",
@@ -18,31 +36,40 @@
     "sha256": "1916cadbf45db096ba49050a000a741f83f93aa1e19bf442cd1b30bf5a216585"
   },
   {
-    "path": "./studio-art/animate.jpg",
+    "path": "./studio-art/animate.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A galloping horse folded from bright lime-green paper, life-size, the tail and mane unfold into loose flying sheets, light blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 74540,
-    "sha256": "318a386ebe0f856b71d5b90200ea01dcc0250e2d02ef281454eea0e4224f6479"
+    "bytes": 49635,
+    "sha256": "7853e8d4da479e8ff4b54d55598d0c75b49a02b16d2f4d01c5f7c08069f33920"
   },
   {
-    "path": "./studio-art/billboard.jpg",
+    "path": "./studio-art/billboard.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A hot-air balloon made of patchwork knitted wool in twenty colours floats in a white studio, its basket is a wicker egg basket with three hens. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 96649,
-    "sha256": "0288612e58f3ccc281bf5abce42368e030bb2bd75d79ec2a8a8b2a8d9eeddb61"
+    "width": 768,
+    "height": 819,
+    "bytes": 66709,
+    "sha256": "199f81560138997ebbd434631194ec56ca5d7d8f39fa236fcd2b2e0be308a355"
   },
   {
-    "path": "./studio-art/comic.jpg",
+    "path": "./studio-art/comic.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "An open pop-up book from which a paper rocket with a huge cloud of cut-paper smoke shoots up, red, yellow and black, sky-blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 100131,
-    "sha256": "e81c16e149d869c68fee3f88b679bf5d3d13ee9093118bd05115f0ee1dab13a6"
+    "bytes": 52683,
+    "sha256": "39b8c8b3a010999656af587adfce09a3bb2a26f8d7317c771e3b652ce40f65de"
+  },
+  {
+    "path": "./studio-art/cover.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "A saxophone of clear blown blue glass, filled with water, two living goldfish swim through its curve, tomato-red backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 68191,
+    "sha256": "8074d595a270355cf8db6e18c4546a6ad5e953cc5b17560e9935e27dedb985c4"
   },
   {
     "path": "./studio-art/cover.jpg",
@@ -54,13 +81,22 @@
     "sha256": "f957341d3d4d376ed50d020ba8f2ef95f23c6db1ddd22e55737e613f97f6648a"
   },
   {
-    "path": "./studio-art/ember-tide.jpg",
+    "path": "./studio-art/ember-tide.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A two-metre breaking ocean wave sewn from layers of red and orange silk, a folded white paper boat on its crest, pale pink backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 1440,
-    "height": 810,
-    "bytes": 127033,
-    "sha256": "4ae9868b60fc0fa7ed815e8fe9cd56e708cf244e52e31d2a817248bc8ec5eecb"
+    "width": 1600,
+    "height": 900,
+    "bytes": 102794,
+    "sha256": "3ae95d013ab1c3e8f150036c9a064c329ca06f75b1d2047040f0178a927441c8"
+  },
+  {
+    "path": "./studio-art/emoji.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "A wooden market crate full of real lemons; a simple funny face is carved in the yellow peel of every lemon, one laughs, one winks, one cries, one is surprised. Cobalt blue paper backdrop, hard sunlight, crisp shadow, still-life photograph, sharp peel texture. No text, no logos, no glow effects.",
+    "width": 750,
+    "height": 800,
+    "bytes": 67199,
+    "sha256": "bdcf5f7d5c36bee87b441487727d6b5fd4c95707fb41d3f8f2af0e849b09039f"
   },
   {
     "path": "./studio-art/emoji.jpg",
@@ -72,13 +108,22 @@
     "sha256": "428024cfa63a9f5823caf9862093a37c70b3d09300f7521fbefe5da734565055"
   },
   {
-    "path": "./studio-art/expand.jpg",
+    "path": "./studio-art/expand.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A mountain range built from torn layers of blue paper that continues past the edge of the paper backdrop onto the studio floor, a tiny red climber on the summit. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 92809,
-    "sha256": "a1b796a8dfcf8caa47bbac70840b559ba2aefb9855e7861bf1d7cee1a0bdefd7"
+    "bytes": 82340,
+    "sha256": "5e6277802299b23f63b569987d1c85eabfb91dbdaff69fa78d88b754f01a9c09"
+  },
+  {
+    "path": "./studio-art/figurine.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "A white porcelain astronaut figurine with blue painted Delft windmills and flowers, one repaired crack in gold, pink backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 960,
+    "height": 1024,
+    "bytes": 44427,
+    "sha256": "aa50de43be12c616f5a97b3384890f6516adef7afd5b25b4e60e28b5c83edfa5"
   },
   {
     "path": "./studio-art/figurine.jpg",
@@ -90,6 +135,15 @@
     "sha256": "6f9a03839434589a3233e34ec7a680d988692ee543a589850570259841debc06"
   },
   {
+    "path": "./studio-art/game-intro.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "A complete suit of medieval armour knitted from thick silver yarn, sword and shield too, standing proudly, lime backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 750,
+    "height": 800,
+    "bytes": 58029,
+    "sha256": "247ec93f97b6786dd5ea1228f8349a38aaf99aa61de783666423a305519bed7c"
+  },
+  {
     "path": "./studio-art/game-intro.jpg",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A complete suit of medieval armour knitted from thick silver yarn, sword and shield too, standing proudly, lime backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
@@ -99,13 +153,22 @@
     "sha256": "431981f3a56c9d614195e79421a659adb2fe573f793d567c5f3aa3cb03e46186"
   },
   {
-    "path": "./studio-art/hair.jpg",
+    "path": "./studio-art/hair.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A white plaster bust with an enormous hairstyle of living ferns, moss, tulips and two real snails, pale pink backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 119493,
-    "sha256": "af9b04f1439dcc76b9a7ddfc53e661716c025743c00eacd1c250d8a05aad6006"
+    "bytes": 69360,
+    "sha256": "cdf8510630a14e5cd48e2fd5a4928ccf7b66b33f059d77010cf214c5d6a6c11e"
+  },
+  {
+    "path": "./studio-art/headshot.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "Front portrait of a laughing woman with short dark curls, freckles and a thick bright pink roll-neck sweater, soft even light, plain sky-blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 86057,
+    "sha256": "79b12344ab232b89c44e60a842987363e15df5aee0809c87ebad4ac761665006"
   },
   {
     "path": "./studio-art/headshot.jpg",
@@ -117,13 +180,22 @@
     "sha256": "1ccc95dfde55216c91c14f664d7f3075e279081b4a892c8139c91c5473891ba8"
   },
   {
-    "path": "./studio-art/in-hand.jpg",
+    "path": "./studio-art/in-hand.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "An open hand holds a small thundercloud of cotton wool that rains real water into the palm, yellow backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 78685,
-    "sha256": "fe680f6da3e1ba0ca0f7d3e48a52417d5a374efe6724e0f26d1675d33281ac8d"
+    "bytes": 38565,
+    "sha256": "99d4418bada11a78d1bc7b67762a03362cf99848a3f19aa311ca73f4ee3859f6"
+  },
+  {
+    "path": "./studio-art/interior.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "A living room in which everything, walls, sofa, lamp, television and plant, is covered in the same pink carpet, only one chair is lime green. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 64089,
+    "sha256": "f6c603eaae858ef54a874cee8510b6e9cb3ed0a9ddbb13e80e3f7d8213f4c31b"
   },
   {
     "path": "./studio-art/interior.jpg",
@@ -135,31 +207,40 @@
     "sha256": "adcc1303a163f666a02cc02c6cbb2074ed282dd4f414034d5b0c78597167c745"
   },
   {
-    "path": "./studio-art/match-style.jpg",
+    "path": "./studio-art/match-style.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Two identical teapots side by side, one covered in tiny blue mosaic tiles, the other knitted in the exact same pattern, orange backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 104291,
-    "sha256": "d8b89f95b6c04be42a079ddaa0a8bbd15c1b3f0309c777170aefd1afa821125e"
+    "bytes": 73164,
+    "sha256": "0cd3b7071b4ea54b4ec8f71128d47f9c6a654e26cf23b5b7154959661e90e94f"
   },
   {
-    "path": "./studio-art/miniature.jpg",
+    "path": "./studio-art/miniature.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A dense little city built from sugar cubes on a glass cake stand, a real ant crosses the main square, mint backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 121580,
-    "sha256": "a266b26f781c6b019345fe6a3c11b328df6fd50aef341107061ff3abf76abb89"
+    "width": 768,
+    "height": 819,
+    "bytes": 91933,
+    "sha256": "4caeb52f85cbdfcee1a06c7afef235bcbdcfc1d6f7dc112383a23f7cfcef6a6b"
   },
   {
-    "path": "./studio-art/new-angle.jpg",
+    "path": "./studio-art/new-angle.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A racing bicycle photographed from exactly below through a glass floor, a cat sits on the glass next to the wheel, sky-blue ceiling. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 117842,
-    "sha256": "71ff7c09fe53ec051b0a34e28354d8570e104bbbabb260abc1a14cd10f47ab9b"
+    "width": 768,
+    "height": 819,
+    "bytes": 77914,
+    "sha256": "31898c2ba0fc3079ec23967b4a57fe10da33fcd973c33a55e348143607044e32"
+  },
+  {
+    "path": "./studio-art/night-crossing.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "A real zebra walks over a zebra crossing on a dark empty city street at night and its black stripes slide off its body and lie down on the road, one street lamp, wet asphalt. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 1440,
+    "height": 810,
+    "bytes": 135482,
+    "sha256": "fbf775f0f4fca34ccc7b09d34d9ac4d86a889720e6335e8f8002de936497df3d"
   },
   {
     "path": "./studio-art/night-crossing.jpg",
@@ -171,40 +252,49 @@
     "sha256": "7c7079cb5edb9b0e4c6270160bea76fbb7a8681a57db40fe8cb2f781a80037af"
   },
   {
-    "path": "./studio-art/nine-angles.jpg",
+    "path": "./studio-art/nine-angles.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A clean three by three grid of nine photographs of the same red blown-glass lobster from nine angles, each square on a different coloured backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 122110,
-    "sha256": "beadbf5beaa6480304718b998cfc0783102f3cca2559ec04a952325c6e5c3fa9"
+    "bytes": 60798,
+    "sha256": "acc04c8b8e0e44e92f3d448caf4ff01496cf69910c879b4c9fe3372782f54ce9"
   },
   {
-    "path": "./studio-art/older.jpg",
+    "path": "./studio-art/older.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A wax candle in the shape of a proud general with a moustache, half melted, the wax has run down over his medals onto the table, dark green backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 92264,
-    "sha256": "6378450315014872e26bdae68e3cb96b7603c0017b99bd700a5f86a5a0541631"
+    "bytes": 87840,
+    "sha256": "b4ad894faaf11ce672f584dfbfbca3fb27204eac4e9cfef299bfe95c5be791c2"
   },
   {
-    "path": "./studio-art/outfit.jpg",
+    "path": "./studio-art/outfit.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A model with a calm look wears a jacket sewn from fresh orange peel with leaf buttons, peel spirals as sleeves, light blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 106677,
-    "sha256": "bb7b09a7aa9ecd87aff597432de96fb4ec79c251c9750116e48468e60b8d3307"
+    "width": 768,
+    "height": 819,
+    "bytes": 69228,
+    "sha256": "57999bea4441d3bd49c18ea8636c8202010e60a48ab3e18633ded116174fb655"
   },
   {
-    "path": "./studio-art/packshots.jpg",
+    "path": "./studio-art/packshots.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Thirty unlabelled soda bottles in a strict grid, filled with thirty different colours from yellow to violet, seen from above, long coloured shadows on white. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 110888,
-    "sha256": "bbf13eb0599938437ef86d2f3b9bc51537c691dd580e37fb235d09c48321bb05"
+    "width": 960,
+    "height": 1024,
+    "bytes": 99328,
+    "sha256": "bbde767409e91fdd8d2ccd09a5dd1c70096e1f82028bef1a58ded4e5247b2aba"
+  },
+  {
+    "path": "./studio-art/pose.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "Seven acrobats in full-body tights of seven colours form a human letter-free tower that leans impossibly to one side, white studio. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 1080,
+    "height": 1152,
+    "bytes": 91248,
+    "sha256": "045b61a5a0c57b4d9f5fc1aa03dd0c48c951ca4f85995d3d9992dfe3882ef4bd"
   },
   {
     "path": "./studio-art/pose.jpg",
@@ -216,22 +306,31 @@
     "sha256": "80d1848285fd84792c8ecd0f4ea3106fd4476ff82f00e002d60552e3b5d2befe"
   },
   {
-    "path": "./studio-art/poster.jpg",
+    "path": "./studio-art/poster.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A giant open matchbox, one metre long, its matches carry red tulips instead of heads, one tulip burns with a real small flame, pink backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 76667,
-    "sha256": "6fcb211c47d0acdf303e44c23d57439923b7a71a25cbf95a31a365c72461db42"
+    "width": 960,
+    "height": 1024,
+    "bytes": 67605,
+    "sha256": "a76880f86bfc72b58ed51d37ccb2c758a8609d05cbde5d40da444dd92a9bc804"
   },
   {
-    "path": "./studio-art/pour.jpg",
+    "path": "./studio-art/pour.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Thick glossy pink paint poured from above over a pyramid of white cubes, it hangs in long perfect curtains, lime backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 93665,
-    "sha256": "32c2a122d685e615448fe460c5e5276e49a775c07e40ccfa414687e03e0aeec0"
+    "bytes": 67254,
+    "sha256": "8a861c2b88365b29f75437aac180acc3e6f56ccf483716b503b7e827714f535a"
+  },
+  {
+    "path": "./studio-art/product-shot.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "A pair of running shoes grown entirely from moss, clover and small white flowers with root laces, on an olive-green block, sky-blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 88516,
+    "sha256": "7d247173eaf548377eaf7183659796343792ceaa1388072ccedb40d26766394e"
   },
   {
     "path": "./studio-art/product-shot.jpg",
@@ -243,40 +342,49 @@
     "sha256": "90e537e25fd578fd0e6648a4541cadf054cdf0f79274c3433658791583cf4ccd"
   },
   {
-    "path": "./studio-art/product-spin.jpg",
+    "path": "./studio-art/product-spin.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A spinning top of green onyx and brass spins on a mirror, its edge blurred by the movement, tiny sparks of water fly off, orange backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 96817,
-    "sha256": "910569aa402f58a169e64f689a2ef817dd0db4e369d39a580116ebbb359551dd"
+    "width": 768,
+    "height": 819,
+    "bytes": 81109,
+    "sha256": "64e4ce9243900ca34fbfcf5c345eddd34e63eb3aa61dfcd88edd32ec65e43172"
   },
   {
-    "path": "./studio-art/relight.jpg",
+    "path": "./studio-art/relight.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A white plaster elephant on a white floor lit by three flashes in pink, yellow and blue, three crossing coloured shadows. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 67057,
-    "sha256": "b351b14bc9b801c6f2dfce089ab811573c5ea001ac0e86df9aa7847f744d5045"
+    "width": 960,
+    "height": 1024,
+    "bytes": 66258,
+    "sha256": "13909cc49c40ef74e53b5115c8a9e2d54b15ae6448f19ad5aecf48a08d033887"
   },
   {
-    "path": "./studio-art/repair.jpg",
+    "path": "./studio-art/repair.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A broken blue vase joined again with thick gold seams, wild poppies grow out of the cracks, white backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 123984,
-    "sha256": "13ddb1af259acd5c0955e3efb39bfc46356728fdc97a4714554a2def700737eb"
+    "bytes": 84295,
+    "sha256": "bad829da2a279f30613ec5b5fec6ff8a75f58497fa79d2d5ff929124cb42f9dd"
   },
   {
-    "path": "./studio-art/retro-3d.jpg",
+    "path": "./studio-art/retro-3d.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A life-size inflatable motorbike of glossy orange vinyl with visible seams and valves, slightly too fat, violet backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 91657,
-    "sha256": "c5d3c35c038f18a8040016f06462996e61e4450366db0d9f92828999d5d81a63"
+    "bytes": 55780,
+    "sha256": "4420ebf27e5ea92e898132a86d6041b533758b2163370bba4a5c7a0205e63bc1"
+  },
+  {
+    "path": "./studio-art/seamless.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "A perfect pattern seen from above that fills the picture: silver sardines, lemon halves, red chillies and blue tiles in strict rows. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 960,
+    "height": 1024,
+    "bytes": 135342,
+    "sha256": "b2940687122c62c4abd51fb23a5eac0ca8ef4c2da465d5b5ea0988fd4e1121f3"
   },
   {
     "path": "./studio-art/seamless.jpg",
@@ -288,22 +396,31 @@
     "sha256": "b3e177529ec8b44baf37d2ebba1adc66fcdda84bb0b498c2228c09645f586e42"
   },
   {
-    "path": "./studio-art/season.jpg",
+    "path": "./studio-art/season.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A snow globe the size of a football with a tiny real birch tree, half of it in autumn leaves, half in snow, held in two mittens, green backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 125459,
-    "sha256": "aaa4f4cee1a19cf503c9bf2cc25f1a74f67b5b197786e4732bca209540bb510c"
+    "bytes": 93759,
+    "sha256": "d3bedb3b4e15a95297ca100828a8c9d958b1b0b2530f91803ab907d5f0cac39e"
   },
   {
-    "path": "./studio-art/sketch.jpg",
+    "path": "./studio-art/sketch.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A cat bent from a single black wire in one line, its hard shadow on the wall is a perfect realistic drawing of a cat stretching, white wall. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 86074,
-    "sha256": "db1ce1084a47a5a10af76917c8f046a006b561cd78421b95ebad4d539f56cd54"
+    "bytes": 54315,
+    "sha256": "02b1f5d4618bdc709703b48e4d43bb67fc043b26fe2fcf5780d10506696bfcd8"
+  },
+  {
+    "path": "./studio-art/soundscape.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "Bright pink powder jumps on the membrane of a big loudspeaker and forms a sharp star-shaped wave pattern in the air, black speaker, yellow backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 116679,
+    "sha256": "db318c75dfcb2a2b17ffcd6450fd06b77aa8c38b7c6ef2ce6e8cda088e171638"
   },
   {
     "path": "./studio-art/soundscape.jpg",
@@ -315,31 +432,40 @@
     "sha256": "cb4dfe47ae1c4e56dc6129d0ba672915a221342642ec610e28998b9aef05c72f"
   },
   {
-    "path": "./studio-art/start-end.jpg",
+    "path": "./studio-art/start-end.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A row of seven objects on a shelf: an ice cube becomes a melting swan step by step until it is a perfect ice swan, blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 71366,
-    "sha256": "751a53dc618e52f49da683d5847f2063865129ac6f8bfafc8b6222e4c9c45a80"
+    "bytes": 52258,
+    "sha256": "f138c5fdbeae9afdf992789d6cf48520611f88a2548b1f83c3bbf9400f53db80"
   },
   {
-    "path": "./studio-art/sticker.jpg",
+    "path": "./studio-art/sticker.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "Enamel beetles, each a different jewel colour with fine metal lines, pinned in rows on cream linen, one crawls away. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 750,
-    "height": 800,
-    "bytes": 144783,
-    "sha256": "7223cf6b13d44c49cfc7d0483c50a702eaa89906bf15aa1fec024229e77daccb"
+    "width": 768,
+    "height": 819,
+    "bytes": 116823,
+    "sha256": "68d19f684d8b56c1e0046e9d305fd6ac65095afa9a81afd3947982935ad306a5"
   },
   {
-    "path": "./studio-art/storyboard-sheet.jpg",
+    "path": "./studio-art/storyboard-sheet.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A photographic contact sheet of twelve small frames that show one ginger cat falling, turning and landing on its feet, a red wax-pencil circle around one frame, no writing. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 107206,
-    "sha256": "b00844f2527fb8446dd2125c7d308ef27230c965cbe3e3736017bdc6877cac77"
+    "bytes": 53712,
+    "sha256": "89bf17f32281f4840972e2dcddf707d8cf39a05eb202d123456e93a6b0f86372"
+  },
+  {
+    "path": "./studio-art/studio-arc.avif",
+    "model": "ImagineArt 2.0",
+    "prompt": "One gigantic glossy cherry, two metres high, held by brass clamps and rails on a red round stage, a technician in overalls polishes it on a ladder. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 1440,
+    "height": 810,
+    "bytes": 78179,
+    "sha256": "b9b23fce9d5210b613a427bf4edb045be70307194517bd2a4ea489ef9321ae84"
   },
   {
     "path": "./studio-art/studio-arc.jpg",
@@ -351,13 +477,22 @@
     "sha256": "da7fa911c892bfe3dcaa11207241637ce932977e38520b7b84a29a9d49aa1a1e"
   },
   {
-    "path": "./studio-art/trading-card.jpg",
+    "path": "./studio-art/trading-card.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A two-metre castle built only from playing cards with plain coloured backs, a small dog looks out of the gate, green backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 119473,
-    "sha256": "a400ef19c9587506358d37babd89267c62f2e0b1cfb498b37aeabab60b11d59f"
+    "bytes": 86060,
+    "sha256": "f11861b2dbf996ac360f31dd5da8b1edf832aec27eb5096ac682344b3bb4c79a"
+  },
+  {
+    "path": "./studio-art/ugc.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "A phone on a small tripod films a taco as big as an armchair in a home kitchen, a proud cook in an apron next to it. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 72072,
+    "sha256": "3275cf0280b4bf23611885a4abac455cb11057c237ac9c0115fd4e3171d59974"
   },
   {
     "path": "./studio-art/ugc.jpg",
@@ -369,13 +504,22 @@
     "sha256": "eae4db338f6d0a3e332cf6b77d4579480d10db883381ae8d0131c2ab9ba15633"
   },
   {
-    "path": "./studio-art/unbox.jpg",
+    "path": "./studio-art/unbox.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A red gift box from which a purple velvet octopus climbs with all eight stuffed arms, one arm already holds the lid, yellow backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 92432,
-    "sha256": "a4aa26d839ec51566c141bc10570d918b0cd955bca000ad3a508e9b621ac5a0a"
+    "bytes": 55627,
+    "sha256": "a06da6d2c2eee02d22ba28a7785380a87b383b72fe644b543303be2ad08023e1"
+  },
+  {
+    "path": "./studio-art/video-clean.avif",
+    "model": "ImagineArt 1.5 Pro",
+    "prompt": "One drop falls into a tray of bright blue ink and forms a perfect crown splash, frozen, white backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
+    "width": 768,
+    "height": 819,
+    "bytes": 80363,
+    "sha256": "d34e9b493a540106692e9591c4967eff67a42557fd74133ecc65d9fab1e29f6f"
   },
   {
     "path": "./studio-art/video-clean.jpg",
@@ -387,30 +531,30 @@
     "sha256": "46543a093a91caf3b233fba7ce01077b422efa35e711129f736e47400baddfb6"
   },
   {
-    "path": "./studio-art/video-restyle.jpg",
+    "path": "./studio-art/video-restyle.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A sitting bulldog, the left half of the body real with fur, the right half carved from white marble, dividing line through the nose, terracotta backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 85709,
-    "sha256": "a8fe1eff308e8163d2c495829f0d439862143618f6672bf435fe61953b0b0747"
+    "bytes": 48334,
+    "sha256": "bfb426a8e5124954dd3e5b2f1bf9b233363fc448304974a0a924a6d22bb1fb13"
   },
   {
-    "path": "./studio-art/video-scene.jpg",
+    "path": "./studio-art/video-scene.avif",
     "model": "ImagineArt 1.5 Pro",
     "prompt": "A brass toy train crosses a landscape of bread mountains, a broccoli forest, a milk river and a cheese tunnel, evening sun, sky-blue backdrop. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
     "width": 750,
     "height": 800,
-    "bytes": 127318,
-    "sha256": "782f7e6d00bc7729d1c9ff210666fe37da062ab0c6dee879832182b4702d2848"
+    "bytes": 93899,
+    "sha256": "4e77fa19badeadce218764e3c7dc8697b3b4ae3427a0302ca7cc4d7a0e3baf3f"
   },
   {
-    "path": "./studio-art/violet-gate.jpg",
+    "path": "./studio-art/violet-gate.avif",
     "model": "ImagineArt 2.0",
     "prompt": "A stage set of arches, stairs and columns upholstered completely in violet velvet with buttons, a small white dog sits on the top step, hard light. Studio photograph on a coloured paper backdrop, a real handmade object, hard clean light with one crisp shadow, every fibre and fingerprint visible. No text, no letters, no logos, no glow effects.",
-    "width": 1440,
-    "height": 810,
-    "bytes": 154858,
-    "sha256": "a87cc0160762c36b9e77599e7cc109056ea7146df4497607f2c7b925dfd3b505"
+    "width": 1600,
+    "height": 900,
+    "bytes": 148507,
+    "sha256": "0e446f6b11080c3ee1a0043e97d422912bd7dd169eea76c77a2f64d30d6beb16"
   }
 ]

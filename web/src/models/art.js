@@ -3,6 +3,6 @@ const scenes = ["animate", "billboard", "comic", "cover", "emoji", "expand", "fi
 export const artwork = (id) => {
   let code = 0
   for (const c of String(id)) code = (31 * code + c.charCodeAt(0)) >>> 0
-  return './studio-art/' + scenes[code % scenes.length] + '.jpg'
+  return './studio-art/' + scenes[code % scenes.length] + '.avif'
 }
-export const isArtwork = (path) => /^\.\/studio-art\/[a-z0-9-]+\.jpg$/.test(path || '')
+export const isArtwork = (path) => /^\.\/studio-art\/[a-z0-9-]+\.avif$/.test(path || '')

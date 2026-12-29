@@ -554,10 +554,10 @@
   aspect-ratio: 16/9;
   margin-bottom: 30px;
   border-radius: 4px;
-  background: url('/studio-art/night-crossing.jpg') center/cover;
+  background: url('/studio-art/night-crossing.avif') center/cover;
 }
 .fv-guide .fv-pair article:nth-child(2)::before {
-  background-image: url('/studio-art/start-end.jpg');
+  background-image: url('/studio-art/start-end.avif');
 }
 .fv-guide .fv-pair article h3 {
   font-size: 28px;

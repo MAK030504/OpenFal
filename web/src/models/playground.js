@@ -57,7 +57,7 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
   const overview = document.createElement('section')
   overview.className = 'pg-overview'
   const sample = right.querySelector('#remoteOutput')
-  const cover = endpoint === 'fal-ai/flux/schnell' ? './studio-art/seamless.jpg' : model.image || same?.image
+  const cover = endpoint === 'fal-ai/flux/schnell' ? './studio-art/seamless.avif' : model.image || same?.image
   if (isArtwork(cover)) {
     // Do not leave a Lit render root in the result node. Jobs replace its children.
     const box = document.createElement('figure')

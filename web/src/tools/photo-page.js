@@ -4,7 +4,7 @@ import 'img-comparison-slider/dist/styles.css'
 import { guides } from './photo-guides.js'
 import { block, orderedTools } from './directory.js'
 
-const base = (id) => './studio-art/' + id + '.jpg'
+const base = (id) => './studio-art/' + id + '.avif'
 
 function example(slug, [key, tag, title, detail, backdrop], open) {
   const resize = slug === 'resize-image'

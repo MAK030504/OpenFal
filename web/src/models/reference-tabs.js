@@ -15,7 +15,7 @@ export function modelExamples(root, { id, model, info, apply }) {
     const json = JSON.stringify(data, null, 2)
     return html`<article>
       <button class="ex-use" type="button" @click=${() => apply(data)} aria-label=${'Try example ' + (i + 1)}>
-        <img loading="lazy" src=${'./studio-art/' + scene + '.jpg'} alt="" /><small
+        <img loading="lazy" src=${'./studio-art/' + scene + '.avif'} alt="" /><small
           >Studio illustration</small
         >
         <span>${prompt || 'Start with the model defaults'}</span>

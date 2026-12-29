@@ -3,588 +3,588 @@
   "google/nano-banana-3/edit",
   "image-to-image",
   "Nano Banana 3 Edit",
-  "./studio-art/sketch.jpg"
+  "./studio-art/sketch.avif"
  ],
  [
   "fal-ai/nano-banana-pro/edit",
   "image-to-image",
   "Nano Banana Pro",
-  "./studio-art/animate.jpg"
+  "./studio-art/animate.avif"
  ],
  [
   "google/nano-banana-3",
   "text-to-image",
   "Nano Banana 3",
-  "./studio-art/older.jpg"
+  "./studio-art/older.avif"
  ],
  [
   "elevenlabs/tts/eleven-v4",
   "text-to-speech",
   "Eleven v4",
-  "./studio-art/video-restyle.jpg"
+  "./studio-art/video-restyle.avif"
  ],
  [
   "meta/muse-video-2/reference-to-video",
   "image-to-video",
   "Muse Video 2 Reference to Video",
-  "./studio-art/repair.jpg"
+  "./studio-art/repair.avif"
  ],
  [
   "fal-ai/nano-banana-2/edit",
   "image-to-image",
   "Nano Banana 2",
-  "./studio-art/violet-gate.jpg"
+  "./studio-art/violet-gate.avif"
  ],
  [
   "openai/gpt-image-2.6/sunburst/edit",
   "image-to-image",
   "GPT Image 2.6 Sunburst Edit",
-  "./studio-art/outfit.jpg"
+  "./studio-art/outfit.avif"
  ],
  [
   "fal-ai/flux/schnell",
   "text-to-image",
   "FLUX.1 [schnell]",
-  "./studio-art/emoji.jpg"
+  "./studio-art/emoji.avif"
  ],
  [
   "alibaba/happy-wan/reference-to-video",
   "image-to-video",
   "HappyWan Reference to Video",
-  "./studio-art/poster.jpg"
+  "./studio-art/poster.avif"
  ],
  [
   "fal-ai/nano-banana-pro",
   "text-to-image",
   "Nano Banana Pro",
-  "./studio-art/ugc.jpg"
+  "./studio-art/ugc.avif"
  ],
  [
   "minimax/h3-max/image-to-video",
   "image-to-video",
   "H3 Max Image to Video",
-  "./studio-art/soundscape.jpg"
+  "./studio-art/soundscape.avif"
  ],
  [
   "fal-ai/birefnet/v2",
   "image-to-image",
   "Birefnet Background Removal V2",
-  "./studio-art/studio-arc.jpg"
+  "./studio-art/studio-arc.avif"
  ],
  [
   "fal-ai/elevenlabs/speech-to-text/scribe-v2",
   "speech-to-text",
   "ElevenLabs Speech to Text - Scribe V2",
-  "./studio-art/billboard.jpg"
+  "./studio-art/billboard.avif"
  ],
  [
   "meta/muse-video-2/image-to-video",
   "image-to-video",
   "Muse Video 2 Image to Video",
-  "./studio-art/sketch.jpg"
+  "./studio-art/sketch.avif"
  ],
  [
   "minimax/h3-max-turbo/image-to-video",
   "image-to-video",
   "H3 Max Turbo Image to Video",
-  "./studio-art/product-spin.jpg"
+  "./studio-art/product-spin.avif"
  ],
  [
   "bytedance/seedream/v5.5/edit",
   "image-to-image",
   "Seedream 5.5 Edit",
-  "./studio-art/amber-dunes.jpg"
+  "./studio-art/amber-dunes.avif"
  ],
  [
   "fal-ai/elevenlabs/tts/eleven-v3",
   "text-to-audio",
   "Elevenlabs Tts Eleven V3",
-  "./studio-art/soundscape.jpg"
+  "./studio-art/soundscape.avif"
  ],
  [
   "kling/v4.5-preview/image-to-video",
   "image-to-video",
   "Kling 4.5 Preview Image to Video",
-  "./studio-art/relight.jpg"
+  "./studio-art/relight.avif"
  ],
  [
   "fal-ai/nano-banana/edit",
   "image-to-image",
   "Nano Banana",
-  "./studio-art/retro-3d.jpg"
+  "./studio-art/retro-3d.avif"
  ],
  [
   "google/nano-banana-2.1/edit",
   "image-to-image",
   "Nano Banana 2.1 Edit",
-  "./studio-art/seamless.jpg"
+  "./studio-art/seamless.avif"
  ],
  [
   "fal-ai/kling-video/v3/pro/image-to-video",
   "image-to-video",
   "Kling Video v3 Image to Video [Pro]",
-  "./studio-art/season.jpg"
+  "./studio-art/season.avif"
  ],
  [
   "openai/gpt-image-2/edit",
   "image-to-image",
   "GPT Image 2 API",
-  "./studio-art/night-crossing.jpg"
+  "./studio-art/night-crossing.avif"
  ],
  [
   "fal-ai/nano-banana-2",
   "text-to-image",
   "Nano Banana 2",
-  "./studio-art/soundscape.jpg"
+  "./studio-art/soundscape.avif"
  ],
  [
   "openai/gpt-image-2.5/sunburst/edit",
   "image-to-image",
   "GPT Image 2.5 Sunburst Edit ",
-  "./studio-art/amber-dunes.jpg"
+  "./studio-art/amber-dunes.avif"
  ],
  [
   "meta/muse-image-2/edit",
   "image-to-image",
   "Muse Image 2 Edit ",
-  "./studio-art/figurine.jpg"
+  "./studio-art/figurine.avif"
  ],
  [
   "elevenlabs/sound-effects/v3",
   "text-to-audio",
   "ElevenLabs Sound Effects V3",
-  "./studio-art/match-style.jpg"
+  "./studio-art/match-style.avif"
  ],
  [
   "alibaba/happy-wan/image-to-video",
   "image-to-video",
   "HappyWan Image to Video",
-  "./studio-art/packshots.jpg"
+  "./studio-art/packshots.avif"
  ],
  [
   "openrouter/router/vision",
   "vision",
   "OpenRouter [Vision]",
-  "./studio-art/season.jpg"
+  "./studio-art/season.avif"
  ],
  [
   "elevenlabs/music/v2.5",
   "text-to-audio",
   "Elevenlabs Music v2.5",
-  "./studio-art/nine-angles.jpg"
+  "./studio-art/nine-angles.avif"
  ],
  [
   "openai/gpt-image-2.6/sunburst/text-to-image",
   "text-to-image",
   "GPT Image 2.6 Sunburst Text to Image",
-  "./studio-art/comic.jpg"
+  "./studio-art/comic.avif"
  ],
  [
   "openrouter/router",
   "llm",
   "OpenRouter",
-  "./studio-art/start-end.jpg"
+  "./studio-art/start-end.avif"
  ],
  [
   "openrouter/router/openai/v1/chat/completions",
   "llm",
   "OpenRouter Chat Completions [OpenAI Compatible]",
-  "./studio-art/seamless.jpg"
+  "./studio-art/seamless.avif"
  ],
  [
   "fal-ai/sam-3/image",
   "image-to-image",
   "Segment Anything Model 3",
-  "./studio-art/hair.jpg"
+  "./studio-art/hair.avif"
  ],
  [
   "fal-ai/flux/dev",
   "text-to-image",
   "FLUX.1 [dev]",
-  "./studio-art/emoji.jpg"
+  "./studio-art/emoji.avif"
  ],
  [
   "openai/gpt-image-2.5/flare/edit",
   "image-to-image",
   "GPT Image 2.5 Flare Edit",
-  "./studio-art/night-crossing.jpg"
+  "./studio-art/night-crossing.avif"
  ],
  [
   "google/gemini-3.8-flash-tts",
   "text-to-speech",
   "Gemini 3.8 Flash TTS",
-  "./studio-art/new-angle.jpg"
+  "./studio-art/new-angle.avif"
  ],
  [
   "fal-ai/seedvr/upscale/image",
   "image-to-image",
   "SeedVR2",
-  "./studio-art/new-angle.jpg"
+  "./studio-art/new-angle.avif"
  ],
  [
   "minimax/h3-max/reference-to-video",
   "image-to-video",
   "H3 Max Reference to Video",
-  "./studio-art/emoji.jpg"
+  "./studio-art/emoji.avif"
  ],
  [
   "openai/gpt-image-2.6/flare/edit",
   "image-to-image",
   "GPT Image 2.6 Flare Edit",
-  "./studio-art/studio-arc.jpg"
+  "./studio-art/studio-arc.avif"
  ],
  [
   "fal-ai/elevenlabs/sound-effects/v2",
   "text-to-audio",
   "Elevenlabs Sound Effects V2",
-  "./studio-art/new-angle.jpg"
+  "./studio-art/new-angle.avif"
  ],
  [
   "kling/v4/image-to-video",
   "image-to-video",
   "Kling 4.0 Image to Video",
-  "./studio-art/in-hand.jpg"
+  "./studio-art/in-hand.avif"
  ],
  [
   "meta/muse-video-2/text-to-video",
   "text-to-video",
   "Muse Video 2 Text to Video",
-  "./studio-art/video-clean.jpg"
+  "./studio-art/video-clean.avif"
  ],
  [
   "fal-ai/kling-video/v2.5-turbo/pro/image-to-video",
   "image-to-video",
   "Kling Video",
-  "./studio-art/sketch.jpg"
+  "./studio-art/sketch.avif"
  ],
  [
   "meta/muse-image-2",
   "text-to-image",
   "Muse Image 2",
-  "./studio-art/product-spin.jpg"
+  "./studio-art/product-spin.avif"
  ],
  [
   "alibaba/happy-wan/prime/image-to-video",
   "image-to-video",
   "HappyWan Prime Image to Video",
-  "./studio-art/retro-3d.jpg"
+  "./studio-art/retro-3d.avif"
  ],
  [
   "openai/gpt-image-2",
   "text-to-image",
   "GPT Image 2 API",
-  "./studio-art/studio-arc.jpg"
+  "./studio-art/studio-arc.avif"
  ],
  [
   "bytedance/seedream/v5.5/text-to-image",
   "text-to-image",
   "Seedream 5.5 Text to Image",
-  "./studio-art/pose.jpg"
+  "./studio-art/pose.avif"
  ],
  [
   "fal-ai/nano-banana",
   "text-to-image",
   "Nano Banana",
-  "./studio-art/cover.jpg"
+  "./studio-art/cover.avif"
  ],
  [
   "openai/gpt-image-2.5/flare/text-to-image",
   "text-to-image",
   "GPT Image 2.5 Flare Text to Image",
-  "./studio-art/sketch.jpg"
+  "./studio-art/sketch.avif"
  ],
  [
   "fal-ai/elevenlabs/tts/multilingual-v2",
   "text-to-audio",
   "ElevenLabs TTS Multilingual v2",
-  "./studio-art/after-hours.jpg"
+  "./studio-art/after-hours.avif"
  ],
  [
   "minimax/h3-max/text-to-video",
   "text-to-video",
   "H3 Max Text to Video",
-  "./studio-art/packshots.jpg"
+  "./studio-art/packshots.avif"
  ],
  [
   "meta/muse-video-2/video-to-video",
   "video-to-video",
   "Muse Video 2 Video to Video",
-  "./studio-art/interior.jpg"
+  "./studio-art/interior.avif"
  ],
  [
   "alibaba/happy-wan/prime/reference-to-video",
   "image-to-video",
   "HappyWan Prime Reference to Video",
-  "./studio-art/older.jpg"
+  "./studio-art/older.avif"
  ],
  [
   "google/nano-banana-2.1",
   "text-to-image",
   "Nano Banana 2.1",
-  "./studio-art/animate.jpg"
+  "./studio-art/animate.avif"
  ],
  [
   "fal-ai/flux-2-pro",
   "text-to-image",
   "Flux 2 Pro",
-  "./studio-art/start-end.jpg"
+  "./studio-art/start-end.avif"
  ],
  [
   "fal-ai/minimax/speech-2.8-hd",
   "text-to-speech",
   "MiniMax Speech 2.8 [HD]",
-  "./studio-art/storyboard-sheet.jpg"
+  "./studio-art/storyboard-sheet.avif"
  ],
  [
   "fal-ai/bytedance/seedream/v4.5/edit",
   "image-to-image",
   "Bytedance Seedream V4.5 Edit",
-  "./studio-art/older.jpg"
+  "./studio-art/older.avif"
  ],
  [
   "openai/gpt-image-2.6/flare/text-to-image",
   "text-to-image",
   "GPT Image 2.6 Flare Text to Image",
-  "./studio-art/sticker.jpg"
+  "./studio-art/sticker.avif"
  ],
  [
   "fal-ai/flux-pro/kontext",
   "image-to-image",
   "FLUX.1 Kontext [pro]",
-  "./studio-art/in-hand.jpg"
+  "./studio-art/in-hand.avif"
  ],
  [
   "fal-ai/z-image/turbo",
   "text-to-image",
   "Z Image Turbo",
-  "./studio-art/season.jpg"
+  "./studio-art/season.avif"
  ],
  [
   "fal-ai/bria/background/remove",
   "image-to-image",
   "Bria RMBG 2.0",
-  "./studio-art/studio-arc.jpg"
+  "./studio-art/studio-arc.avif"
  ],
  [
   "fal-ai/sync-lipsync/v3",
   "video-to-video",
   "sync-3 Lipsync",
-  "./studio-art/product-spin.jpg"
+  "./studio-art/product-spin.avif"
  ],
  [
   "fal-ai/elevenlabs/music",
   "text-to-audio",
   "Elevenlabs Music",
-  "./studio-art/in-hand.jpg"
+  "./studio-art/in-hand.avif"
  ],
  [
   "openai/gpt-image-2.5/sunburst/text-to-image",
   "text-to-image",
   "GPT Image 2.5 Sunburst Text to Image",
-  "./studio-art/seamless.jpg"
+  "./studio-art/seamless.avif"
  ],
  [
   "fal-ai/esrgan",
   "image-to-image",
   "Upscale Images",
-  "./studio-art/headshot.jpg"
+  "./studio-art/headshot.avif"
  ],
  [
   "bytedance/seedream/v5/pro/edit",
   "image-to-image",
   "Seedream 5.0 Pro Image Editing",
-  "./studio-art/studio-arc.jpg"
+  "./studio-art/studio-arc.avif"
  ],
  [
   "fal-ai/kling-video/v3/standard/image-to-video",
   "image-to-video",
   "Kling Video v3 Image to Video [Standard]",
-  "./studio-art/emoji.jpg"
+  "./studio-art/emoji.avif"
  ],
  [
   "fal-ai/bytedance-upscaler/upscale/video",
   "video-to-video",
   "Bytedance Upscaler Upscale Video",
-  "./studio-art/product-shot.jpg"
+  "./studio-art/product-shot.avif"
  ],
  [
   "fal-ai/demucs",
   "audio-to-audio",
   "Demucs",
-  "./studio-art/relight.jpg"
+  "./studio-art/relight.avif"
  ],
  [
   "fal-ai/kling-video/ai-avatar/v2/standard",
   "image-to-video",
   "Kling AI Avatar v2 Standard",
-  "./studio-art/in-hand.jpg"
+  "./studio-art/in-hand.avif"
  ],
  [
   "kling/v4/reference-to-video",
   "video-to-video",
   "Kling 4.0 Reference to Video",
-  "./studio-art/relight.jpg"
+  "./studio-art/relight.avif"
  ],
  [
   "google/lyria-3.5",
   "text-to-audio",
   "Lyria 3.5",
-  "./studio-art/new-angle.jpg"
+  "./studio-art/new-angle.avif"
  ],
  [
   "kling/v4/video-to-video/edit",
   "video-to-video",
   "Kling 4.0 Video Editing",
-  "./studio-art/storyboard-sheet.jpg"
+  "./studio-art/storyboard-sheet.avif"
  ],
  [
   "alibaba/happy-wan/edit-video",
   "video-to-video",
   "HappyWan Edit Video",
-  "./studio-art/product-spin.jpg"
+  "./studio-art/product-spin.avif"
  ],
  [
   "alibaba/happy-wan/prime/edit-video",
   "video-to-video",
   "HappyWan Prime Edit Video",
-  "./studio-art/headshot.jpg"
+  "./studio-art/headshot.avif"
  ],
  [
   "blackforestlabs/flux-3.1/edit-image",
   "image-to-image",
   "Flux 3.1 Image",
-  "./studio-art/figurine.jpg"
+  "./studio-art/figurine.avif"
  ],
  [
   "fal-ai/kling-video/v2.6/pro/image-to-video",
   "image-to-video",
   "Kling Video v2.6 Image to Video",
-  "./studio-art/repair.jpg"
+  "./studio-art/repair.avif"
  ],
  [
   "kling/v4.5-preview/reference-to-video",
   "image-to-video",
   "Kling 4.5 Preview Reference to Video",
-  "./studio-art/product-shot.jpg"
+  "./studio-art/product-shot.avif"
  ],
  [
   "tripo3d/h3.5/multiview-to-3d",
   "image-to-3d",
   "Tripo H3.5 Multiview to 3D",
-  "./studio-art/sketch.jpg"
+  "./studio-art/sketch.avif"
  ],
  [
   "fal-ai/elevenlabs/speech-to-text",
   "speech-to-text",
   "ElevenLabs Speech to Text",
-  "./studio-art/pose.jpg"
+  "./studio-art/pose.avif"
  ],
  [
   "meta/muse-image/edit",
   "image-to-image",
   "Meta Muse Image Edit",
-  "./studio-art/pose.jpg"
+  "./studio-art/pose.avif"
  ],
  [
   "fal-ai/flux-2-pro/edit",
   "image-to-image",
   "FLUX 2 Pro Edit",
-  "./studio-art/in-hand.jpg"
+  "./studio-art/in-hand.avif"
  ],
  [
   "bytedance/seedance-2.6/reference-to-video",
   "image-to-video",
   "Seedance 2.6 Reference to Video",
-  "./studio-art/sketch.jpg"
+  "./studio-art/sketch.avif"
  ],
  [
   "fal-ai/flux-pro/v1.1-ultra",
   "text-to-image",
   "FLUX1.1 [pro] ultra",
-  "./studio-art/older.jpg"
+  "./studio-art/older.avif"
  ],
  [
   "alibaba/happy-wan/text-to-video",
   "text-to-video",
   "HappyWan Text to Video",
-  "./studio-art/packshots.jpg"
+  "./studio-art/packshots.avif"
  ],
  [
   "meta/muse-image/text-to-image",
   "text-to-image",
   "Meta Muse Image Text to Image",
-  "./studio-art/retro-3d.jpg"
+  "./studio-art/retro-3d.avif"
  ],
  [
   "tripo3d/h3.5/image-to-3d",
   "image-to-3d",
   "Tripo H3.5 Image to 3D",
-  "./studio-art/night-crossing.jpg"
+  "./studio-art/night-crossing.avif"
  ],
  [
   "bytedance/seedance-2.5/reference-to-video",
   "image-to-video",
   "Seedance 2.5 Reference to Video",
-  "./studio-art/unbox.jpg"
+  "./studio-art/unbox.avif"
  ],
  [
   "minimax/h3-max/lip-sync/image-to-video",
   "image-to-video",
   "H3 Max Lip Sync Image to Video",
-  "./studio-art/night-crossing.jpg"
+  "./studio-art/night-crossing.avif"
  ],
  [
   "kling/v4.5-preview/text-to-video",
   "text-to-video",
   "Kling 4.5 Preview Text to Video",
-  "./studio-art/unbox.jpg"
+  "./studio-art/unbox.avif"
  ],
  [
   "blackforestlabs/flux-3/klein/edit-image",
   "image-to-image",
   "FLUX.3 Klein Image Editing",
-  "./studio-art/outfit.jpg"
+  "./studio-art/outfit.avif"
  ],
  [
   "topaz/upscale/video/precision",
   "video-to-video",
   "Topaz Upscale Video Precision",
-  "./studio-art/start-end.jpg"
+  "./studio-art/start-end.avif"
  ],
  [
   "minimax/h3-max-turbo/text-to-video",
   "text-to-video",
   "H3 Max Turbo Text to Video",
-  "./studio-art/headshot.jpg"
+  "./studio-art/headshot.avif"
  ],
  [
   "fal-ai/hyper3d/rodin/v2.5",
   "image-to-3d",
   "Hyper3D - Rodin V2.5 - Image to 3D",
-  "./studio-art/video-clean.jpg"
+  "./studio-art/video-clean.avif"
  ],
  [
   "fal-ai/bytedance/seedream/v4.5/text-to-image",
   "text-to-image",
   "Bytedance Seedream V4.5 Text To Image",
-  "./studio-art/pose.jpg"
+  "./studio-art/pose.avif"
  ],
  [
   "openrouter/router/audio",
   "unknown",
   "OpenRouter [Audio]",
-  "./studio-art/older.jpg"
+  "./studio-art/older.avif"
  ],
  [
   "fal-ai/kling-video/ai-avatar/v2/pro",
   "image-to-video",
   "Kling AI Avatar v2 Pro",
-  "./studio-art/animate.jpg"
+  "./studio-art/animate.avif"
  ],
  [
   "fal-ai/veo3.1/fast/image-to-video",
   "image-to-video",
   "Veo 3.1 Fast Image to Video",
-  "./studio-art/relight.jpg"
+  "./studio-art/relight.avif"
  ]
 ]

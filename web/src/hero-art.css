@@ -396,9 +396,9 @@ body.home #home .collage .fal-image {
   background-size: cover;
   background-position: center;
 }
-body.home #home .collage .fal-image:nth-child(1) { background-image: url('/studio-art/amber-dunes.jpg'); }
-body.home #home .collage .fal-image:nth-child(2) { background-image: url('/studio-art/night-crossing.jpg'); }
-body.home #home .collage .fal-image:nth-child(3) { background-image: url('/studio-art/cover.jpg'); }
+body.home #home .collage .fal-image:nth-child(1) { background-image: url('/studio-art/amber-dunes.avif'); }
+body.home #home .collage .fal-image:nth-child(2) { background-image: url('/studio-art/night-crossing.avif'); }
+body.home #home .collage .fal-image:nth-child(3) { background-image: url('/studio-art/cover.avif'); }
 @media (min-width: 681px) {
   /* A fallback serif can wrap the description onto another line. Anchor the
      heading independently of the height of the text and controls below it. */

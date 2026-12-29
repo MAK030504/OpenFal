@@ -32,7 +32,7 @@ function library() {
 }
 const card = (item, { favorites, count }) =>
   html`<article class="tp-card">
-    <img alt="" src=${'./studio-art/' + item.art + '.jpg'} />
+    <img alt="" src=${'./studio-art/' + item.art + '.avif'} />
     <div>
       <a href=${'#templates/' + item.id}>${item.name}</a>
       <p>${item.summary}</p>

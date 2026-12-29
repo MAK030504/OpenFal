@@ -35,7 +35,7 @@
   height: 404px;
   background:
     center/cover
-      url('/studio-art/violet-gate.jpg'),
+      url('/studio-art/violet-gate.avif'),
     linear-gradient(#244679, #c5d4dd);
 }
 .mc-poster i {
@@ -68,7 +68,7 @@
   left: -31%;
   background:
     center/cover
-      url('/studio-art/retro-3d.jpg'),
+      url('/studio-art/retro-3d.avif'),
     linear-gradient(#de957e, #f98081);
 }
 .mc-poster b {

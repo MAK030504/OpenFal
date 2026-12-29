@@ -8,6 +8,7 @@ import { MediaPlayer } from '../../../vendor/omniclip/s/components/omni-timeline
 import { mix, shapes, source, timeline } from '../console/agent-timeline.js'
 import { encodeFrames, fps } from './media-export.js'
 import { readMovie, waitFor } from './movie-reader.js'
+import { examplePicture } from './example-picture.js'
 
 const $ = selector => document.querySelector(selector)
 const ms = seconds => Math.round(1000 * seconds)
@@ -256,16 +257,17 @@ export async function connect({ data, media: chat, status, signal, changed, save
       for (const entry of entries) {
         const url = new URL(entry.url, location.href)
         if (url.origin !== location.origin && url.protocol !== 'data:') throw Error('Download the original and use Add files.')
-        const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error' })
-        if (!response.ok) throw Error('Open the original picture and add it as a file.')
-        const blob = await response.blob()
+        const blob = await examplePicture(url, signal, { credentials: 'omit', redirect: 'error' }).catch(() => {
+          signal.throwIfAborted()
+          throw Error('Open the original picture and add it as a file.')
+        })
         batch.push(new File([blob], entry.label, { type: blob.type }))
       }
       await add(batch, place)
     } catch (error) { report(error) }
   }
   $('#example').onclick = () => collect(['amber-dunes', 'after-hours'].map(label => ({
-    url: './studio-art/' + label + '.jpg', label,
+    url: './studio-art/' + label + '.avif', label,
   })), true)
   if (chat.length) {
     const choose = document.createElement('select')

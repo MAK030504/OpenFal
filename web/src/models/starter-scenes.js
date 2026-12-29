@@ -1,16 +1,16 @@
 // The illustrations ship with this app. None of these examples claims to be an endpoint result.
 export const scenes = [
-  ['seamless', 'A white lighthouse on dark rocks, turquoise sea and late afternoon light'],
-  ['amber-dunes', 'A solitary traveler between amber dunes, low sunlight and a long shadow'],
-  ['night-crossing', 'A pedestrian on a rainy street, neon shop signs reflected in puddles'],
-  ['pose', 'Sculpted portrait in violet light, a starry backdrop and sharp rim lighting'],
-  ['interior', 'An indigo reading chair beside a tall window, late evening interior'],
-  ['cover', 'An astronaut floating beside an enormous blue planet with thin rings'],
-  ['after-hours', 'Orange pickup on a coastal road in fog, headlights reflected in wet asphalt'],
-  ['video-clean', 'Snowy mountain ridge in morning light, pale sky and violet shadows'],
-  ['game-intro', 'A traveler inside a lime green tunnel of concentric lights'],
-  ['product-shot', 'Square amber perfume bottle on a stone plinth against a teal backdrop'],
-  ['emoji', 'Tiny pink paper robot on a tiled floor in a pastel courtyard'],
+  ['seamless', 'Silver sardines, lemon halves, red chillies and blue tiles in strict rows'],
+  ['amber-dunes', 'Tiny brass camels crossing dunes of turmeric, paprika and cinnamon'],
+  ['night-crossing', 'A zebra on a night crossing, its black stripes sliding off onto the road'],
+  ['pose', 'Seven acrobats in seven colors, stacked in a tower that leans to one side'],
+  ['interior', 'A living room covered in pink carpet, with a single lime green chair'],
+  ['cover', 'A blue glass saxophone filled with water and two living goldfish'],
+  ['after-hours', 'Vintage convertible knitted from orange wool, one loose thread on the floor'],
+  ['video-clean', 'A crown splash of bright blue ink in front of a white backdrop'],
+  ['game-intro', 'A suit of medieval armor knitted from thick silver yarn, lime backdrop'],
+  ['product-shot', 'Running shoes grown from moss, clover and small white flowers'],
+  ['emoji', 'A wooden crate of lemons, each with a different face carved in its peel'],
 ]
 export function promptsFor(model) {
   if (!model.input?.properties?.prompt) return []

@@ -3,6 +3,7 @@ import { compatibleFields, fieldSpec } from './schema.js'
 
 // These public requests must never read an editor draft or vendor example.
 const assets = 'https://imagine-art.github.io/OpenFal/'
+// Model providers read these by address, so they stay JPEG files.
 export const publicArtwork = (scene) => assets + 'studio-art/' + scene + '.jpg'
 const voices = [
   'The early train rounds the bend as the last stars fade over the harbor.',

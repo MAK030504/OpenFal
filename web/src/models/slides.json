@@ -3,7 +3,7 @@
     "id": "blackforestlabs/flux-3-max/image-to-video",
     "category": "image-to-video",
     "title": "FLUX 3 Max Image to Video",
-    "image": "./studio-art/night-crossing.jpg",
+    "image": "./studio-art/night-crossing.avif",
     "tags": [
       "image-to-video",
       "fast",
@@ -14,7 +14,7 @@
     "id": "minimax/h3-max/text-to-video",
     "category": "text-to-video",
     "title": "H3 Max Text to Video",
-    "image": "./studio-art/amber-dunes.jpg",
+    "image": "./studio-art/amber-dunes.avif",
     "tags": [
       "stylized",
       "transform",
@@ -25,7 +25,7 @@
     "id": "blackforestlabs/flux-3/image-to-video",
     "category": "image-to-video",
     "title": "FLUX 3 Image to Video",
-    "image": "./studio-art/after-hours.jpg",
+    "image": "./studio-art/after-hours.avif",
     "tags": [
       "stylized",
       "transform",
@@ -36,7 +36,7 @@
     "id": "bytedance/seedance-2.5/us/image-to-video",
     "category": "image-to-video",
     "title": "Seedance 2.5 US Image to Video",
-    "image": "./studio-art/violet-gate.jpg",
+    "image": "./studio-art/violet-gate.avif",
     "tags": [
       "stylized",
       "transform",
@@ -47,7 +47,7 @@
     "id": "minimax/h3/image-to-video",
     "category": "image-to-video",
     "title": "MiniMax H3 Image to Video",
-    "image": "./studio-art/comic.jpg",
+    "image": "./studio-art/comic.avif",
     "tags": [
       "stylized",
       "transform",
@@ -58,7 +58,7 @@
     "id": "alibaba/happy-wan/reference-to-video",
     "category": "image-to-video",
     "title": "HappyWan Reference to Video",
-    "image": "./studio-art/studio-arc.jpg",
+    "image": "./studio-art/studio-arc.avif",
     "tags": [
       "video",
       "reference-to-video",
@@ -69,7 +69,7 @@
     "id": "minimax/h3-max/image-to-video",
     "category": "image-to-video",
     "title": "H3 Max Image to Video",
-    "image": "./studio-art/cover.jpg",
+    "image": "./studio-art/cover.avif",
     "tags": [
       "stylized",
       "transform",
@@ -80,7 +80,7 @@
     "id": "google/nano-banana-3",
     "category": "text-to-image",
     "title": "Nano Banana 3",
-    "image": "./studio-art/miniature.jpg",
+    "image": "./studio-art/miniature.avif",
     "tags": [
       "image generation",
       "editable layers",

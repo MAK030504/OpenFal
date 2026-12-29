@@ -27,7 +27,7 @@ export function storyPreview() {
   }
   return html`<figure class="fg-film">
     <video
-      poster="./studio-art/ember-tide.jpg"
+      poster="./studio-art/ember-tide.avif"
       src=${storyURL}
       playsinline
       controls
@@ -70,44 +70,44 @@ const ideas = [
   [
     'relight',
     'Light direction',
-    'Shape a portrait with two colors',
+    'Shape a figure with colored light',
     'Give the light a source, such as a bright window or a softbox. Describe where the highlights should land, then add a second color for the shadows.',
-    'A clay portrait with round glasses and a knitted cap. Warm light brushes the face from the left. A blue rim of light separates the figure from the wall.',
+    'A white plaster elephant on a white floor. A pink, a yellow and a blue flash light it from three sides. The colored shadows cross behind the figure.',
   ],
   [
     'product-shot',
     'Reference edit',
     'Keep the product and change its surroundings',
     'Begin with a reference you can share. Identify the object to preserve, describe the new surface or setting and check the result against the source.',
-    'Keep the bottle and its label fixed. Put it on a sandstone cylinder against a dark teal wall, with a single shadow angled to the right.',
+    'Keep the shoes and their laces fixed. Put them on a sandstone cylinder against a dark teal wall, with a single shadow angled to the right.',
   ],
   [
     'seamless',
     'Composition',
-    'Turn a landscape into a cover',
+    'Turn a pattern into a cover',
     'Decide on a frame and a focal point before writing the rest of the scene. Leave clear space for the title if the picture will become a cover.',
-    'A striped lighthouse rises from a tiny rocky island at sea. Keep the top left open for lettering and angle a pale beam toward the horizon.',
+    'Silver sardines, lemon halves, red chillies and blue tiles in strict rows, seen from above. Keep the top left open for lettering.',
   ],
   [
     'night-crossing',
     'Material study',
     'Describe the surface and its reflection',
     'Choose a material, then describe how it catches the light. Check that the reflected shapes line up with the main subject, especially in night scenes.',
-    'A traveler walks down a wet street under neon signs. Red and violet reflections stretch along the pavement. Use a low, wide view from behind.',
+    'A zebra walks over a crossing at night. Its black stripes slide off onto the wet asphalt. A street lamp is reflected along the road. Use a low, wide view.',
   ],
   [
     'figurine',
     'Character sheet',
     'Carry a subject across a series',
     'Repeat the distinguishing details as you change the camera angle. Save a strong first version and use it as an edit reference to guide the next view.',
-    'Keep the orange robot’s square head and flat black feet. Show it from the right against pale ceramic steps in a miniature studio.',
+    'Keep the astronaut’s round helmet and its gold repair. Show it from the right against pale ceramic steps in a miniature studio.',
   ],
   [
     'billboard',
     'Lettering',
     'Leave room for a short headline',
     'Separate text from instructions with quotation marks. Indicate its position and size and check the spelling after generation. Set critical text separately when preparing artwork for print.',
-    'Put the word “NORTH” on a single glowing sign to the right of a dark alley. Keep the lettering white against a violet background.',
+    'Put the word “NORTH” on a small flag below a knitted hot-air balloon. Keep the lettering white against a violet background.',
   ],
 ]
 
@@ -140,7 +140,7 @@ export function modelIdeas(tool, usePrompt) {
     ${items.map(
       ([image, tag, title, body, prompt]) =>
         html`<article class="ft-example">
-          <img class="ft-compare" src=${'./studio-art/' + image + '.jpg'} loading="lazy" alt=${title} />
+          <img class="ft-compare" src=${'./studio-art/' + image + '.avif'} loading="lazy" alt=${title} />
           <div class="ft-example-copy">
             <span>${tag}</span>
             <h3>${title}</h3>

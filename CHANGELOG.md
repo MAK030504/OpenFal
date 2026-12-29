@@ -6,7 +6,7 @@
 
 ### New pictures
 
-Every catalog cover, tool example and README picture is new. We made them with ImagineArt from our own prompts, which are in [the record](docs/studio-art.json). The background remover, resizer, extender and upscaler examples were made by the tools themselves.
+Every catalog cover, tool example and README picture is new. We made them with ImagineArt from our own prompts, which are in [the record](docs/studio-art.json). The background remover, resizer, extender and upscaler examples were made by the tools themselves. The pictures are AVIF files, checked to look the same as the originals, and the README header is a smooth animation at a fraction of its earlier size. The example texts now describe the new pictures.
 
 ## [1.0.0](https://github.com/imagine-art/OpenFal/releases/tag/v1.0.0) · 29 December 2026
 

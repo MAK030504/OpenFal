@@ -11,6 +11,7 @@ import { mountVideo } from './video.js'
 import { mountWan } from './wan-panel.js'
 import { readReference } from './image-reference.js'
 import { handOff } from '../media/bridge.js'
+import { examplePicture } from './example-picture.js'
 
 const titles = new Map([
   ['fal-ai/veo3.1', 'Veo 3.1'],
@@ -28,48 +29,48 @@ const titles = new Map([
 const briefs = [
   [
     'ugc',
-    'A morning routine',
-    'Show the pink bottle beside a bathroom mirror. The presenter turns it toward the window and reads the label. Finish with a close-up of the cap.',
+    'Taco night',
+    'Show the giant taco in the kitchen from the side. The cook steps in, adds a handful of herbs and looks proud. Finish with a close-up of the phone.',
   ],
   [
     'sticker',
-    'Tiny desk companion',
-    'Unbox a lime-green toy robot on a white desk. The presenter puts it next to a pencil to show its size.',
+    'Beetle collection',
+    'Unpack a linen board of enamel beetles on a white desk. The presenter holds one next to a pencil to show its size.',
   ],
   [
     'relight',
-    'A new pair of shades',
-    'Start outside in hard sunlight. The presenter puts on round sunglasses and points out the tint from two angles.',
+    'Three colored lamps',
+    'Start with a white plaster elephant in the dark. The presenter switches on a pink, a yellow and a blue lamp and points out the shadows.',
   ],
   [
     'packshots',
-    'What fits in my bag',
-    'Take a small amber bottle from a canvas bag. Show the cap, the bottle and the label in three quick shots.',
+    'Thirty flavors',
+    'Slide along a grid of colorful soda bottles. Show a yellow, a red and a violet bottle in three quick shots.',
   ],
   [
     'interior',
-    'Reading corner',
-    'Start with a bare corner and move a dark chair into a patch of sunlight. Finish on a quiet shot of the room.',
+    'The carpet room',
+    'Start on the pink carpet and move up the sofa to the lamp. Finish on a quiet shot of the green chair.',
   ],
   [
     'product-spin',
     'Design details',
-    'Show a ceramic sculpture from the side. Follow the curve of the piece with a slow camera movement.',
+    'Show a spinning top of green onyx and brass from the side. Follow its blurred edge with a slow camera movement.',
   ],
   [
     'figurine',
-    'Clay character',
-    'Show a small orange figure on the workbench. Rotate it gently and describe the finish in one short sentence.',
+    'Porcelain astronaut',
+    'Show a small porcelain astronaut on the workbench. Rotate it gently and describe the gold repair in one short sentence.',
   ],
   [
     'poster',
-    'Behind the stage',
-    'Follow a singer from a dim corridor to the stage. Cut to a red spotlight and the sound of the crowd.',
+    'Strike a tulip',
+    'Follow a hand to a giant matchbox full of red tulips. Cut to one tulip catching fire and the sound of a match.',
   ],
   [
     'product-shot',
-    'Scent review',
-    'Describe an amber perfume bottle in a single line while turning it against a teal background. Hold the final frame for a beat.',
+    'Shoe review',
+    'Describe a pair of moss running shoes in a single line while turning them against a blue background. Hold the final frame for a beat.',
   ],
   [
     'headshot',
@@ -77,7 +78,7 @@ const briefs = [
     'Show the difference a warm side light makes on a portrait. Let the subject turn slightly as the light comes on.',
   ],
 ]
-const art = (id) => './studio-art/' + id + '.jpg'
+const art = (id) => './studio-art/' + id + '.avif'
 const referenceField = (id) => (id.startsWith('meta/') ? 'reference_image_urls' : 'image_urls')
 
 function reel() {
@@ -134,9 +135,7 @@ function setupPreview(area, selected, signal) {
     status.textContent = 'Preparing your captioned preview…'
     dialog.showModal()
     try {
-      const response = await fetch(art(id), { signal: job.signal })
-      if (!response.ok) throw Error('Could not load this illustration.')
-      const file = new File([await response.blob()], id + '.jpg', { type: 'image/jpeg' })
+      const file = new File([await examplePicture(art(id), job.signal)], id + '.jpg', { type: 'image/jpeg' })
       const blob = await encode({
         script: title,
         files: [file],

@@ -9,69 +9,69 @@ import { generators } from './generator-catalog.js'
 import { launchFilm, modelIdeas, promptTips, imageSpecifications } from './generator-tour.js'
 
 const detail = (id) => '#detail/' + encodeURIComponent(id)
-const picture = (id) => './studio-art/' + id + '.jpg'
+const picture = (id) => './studio-art/' + id + '.avif'
 const topics = [
   'Vehicle study',
   'Studio lighting',
   'Architecture',
   'Interior',
-  'Character',
-  'Science fiction',
-  'Portrait',
+  'Pattern',
+  'Glass',
+  'Colored light',
   'Seascape',
-  'Stage design',
+  'Poster idea',
   'Landscape',
 ]
 const cards = [
   [
     'after-hours',
-    'Dusk drive',
-    'A small orange coupe on a wet coastal road at dusk. Use a low side view and leave room for the reflection in the foreground.',
+    'Knitted convertible',
+    'A vintage convertible knitted from thick orange wool, with knitted tires and mirrors. Use a low side view and leave one loose thread.',
   ],
   [
     'product-shot',
-    'Citrus fragrance',
-    'An amber perfume bottle on a sandstone plinth. Frame it against a dark turquoise wall. Add a sharp diagonal shadow and a bright rim of light.',
+    'Moss runners',
+    'Running shoes grown from moss, clover and small white flowers. Put them on an olive green block. Add a hard diagonal shadow and laces made of roots.',
   ],
   [
     'violet-gate',
-    'Midnight courtyard',
-    'A solitary visitor crosses a colonnade at midnight. Silhouette the figure against a large lavender moon framed by dark stone arches.',
+    'Velvet staircase',
+    'A stage set of arches and stairs, upholstered in buttoned violet velvet. Seat a small white dog on the top step and use one hard light.',
   ],
   [
     'interior',
-    'Room study',
-    'A single violet armchair on a polished wooden floor. Warm evening light comes through slatted blinds on the right. Keep the room otherwise empty.',
+    'Carpet room',
+    'A living room where the walls, sofa, lamp and plant wear the same pink carpet. Leave one lime green chair bare. Keep the room otherwise empty.',
   ],
   [
     'sticker',
-    'Acid green mascot',
-    'Design a tiny toy robot with an oversized rectangular head. Lime green light cuts across the tiled floor of an abandoned arcade.',
+    'Enamel beetles',
+    'Rows of enamel beetles in jewel colors with fine metal lines, pinned on cream linen. Let a single beetle crawl away from its place.',
   ],
   [
     'cover',
-    'Orbital crossing',
-    'A space walker drifts above a dark planet with pale blue rings. Place the figure in the bottom left to show the size of the planet.',
+    'Goldfish solo',
+    'A saxophone of clear blue glass filled with water. Two goldfish swim through its curve. Keep the backdrop a flat tomato red.',
   ],
   [
     'relight',
-    'Two-tone portrait',
-    'A stylized bust with a knitted cap and round sunglasses, lit by orange light from the left and a cool blue glow from the right.',
+    'Three flashes',
+    'A white plaster elephant on a white floor, lit by a pink, a yellow and a blue flash. Let the three colored shadows cross behind it.',
   ],
   [
     'ember-tide',
-    'Last watch',
-    'A striped lighthouse above a rough copper sea. Place the sinking sun on the far left and let the waves catch the last orange light.',
+    'Silk wave',
+    'A breaking ocean wave sewn from layers of red and orange silk. Set a folded white paper boat on the crest against a pale pink wall.',
   ],
   [
     'poster',
-    'Opening act',
-    'A red concert poster with the lead singer isolated in two intersecting cones of white light. Leave space for a title above the stage.',
+    'Tulip matches',
+    'A giant open matchbox whose matches carry red tulips instead of heads. Let one tulip burn with a small flame. Leave space for a title above it.',
   ],
   [
     'amber-dunes',
-    'Morning walk',
-    'An explorer looks out over rolling dunes at dawn. Use a wide lens, hazy pastel sky and a single long shadow stretching toward the camera.',
+    'Spice caravan',
+    'A desert of turmeric, paprika and cinnamon powder, seen from low down. Send a caravan of tiny brass camels along a ridge under a blue sky.',
   ],
 ]
 
@@ -170,25 +170,25 @@ const features = [
     'night-crossing',
     'Describe the picture in layers',
     'Begin with a subject and a setting. Follow with the time of day, the direction of the light and what should be in focus.',
-    'A person in a coat walks down a neon street. Frame them from behind with bright signs reflected in the wet asphalt.',
+    'A zebra walks over a crossing on an empty street at night. Its black stripes slide off and lie down on the wet asphalt.',
   ],
   [
     'packshots',
     'Change a detail in a reference',
     'Add your own picture above and specify what should stay fixed. The reference changes the provider route to an image edit. Check the destination before sharing a private photo.',
-    'Keep the shape and front label of the bottle. Replace the background with a warm ochre studio and cast a long shadow to the left.',
+    'Keep the shape of every bottle and the strict grid. Replace the surface with a warm ochre table and cast long shadows to the left.',
   ],
   [
     'figurine',
     'Explore an illustration style',
     'Use concrete materials to set a visual direction. Keep your composition and change one detail at a time to compare the results.',
-    'Make the little orange robot out of matte clay. Arrange white ceramic tiles in a semicircle behind it. Place its shadow directly to the right.',
+    'Make the porcelain astronaut out of matte clay. Arrange white ceramic tiles in a semicircle behind it. Place its shadow directly to the right.',
   ],
   [
     'billboard',
     'Plan the type and layout',
     'Give short lettering in quotes and place it on a simple surface. Inspect every word at full size before you publish, or add final type separately in your design tool.',
-    'Place a cyan sign reading “OPEN” high on the right of a dark city street. Leave the upper left empty for a headline.',
+    'Hang a small flag reading “OPEN” below the basket of a knitted balloon. Leave the upper left empty for a headline.',
   ],
 ]
 const steps = [
@@ -322,12 +322,12 @@ export function exampleCode(tool, operations) {
     if (tool.slug === 'kling-image-4' && !edit) {
       body.result_type = 'series'
       body.prompt =
-        'A visual series of the same orange coupe. Start with the headlights and finish with a wide view of the car on a wet road.'
+        'A visual series of the same knitted orange convertible. Start with the headlights and finish with a wide view of the car and its ball of wool.'
     }
     if (edit && ['kling-image-4', 'mai-image-2.7'].includes(tool.slug)) {
       body.image_urls.push(publicArtwork('interior'))
       body.prompt =
-        'Keep the bottle from the first image. Use the surface, lighting and color palette from the second image.'
+        'Keep the shoes from the first image. Use the surface, lighting and color palette from the second image.'
     }
     return falReference.snippet(endpoint(), body, language)
   }

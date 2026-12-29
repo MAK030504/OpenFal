@@ -4,43 +4,44 @@ import { publicArtwork } from '../models/api-examples.js'
 import { exampleCode, brief, quickStarts } from './generator-guide.js'
 import { relatedTools } from './photo-page.js'
 import { generators } from './generator-catalog.js'
+import { examplePicture } from './example-picture.js'
 
 const models = falCatalog().initial.filter(
   ({ category }) => category === 'text-to-video' || category === 'image-to-video',
 )
 const detail = (id) => '#detail/' + encodeURIComponent(id)
-const image = (id) => './studio-art/' + id + '.jpg'
+const image = (id) => './studio-art/' + id + '.avif'
 
 export const scenes = [
   [
     'after-hours',
-    'Dusk drive',
-    'Track an orange coupe along a wet coast road. Keep the camera level with the wheels as the reflected headlights sweep across the water.',
+    'Knitted drive',
+    'Track a knitted orange convertible across a teal studio. Keep the camera level with the wheels as the loose thread unrolls from its ball of wool.',
   ],
   [
     'poster',
-    'Opening night',
-    'A spotlight falls on a singer. Pan up slowly from the microphone as red curtains part and the crowd starts to applaud.',
+    'Strike a match',
+    'A giant matchbox stands open. Pan up slowly from the box as the red tulips sway and one of them catches fire.',
   ],
   [
     'soundscape',
-    'Another orbit',
-    'Hold the camera over the left shoulder of a space traveler. A planet slides into view and its rings catch the rising sun.',
+    'Loud and pink',
+    'Hold the camera close to a big loudspeaker. Pink powder jumps with each beat and forms a star-shaped wave in the air.',
   ],
   [
     'product-spin',
     'A new angle',
-    'Make a slow half-circle around a porcelain sculpture on a pink plinth. Keep the light still and let the reflection move across its surface.',
+    'Make a slow half-circle around a spinning top of green onyx and brass. Keep the light still and let the reflection move across the mirror below.',
   ],
   [
     'video-clean',
-    'First light',
-    'Watch dawn move over the mountain ridge in a locked shot. Snow changes from cool blue to peach while a low cloud passes through the valley.',
+    'Crown splash',
+    'Watch one drop fall into bright blue ink in a locked shot. The ink rises into a crown, holds for a moment and sinks back in slow motion.',
   ],
   [
     'miniature',
-    'City fog',
-    'Follow the person in the red coat across an empty street. Let the city lights disappear into the mist as the camera falls behind.',
+    'Sugar city',
+    'Follow a single ant across the main square of a city built from sugar cubes. Let the glass stand appear as the camera pulls back.',
   ],
 ]
 
@@ -159,9 +160,7 @@ export async function prepareClip(e, [id, title], usePrompt) {
   }
   button.disabled = true
   try {
-    const res = await fetch(image(id))
-    if (!res.ok) throw Error()
-    const file = new File([await res.blob()], id + '.jpg', { type: 'image/jpeg' })
+    const file = new File([await examplePicture(image(id))], id + '.jpg', { type: 'image/jpeg' })
     if (!root.contains(button) || form.querySelector('fieldset').disabled) return
     const data = new DataTransfer()
     data.items.add(file)

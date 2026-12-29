@@ -9,7 +9,7 @@ import { launch } from '../runtime/launch.mjs'
 const temp = await mkdtemp(join(tmpdir(), 'openfal-examples-'))
 process.env.STUDIO_NO_OPEN = '1'
 process.env.OPENFAL_DB = join(temp, 'check.sqlite')
-const art = (name) => 'web/public/studio-art/' + name + '.jpg'
+const folder = 'web/public/studio-art/'
 const edits = 'web/public/edits/'
 const app = await launch({ localPort: 0 })
 const browser = await chromium.launch({ channel: process.env.SCREEN_BROWSER || 'chrome' })
@@ -34,6 +34,18 @@ try {
     )
     await writeFile(file, Buffer.from(data, 'base64'))
   }
+  // Every scene has an AVIF. Give the tools a JPEG of it.
+  const art = async (name) => {
+    const data = await page.evaluate(async (source) => {
+      const image = await createImageBitmap(await (await fetch(source)).blob())
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height })
+      canvas.getContext('2d').drawImage(image, 0, 0)
+      return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]
+    }, 'data:image/avif;base64,' + (await readFile(folder + name + '.avif')).toString('base64'))
+    const file = join(temp, name + '.jpg')
+    await writeFile(file, Buffer.from(data, 'base64'))
+    return file
+  }
   async function run(tool, source, options) {
     await page.goto(app.url + '#tools/' + tool)
     await page.reload()
@@ -54,17 +66,17 @@ try {
     return readFile(await file.path())
   }
   for (const name of ['after-hours', 'studio-arc', 'headshot', 'poster']) {
-    await webp(await readFile(art(name)), edits + name + '.webp', [180, 192])
+    await webp(await readFile(await art(name)), edits + name + '.webp', [180, 192])
     await webp(await run('image-upscaler', edits + name + '.webp', { factor: 'AI 3×' }), edits + 'image-upscaler-' + name + '.webp')
   }
   for (const [name, width, height] of [
     ['amber-dunes', 960, 1280], ['interior', 1280, 672], ['product-shot', 1280, 880], ['studio-arc', 720, 1280],
   ])
-    await webp(await run('image-extender', art(name), { width, height, fill: 'Blur' }), edits + 'image-extender-' + name + '.webp')
+    await webp(await run('image-extender', await art(name), { width, height, fill: 'Blur' }), edits + 'image-extender-' + name + '.webp')
   for (const [name, width, height] of [
     ['new-angle', 1024, 1280], ['outfit', 720, 1280], ['pose', 1040, 1040], ['product-shot', 1280, 672],
   ])
-    await webp(await run('resize-image', art(name), { width, height }), edits + 'resize-image-' + name + '.webp')
+    await webp(await run('resize-image', await art(name), { width, height }), edits + 'resize-image-' + name + '.webp')
 } finally {
   await browser.close()
   app.stop()
