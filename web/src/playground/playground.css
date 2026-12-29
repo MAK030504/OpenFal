@@ -1,0 +1,578 @@
+main > #playground {
+  margin: 0;
+  padding: 0 0 26px;
+  min-height: calc(100dvh - 80px);
+  color: #202022;
+  font-size: 14px;
+}
+#playground {
+  .pg-heading,
+  .pg-name,
+  .pg-tabs,
+  .pg-tabs button,
+  .pg-tabs a,
+  .pg-submit-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pg-heading {
+    height: 58px;
+    padding-top: 6px;
+  }
+  .pg-name {
+    min-width: 0;
+  }
+  .pg-heading #title {
+    font-size: 17px;
+    font-weight: 550;
+    line-height: 24px;
+    letter-spacing: -0.03em;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    margin: 0;
+  }
+  #sectionLabel,
+  .pg-name > span {
+    color: #65656a;
+    white-space: nowrap;
+  }
+  .pg-heading :is(button, a),
+  .pg-tabs :is(button, a),
+  #pg-schema,
+  #pg-more,
+  #pg-send {
+    text-decoration: none;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    font: inherit;
+    color: inherit;
+    white-space: nowrap;
+    padding: 5px 8px;
+    height: 32px;
+  }
+  .pg-heading .pg-back {
+    font-size: 18px;
+    padding-left: 2px;
+  }
+  .pg-heading .pg-workflow {
+    margin-left: auto;
+    font-size: 13px;
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: 6px;
+  }
+  .pg-heading #pg-focus {
+    font-size: 20px;
+    padding: 2px 6px;
+  }
+  .pg-heading #operation {
+    font-size: 11px;
+    color: #496240;
+    background: #edf6ea;
+    border-radius: 4px;
+    padding: 2px 6px;
+  }
+  .pg-heading :is(a, button):hover,
+  .pg-tabs :is(a, button):hover,
+  #pg-more:hover {
+    background: #eee;
+  }
+  .pg-tabs {
+    height: 40px;
+    border-bottom: 1px solid var(--line);
+    gap: 16px;
+  }
+  .pg-tabs :is(button, a) {
+    height: 40px;
+    border-radius: 0;
+    padding: 0 12px;
+    font-weight: 510;
+    font-size: 14px;
+    border-bottom: 2px solid transparent;
+  }
+  .pg-tabs button[aria-pressed='true'] {
+    border-color: #151515;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(338px, 448px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    padding-top: 15px;
+  }
+  .card {
+    border-radius: 7px;
+    box-shadow: none;
+    border: 1px solid #dddde1;
+    min-width: 0;
+  }
+  .card .bar {
+    background: #f6f6f7;
+    padding: 0 16px;
+    height: 48px;
+    border-bottom: 1px solid #dddde1;
+  }
+  .card h2 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 530;
+  }
+  .bar h2 svg {
+    display: none;
+  }
+  #pg-schema,
+  #pg-more {
+    font-size: 13px;
+    color: #505055;
+  }
+  .pg-right {
+    min-width: 0;
+  }
+  #input {
+    position: sticky;
+    top: 12px;
+    height: max(540px, calc(100dvh - 209px));
+    margin: 0;
+    padding: 0;
+  }
+  #pg-fields {
+    padding: 14px 16px;
+    display: flex;
+    overflow: auto;
+    min-height: 0;
+    gap: 15px;
+  }
+  #pg-fields > div {
+    flex: none;
+  }
+  #pg-fields label,
+  #pg-fields legend {
+    font-size: 14px;
+  }
+  #pg-fields textarea {
+    height: 98px;
+    min-height: 76px;
+    font-size: 14px;
+    line-height: 20px;
+    margin: 6px 0 0;
+    padding: 10px 12px;
+    border-radius: 6px;
+  }
+  #pg-fields .text {
+    color: #555;
+  }
+  #pg-fields :is(select, input[type='number'], input[type='file']) {
+    margin-top: 6px;
+    font-size: 14px;
+    padding: 9px 12px;
+    min-height: 36px;
+    border-radius: 6px;
+  }
+  #pg-fields .ratios span {
+    height: 34px;
+    font-size: 13px;
+  }
+  #pg-fields .ratios input:checked + span {
+    background: #f5f0fe;
+    border-color: #b8a6e9;
+    color: #452a8a;
+  }
+  #promptHint {
+    color: #717174;
+    font-size: 12px;
+  }
+  #pg-choose {
+    width: 100%;
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .pg-submit {
+    border-top: 1px solid #ddd;
+    padding: 10px 16px 12px;
+    background: #fbfbfb;
+  }
+  .pg-submit-line {
+    margin-top: 3px;
+  }
+  #reset,
+  #run {
+    height: 32px;
+    font-size: 14px;
+    margin: 0;
+    border-radius: 5px;
+    padding: 6px 12px;
+  }
+  #run {
+    flex: 1;
+    background: #783afb;
+    border-color: #783afb;
+    color: white;
+  }
+  #run:hover {
+    background: #6532d8;
+  }
+  #run svg {
+    display: none;
+  }
+  #pg-send {
+    font-size: 12px;
+    color: #48484e;
+    display: block;
+    margin: 4px auto 0;
+    padding: 3px;
+    height: 22px;
+  }
+  #pg-send:hover {
+    text-decoration: underline;
+  }
+  #cost,
+  #error {
+    font-size: 12px;
+    margin: 0 0 10px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+  }
+  #pg-expand {
+    display: none;
+  }
+  .result .body {
+    padding: 14px 16px 10px;
+    gap: 10px;
+  }
+  .result .stage {
+    min-height: 360px;
+    background: #f2f2f3;
+    border-radius: 6px;
+  }
+  .result #empty {
+    padding: 20px;
+    text-align: center;
+  }
+  .result .foot {
+    min-height: 35px;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .result .foot :is(a, button) {
+    height: 32px;
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .result #status {
+    margin-right: auto;
+    font-size: 13px;
+  }
+  .result #request {
+    min-height: 360px;
+    overflow-wrap: anywhere;
+  }
+  #request pre {
+    max-height: 300px;
+    overflow: auto;
+  }
+  .pg-overview {
+    margin: 22px 0 0;
+  }
+  .pg-overview h2 {
+    font-size: 13px;
+    font-weight: 520;
+    background: #f5f5f6;
+    padding: 8px 12px;
+    border-radius: 5px;
+  }
+  #description {
+    margin: 10px 0 14px;
+    color: #555;
+    line-height: 20px;
+  }
+  #pg-examples {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #pg-examples button {
+    display: flex;
+    flex-direction: column;
+    white-space: normal;
+    padding: 0;
+    gap: 0;
+    min-width: 0;
+    align-items: start;
+    text-align: left;
+    justify-content: flex-start;
+    color: #212124;
+    border-radius: 7px;
+    overflow: hidden;
+  }
+  #pg-examples img {
+    display: block;
+    aspect-ratio: 1.6;
+    width: 100%;
+    object-fit: cover;
+  }
+  #pg-examples small,
+  #pg-examples span {
+    font-size: 13px;
+    padding: 12px;
+    line-height: 18px;
+    font-weight: 440;
+  }
+  #pg-examples small {
+    padding-bottom: 0;
+    color: #6c6c72;
+  }
+  #pg-examples button:hover {
+    background: #f5f4f7;
+    border-color: #b8a6e9;
+  }
+  &.pg-wide .workspace {
+    display: block;
+  }
+  &.pg-wide #input,
+  &.pg-wide .pg-overview {
+    display: none;
+  }
+  &.pg-wide .result .stage {
+    min-height: 68dvh;
+  }
+}
+@media (max-width: 1050px) {
+  #playground .workspace {
+    grid-template-columns: minmax(324px, 39%) minmax(0, 1fr);
+    gap: 14px;
+  }
+  #playground #pg-examples {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 730px) {
+  main > #playground {
+    padding: 0 4px 305px;
+  }
+  body:has(#playground:not([hidden])) #market-links:not(.expanded) {
+    width: auto;
+    gap: 4px;
+  }
+  body:has(#playground:not([hidden]))
+    #market-links:not(.expanded)
+    > :not(a[href='#history'], a[href='#explore'], a[href='#playground']) {
+    display: none;
+  }
+  #playground .pg-heading {
+    padding: 8px 0 0;
+    height: 57px;
+    gap: 8px;
+  }
+  #playground .pg-heading :is(.pg-back, button) {
+    height: 40px;
+    width: 40px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    padding: 8px;
+    text-align: center;
+    flex: none;
+  }
+  #playground .pg-name {
+    flex: 1;
+    gap: 2px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    justify-content: space-between;
+    padding-left: 10px;
+    height: 40px;
+  }
+  #playground .pg-name #title {
+    font-size: 14px;
+  }
+  #playground .pg-name #change {
+    border: none;
+    width: 30px;
+    height: 34px;
+    padding: 4px;
+  }
+  #playground .pg-heading :is(.pg-name > span, #operation, .pg-workflow),
+  #playground .pg-tabs {
+    display: none;
+  }
+  #playground .workspace {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0;
+    padding-top: 16px;
+  }
+  #playground .pg-right {
+    width: 100%;
+  }
+  #playground .result .stage {
+    min-height: 0;
+    aspect-ratio: auto;
+    /* Reserve space for progress, Edit and Download above the input sheet. */
+    height: clamp(128px, 100dvh - 610px, 350px);
+    flex: none;
+  }
+  #playground .result .body {
+    padding: 12px 10px;
+    gap: 8px;
+  }
+  #playground .result .foot {
+    min-height: 23px;
+  }
+  #playground .result #request {
+    min-height: 278px;
+  }
+  #playground #input {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    height: min(288px, 50dvh);
+    min-height: min(212px, 90dvh);
+    border-radius: 14px 14px 0 0;
+    border: 0;
+    border-top: 1px solid #ddd;
+    box-shadow: 0 -6px 30px #0001;
+    z-index: 6;
+  }
+  #playground.pg-open #input {
+    height: min(78dvh, 720px);
+  }
+  #playground #input .bar {
+    display: none;
+  }
+  #playground #pg-expand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 24px;
+    flex: none;
+    background: white;
+    border: none;
+  }
+  #playground #pg-expand span {
+    display: block;
+    height: 4px;
+    width: 40px;
+    border-radius: 12px;
+    background: #c5c5c5;
+  }
+  #playground #pg-fields {
+    padding: 8px 16px 14px;
+    gap: 12px;
+    overscroll-behavior: contain;
+  }
+  #playground #pg-fields textarea {
+    font-size: 16px;
+    height: 110px;
+  }
+  #playground .pg-submit {
+    padding: 6px 16px max(10px, env(safe-area-inset-bottom));
+  }
+  #playground #pg-examples {
+    grid-template-columns: 1fr 1fr;
+  }
+  #playground #pg-examples span {
+    font-size: 12px;
+    line-height: 17px;
+    padding: 9px;
+  }
+  #playground #run kbd {
+    display: none;
+  }
+  #playground #run,
+  #playground #reset {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 730px) {
+  body:has(#playground:not([hidden])) header #market-links:not(.expanded) {
+    display: flex;
+    order: 0;
+    flex: none;
+    width: auto;
+    gap: 0;
+  }
+  body:has(#playground:not([hidden])) header #market-links:not(.expanded) > a {
+    font-size: 0;
+    padding: 4px;
+    gap: 0;
+    min-width: 28px;
+    height: 34px;
+    justify-content: center;
+  }
+  body:has(#playground:not([hidden])) header #market-links:not(.expanded) > a svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+  }
+  body:has(#playground:not([hidden])) header #market-links:not(.expanded) #count {
+    display: none;
+  }
+  body:has(#playground:not([hidden])) #market-links:not(.expanded) > a:is([href='#sandbox'], [href='#jobs']) {
+    display: none;
+  }
+  body:has(#playground:not([hidden])) #connect {
+    padding-inline: 8px;
+  }
+  #playground .pg-heading {
+    padding-top: 0;
+    height: 56px;
+  }
+  #playground #pg-expand::after {
+    content: 'Show all inputs';
+    font-size: 11px;
+    color: #555;
+  }
+  #playground.pg-open #pg-expand::after {
+    content: 'Collapse inputs';
+  }
+  #playground #pg-expand {
+    gap: 8px;
+  }
+  #playground .pg-right {
+    scroll-margin-bottom: 300px;
+  }
+  #playground .foot,
+  #playground .pg-overview button {
+    scroll-margin-bottom: min(310px, 50vh);
+  }
+  #playground .result .foot {
+    justify-content: flex-start;
+  }
+  #playground .result .foot:has(#download:not([hidden])) #status {
+    flex-basis: 100%;
+  }
+  #playground .result .foot :is(#pg-edit, #download) {
+    flex: 1;
+    justify-content: center;
+  }
+  #playground #status:not(:only-child) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  #playground.pg-wide {
+    padding-bottom: 26px;
+  }
+}
+@media (max-width: 355px) {
+  body:has(#playground:not([hidden])) header #market-links:not(.expanded) > a {
+    min-width: 23px;
+    padding: 2px;
+  }
+  body:has(#playground:not([hidden])) header .wrap {
+    gap: 3px;
+    padding-inline: 6px;
+  }
+}
+#playground #pg-copy {
+  max-width: 42px;
+}
+#playground #pg-edit[hidden],
+#playground #pg-choose[hidden],
+#playground #checkpoint[hidden] {
+  display: none;
+}

@@ -73,32 +73,32 @@
       </section>
       <section id="workflows" hidden></section>
       <section id="playground">
-        <div class="intro">
-          <div>
-            <div class="eyebrow">
-              <span id="sectionLabel">BROWSER</span><span>/</span
-              ><span id="operation">PROCEDURAL IMAGE</span>
-            </div>
+        <div class="pg-heading">
+          <a class="pg-back" aria-label="Back to models" href="#explore">←</a>
+          <div class="pg-name">
+            <span id="sectionLabel">Browser</span><span aria-hidden="true">/</span>
             <h1 id="title">Landscape Studio</h1>
-            <p id="description"></p>
+            <button id="change" aria-label="Switch model" title="Switch model"><i data-lucide="chevrons-up-down"></i></button>
           </div>
-          <button id="change">
-            <i data-lucide="blocks"></i>Switch model<i data-lucide="chevrons-up-down"></i>
-          </button>
+          <span id="operation">Procedural image</span>
+          <button id="pg-copy" aria-label="Copy playground link" title="Copy playground link"><i data-lucide="copy"></i></button>
+          <a class="pg-workflow" href="#workflows">Open workflows ↗</a>
+          <button id="pg-focus" aria-label="Focus on result" aria-pressed="false" title="Focus on result">⛶</button>
+        </div>
+        <div class="pg-tabs">
+          <button id="pg-preview" aria-pressed="true"><i data-lucide="play"></i> Playground</button>
+          <button id="pg-request" aria-pressed="false">API</button>
+          <button id="pg-gallery">Examples</button>
+          <a href="#connectors">MCP</a>
         </div>
         <div class="workspace">
           <form id="input" class="card">
             <div class="bar">
               <h2><i data-lucide="sliders-horizontal"></i>Input</h2>
-              <button type="button" class="quiet" id="reset">
-                <i data-lucide="rotate-ccw"></i>Reset
-              </button>
+              <button type="button" id="pg-schema">Request JSON</button>
             </div>
-            <div class="body">
-              <div id="checkpoints" hidden>
-                <label for="checkpoint">Model</label
-                ><select id="checkpoint"></select>
-              </div>
+            <button id="pg-expand" aria-expanded="false" aria-label="Show all inputs" type="button"><span></span></button>
+            <div class="body" id="pg-fields">
               <div>
                 <div class="line">
                   <label for="prompt" id="promptLabel">Prompt</label
@@ -117,6 +117,11 @@
                   >The text sets terrain and color. Try “sunset”, “forest” or “night”.</small
                 >
               </div>
+              <div id="checkpoints" hidden>
+                <label for="checkpoint">Model</label>
+                <select id="checkpoint"><option value="">Choose a model</option></select>
+                <button id="pg-choose" type="button">Find a model for this computer</button>
+              </div>
               <div id="upload" hidden>
                 <label for="file">Reference image <span>· optional</span></label>
                 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" />
@@ -127,7 +132,7 @@
                     </button>
                   </div>
                   <div class="line">
-                    <label for="strength">Denoise strength</label><output for="strength">0.65</output>
+                    <label for="strength">Redraw strength</label><output for="strength">0.65</output>
                   </div>
                   <input type="range" id="strength" min="0.05" max="1" value="0.65" step="0.05" />
                 </div>
@@ -168,13 +173,20 @@
                   </button>
                 </div>
               </div>
+            </div>
+            <div class="pg-submit">
+              <div id="error" role="alert" hidden></div>
               <p id="cost" hidden></p>
+              <div class="pg-submit-line">
+              <button type="button" id="reset">Reset</button>
               <button id="run" class="primary" type="submit">
                 <i data-lucide="play"></i><span>Run</span><kbd>⌘ ↵</kbd>
               </button>
-              <div id="error" role="alert" hidden></div>
+              </div>
+              <button id="pg-send" type="button">Try this prompt in Sandbox →</button>
             </div>
           </form>
+          <div class="pg-right">
           <div class="card result">
             <div class="bar">
               <h2><i data-lucide="image"></i>Result</h2>
@@ -198,11 +210,17 @@
               </div>
               <div class="line foot">
                 <button type="button" id="stopDrawing" hidden>Stop</button><span id="status" role="status"></span
-                ><a id="download" class="button" download="openfal.png" hidden
+                ><button id="pg-edit" hidden>Edit image</button><a id="download" class="button" download="openfal.png" hidden
                   ><i data-lucide="download"></i>Download</a
                 >
               </div>
             </div>
+          </div>
+          <section class="pg-overview" aria-label="Model overview">
+            <div class="line"><h2>Overview</h2><button id="pg-more">More examples ↗</button></div>
+            <p id="description"></p>
+            <div id="pg-examples"></div>
+          </section>
           </div>
         </div>
       </section>

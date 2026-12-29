@@ -1,3 +1,4 @@
+import { mountPlayground } from './playground/index.js'
 import { mountHistory } from './history/index.js'
 import { displayName, readyName } from './model-choice'
 import { mountSandbox } from './sandbox/index.js'
@@ -172,6 +173,9 @@ function ready() {
   return comfy() ? s.comfy && !!$('#checkpoint').value : s.providers.includes(provider)
 }
 function update() {
+  $('#pg-choose').hidden = !comfy() || !!$('#checkpoint').value
+  $('#checkpoint').hidden = !runner.status?.models?.length
+  $('#checkpoints label').hidden = $('#checkpoint').hidden
   $('#detailSize').hidden = !isTurbo()
   if (isTurbo()) {
     const format = (dimensions) => dimensions[ratio()].join(' × ')
@@ -189,7 +193,7 @@ function update() {
   $('#cost').hidden = !cloud()
   $('#cost').textContent = ready()
     ? 'Your prompt goes to ' + models[provider][0] + '. Provider fees apply.'
-    : 'Configure a ' + models[provider][0] + ' key on your runner. Provider fees apply.'
+    : 'Open Start with provider and choose ' + models[provider][0] + '. Provider fees apply.'
   const body = params()
   if (body.image) body.image = '<image data URL>'
   $('#requestLabel').textContent = browser() ? 'Browser parameters' : 'POST /generate'
@@ -208,6 +212,7 @@ function select(providerId) {
   if (providerId === 'sprite' && examples.includes($('#prompt').value)) $('#prompt').value = spritePrompts[0]
   if (providerId !== 'sprite' && spritePrompts.includes($('#prompt').value)) $('#prompt').value = examples[0]
   provider = providerId
+  playground?.select(providerId)
   const [name, source, description] = models[provider]
   $('#title').textContent = name
   $('#description').textContent = description
@@ -225,7 +230,7 @@ function select(providerId) {
   update()
 }
 function showResult(item) {
-  $('#output').hidden = $('#download').hidden = !item
+  $('#pg-edit').hidden = $('#output').hidden = $('#download').hidden = !item
   $('#empty').hidden = !!item
   $('#empty').textContent = 'Your result will appear here'
   $('#status').textContent = item ? item.info : 'Ready for input'
@@ -238,6 +243,8 @@ function showResult(item) {
   }
 }
 function toggleRequest(on) {
+  $('#pg-preview').setAttribute('aria-pressed', String(!on))
+  $('#pg-request').setAttribute('aria-pressed', String(on))
   $('#request').hidden = !on
   $('#stage').hidden = on
   $('#api').setAttribute('aria-pressed', on)
@@ -413,13 +420,14 @@ function error(message) {
 async function run(e) {
   e.preventDefault()
   if (busy || (comfy() && readingFile)) return
-  if (!ready()) return runner.open()
+  if (!ready()) return runner.open(cloud())
   const body = params()
   if (!body.prompt) return error('Enter a prompt.')
   const chosenRatio = ratio()
   const start = performance.now()
   busy = true
   $('#error').hidden = true
+  playground.revealProgress()
   $('#status').textContent = 'Rendering…'
   toggleRequest(false)
   update()
@@ -556,6 +564,33 @@ document.addEventListener('keydown', (e) => {
 })
 $('kbd').textContent = navigator.platform.startsWith('Mac') ? '⌘ ↵' : 'Ctrl ↵'
 $('#prompt').value = examples[0]
+const playground = mountPlayground($('#playground'), {
+  choose: () => runner.open(),
+  example: (value) => {
+    $('#prompt').value = value
+    update()
+  },
+  samples: examples,
+  spritePrompts,
+  landscape,
+  send() {
+    $('#sandbox').handoff = {
+      prompt: $('#prompt').value,
+      category: comfy() && reference ? 'image-to-image' : 'text-to-image',
+      images: comfy() && reference ? [reference] : [],
+      id: sprite()
+        ? 'browser'
+        : comfy()
+          ? 'comfyui:' + $('#checkpoint').value
+          : provider === 'fal'
+            ? 'fal-ai/flux/schnell'
+            : provider,
+      seed: Number($('#seed').value),
+      ratio: { wide: '3:2', square: '1:1', tall: '2:3' }[ratio()],
+    }
+    location.hash = 'sandbox'
+  },
+})
 const modules = init(runner, artwork.browser)
 select('browser')
 showResult({ image: landscape(params()), info: 'Example · 1536 × 1024' })

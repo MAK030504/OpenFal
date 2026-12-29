@@ -209,8 +209,14 @@ export function setupChooser($, install) {
     } catch {
       /* Private tabs */
     }
-    if (/^#setup(\/|$)/.test(location.hash)) history.replaceState(null, '', '#home')
   })
+  // A queued close event can arrive after a user reopens the chooser.
+  // Only a direct dismissal, never a navigation, should change the route.
+  const dismiss = () => {
+    if (/^#setup(\/|$)/.test(location.hash)) history.replaceState(null, '', '#home')
+  }
+  dialog.addEventListener('cancel', dismiss)
+  $('#close').addEventListener('click', dismiss)
   downloadLink($('#getApp a'))
   select(location.hash === '#setup/manual')
   return {

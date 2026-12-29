@@ -704,6 +704,7 @@ export function mountSandbox(
         void localOptions()
     },
     async open(handoff) {
+      $('details').open = false
       const ticket = ++opening
       if (!catalog.length)
         try {
