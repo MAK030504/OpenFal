@@ -1,4 +1,5 @@
 import { releaseInput } from './release-check.mjs'
+import { webhooks } from './webhooks.mjs'
 import { EventEmitter } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, randomBytes } from 'node:crypto'
@@ -19,7 +20,7 @@ const config = z
   .strict()
 const params = z.object({ prompt: z.string().trim().min(1).max(1500), seed: seed.optional() }).strict()
 export const inputSchema = z.toJSONSchema(params)
-export function platform({ file = ':memory:', execute, installed, verifySample, notify, available = () => true }) {
+export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true }) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(file)
   const updates = new EventEmitter()
@@ -40,26 +41,10 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     closed = false,
     wake
   const detail = (name, rev) => one('SELECT * FROM releases WHERE name=? AND rev=?', name, rev)
+  const hooks = webhooks(db, { ...hookOptions, notify })
   const event = (id, kind) => {
-    const at = Date.now()
-    const { lastInsertRowid: idx } = run(
-      'INSERT INTO events(id,kind,at,delivery) VALUES (?,?,?,?)',
-      id,
-      kind,
-      at,
-      notify ? 'sending' : 'local',
-    )
+    hooks.event(id, kind)
     if (id.length === 36) updates.emit('job:' + id)
-    if (notify) deliver({ id, kind, at, idx })
-  }
-  async function deliver(entry) {
-    let result = 'delivered'
-    try {
-      await notify(entry)
-    } catch {
-      result = 'failed'
-    }
-    if (!closed) run('UPDATE events SET delivery=? WHERE idx=?', result, entry.idx)
   }
   function schedule(delay = 0) {
     if (closed || active) return
@@ -144,7 +129,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
           'SELECT id,name,rev,submitted,started,finished,status,error FROM jobs ORDER BY submitted DESC,rowid DESC LIMIT 200',
         ),
         events: all('SELECT * FROM events ORDER BY idx DESC LIMIT 100'),
-        webhook: !!notify,
+        webhook: hooks.enabled,
         keys: Array.from(keys.values(), (k) => ({ ...k })),
         inputSchema,
       }
@@ -254,14 +239,11 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
         }
       throw Error('Key expired.')
     },
-    replay({ idx }) {
-      const e = one('SELECT id,kind,at,idx FROM events WHERE idx=?', z.number().int().parse(idx))
-      if (!notify || !e) throw Error('No event or receiver configured.')
-      return deliver(e).then(() => ({ idx }))
-    },
+    ...hooks.actions,
   }
   schedule()
   return {
+    receiveHook: hooks.receive,
     watch(id, fn) {
       updates.on('job:' + id, fn)
       return () => updates.off('job:' + id, fn)
@@ -287,6 +269,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       closed = true
       trial?.controller.abort()
       clearTimeout(wake)
+      hooks.close()
       db.close()
     },
   }

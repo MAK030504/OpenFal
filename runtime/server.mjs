@@ -90,21 +90,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (!(await deps.inventory()).models.includes(input.model)) throw Error('Checkpoint unavailable.')
       return deps.generate(input, undefined, signal)
     },
-    notify: env.OPENFAL_HOOK
-      ? async (entry) => {
-          const url = new URL(env.OPENFAL_HOOK)
-          if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1'))
-            throw Error('Use HTTPS or loopback.')
-          const r = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(entry),
-            signal: AbortSignal.timeout(8000),
-            redirect: 'error',
-          })
-          if (!r.ok) throw Error('Delivery failed.')
-        }
-      : undefined,
+    hookOptions: { env, transport: overrides.hookTransport },
   })
   const workflows = workflowService(
     env.OPENFAL_DB || ':memory:',
@@ -152,6 +138,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
     if (req.method === 'OPTIONS') return reply(204)
     if (req.method === 'GET' && req.url.startsWith('/asset-view/')) return sharedImages.serve(req.url, res)
+    if (req.url === '/webhooks/fal') return control.receiveHook(req, reply)
     const local = req.url.startsWith('/local/')
     const owner =
       token &&

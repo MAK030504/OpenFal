@@ -1,3 +1,4 @@
+import { falCallback } from './control/webhooks.mjs'
 import { prepareFiles } from './control/attachments.mjs'
 import { modules } from './modules.mjs'
 
@@ -45,7 +46,11 @@ export async function inference(
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw Error('Provide a JSON input object')
     if (action === 'run' && confirmed !== true) throw Error('Confirm provider charges before sending.')
-    return queue[action](endpoint, { input: prepareFiles(input), ...(abortSignal && { abortSignal }) })
+    return queue[action](endpoint, {
+      input: prepareFiles(input),
+      ...(action === 'submit' && falCallback(env)),
+      ...(abortSignal && { abortSignal }),
+    })
   }
   if (typeof requestId !== 'string' || !/^[a-z0-9_-]{1,128}$/i.test(requestId))
     throw Error('Invalid request ID')

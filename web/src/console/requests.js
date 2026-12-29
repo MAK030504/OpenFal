@@ -127,6 +127,7 @@ export function requests(ctx) {
         ${row.endpoint === 'fal-ai/flux-lora-fast-training' && row.external && validRequest(row.endpoint, row.external)
           ? html`<a class="oc-main" href=${'#training/' + row.external}>Open training job</a>`
           : nothing}
+        ${row.external && ['fal', 'local'].includes(row.provider) ? html`<a href=${'#hooks/' + encodeURIComponent(row.external)}>Delivery history →</a>` : nothing}
         ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
       </div>
       ${recoverable && pending ? html`<p>Use Queue to check progress or request cancellation. Checking will not submit a new run.</p>` : nothing}

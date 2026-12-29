@@ -180,6 +180,7 @@ export async function operator(ctx) {
           <a href="#deployments">Manage endpoints →</a>
         </div>`,
     )
+  if (view === 'hooks') return (await import('./hooks.js')).showHooks(ctx, bar)
   if (!status)
     return paint(
       html`${bar}
@@ -444,19 +445,11 @@ ${result.error || ''}</pre>
             </button>
           </div>`,
       )}`
-    const hooks = html`<p>
-        ${data.webhook ? 'Webhook enabled' : 'Set OPENFAL_HOOK to your trusted HTTPS receiver or local HTTP receiver and restart the service.'}
-        Event payloads contain event number, request ID or endpoint, timestamp and state. Replaying a delivery
-        may trigger the receiver again.
-      </p>
-      ${data.events.map((e) => html`<div class="oc-entry"><b>#${e.idx} · ${e.kind}</b><span>${e.id} · ${when(e.at)}</span><span>${e.delivery}</span>${data.webhook ? html`<button @click=${action('replay', { idx: e.idx })}>Replay</button>` : ''}</div>`)}`
     paint(
       html`${bar}${
         view === 'keys'
           ? keys
-          : view === 'hooks'
-            ? hooks
-            : html`${home()}${
+          : html`${home()}${
                 view === 'deployments'
                   ? deployments()
                   : view === 'local'
