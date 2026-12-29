@@ -1,3 +1,4 @@
+import { mediaSession } from './edit-session.js'
 import { html, render, nothing } from 'lit-html'
 import { readReference } from './image-reference.js'
 
@@ -11,7 +12,9 @@ async function read(file) {
 export function mountVideo(root, runner, signal) {
   const host = root.querySelector('.ft-local-video')
   const prompt = root.querySelector('[name=prompt]')
-  const storageKey = 'openfal.ltx.request'
+  const storageKey = 'openfal.local-video.' + location.hash
+  const legacyKey = 'openfal.ltx.request'
+  let storageWarning = ''
   let report,
     message = '',
     busy = false,
@@ -21,9 +24,13 @@ export function mountVideo(root, runner, signal) {
     revision = 0
   try {
     id = sessionStorage.getItem(storageKey)
+    if (!id && (id = sessionStorage.getItem(legacyKey))) {
+      sessionStorage.setItem(storageKey, id)
+      sessionStorage.removeItem(legacyKey)
+    }
     if (id) message = 'You have a previous request. Resume tracking to check the result.'
   } catch {
-    message = 'Keep this tab open. This browser cannot remember the request after a refresh.'
+    storageWarning = 'Keep this tab open. This browser cannot remember the request after a refresh.'
   }
   // Remember only the runner-owned job number. Frames and prompts stay out of storage.
   function remember(next) {
@@ -33,7 +40,7 @@ export function mountVideo(root, runner, signal) {
       if (next) sessionStorage.setItem(storageKey, next)
       else if (sessionStorage.getItem(storageKey) === previous) sessionStorage.removeItem(storageKey)
     } catch {
-      message += ' Keep this tab open. Browser storage is unavailable.'
+      storageWarning = 'Keep this tab open. Browser storage is unavailable.'
     }
   }
   signal?.addEventListener('abort', () => {
@@ -49,7 +56,7 @@ export function mountVideo(root, runner, signal) {
     draw()
   }
   async function cancel() {
-    if (!id || busy || video) return
+    if (!id || busy || signal.aborted) return
     if (!runner?.status?.comfy) return runner?.open()
     revision++
     tracking = false
@@ -59,11 +66,12 @@ export function mountVideo(root, runner, signal) {
     try {
       const result = await runner.localVideo({ action: 'cancel', id })
       if (result.state === 'cancelled') {
-        message = 'Video cancelled.'
+        message = 'Cancellation sent to your computer.'
         remember()
       } else message = 'The job may have finished. Resume tracking to check the result.'
     } catch (error) {
       message = error.message
+      if (/Unknown local video/.test(message)) remember()
     } finally {
       busy = false
       draw()
@@ -86,6 +94,7 @@ export function mountVideo(root, runner, signal) {
           video = result.video
           message = 'Ready. Your MP4 is also in ComfyUI output.'
           remember()
+          history.capture()
           return
         }
         if (result.state !== 'pending')
@@ -96,7 +105,10 @@ export function mountVideo(root, runner, signal) {
       }
       if (tracking && session === revision) message = 'Check the ComfyUI queue before submitting again.'
     } catch (e) {
-      if (session === revision) message = e.message
+      if (session === revision) {
+        message = e.message
+        if (/Unknown local video|generation failed|No MP4/.test(message)) remember()
+      }
     } finally {
       if (session === revision) {
         tracking = false
@@ -126,6 +138,7 @@ export function mountVideo(root, runner, signal) {
       return
     }
     const chosen = [a, b].filter(Boolean)
+    history.capture()
     report = undefined
     busy = true
     message = 'Checking local nodes and model files…'
@@ -156,6 +169,7 @@ export function mountVideo(root, runner, signal) {
         seed: Number(data.get('seed')),
         images,
       })
+      if (!result.id) throw Error('Check the queue before trying again. No job number was returned.')
       video = undefined
       message = 'Job submitted.'
       remember(result.id)
@@ -203,14 +217,16 @@ export function mountVideo(root, runner, signal) {
             <label
               >Seed<input type="number" required min="0" max="2147483647" value="42" name="seed"
             /></label>
-            <label>Start frame<input type="file" accept="image/jpeg,image/png,image/webp" /></label>
-            <label>End frame<input type="file" accept="image/jpeg,image/png,image/webp" /></label>
+            <label>Start frame<input type="file" name="start" accept="image/jpeg,image/png,image/webp" /></label>
+            <label>End frame<input type="file" name="end" accept="image/jpeg,image/png,image/webp" /></label>
             <button
               type="button"
               @click=${() => {
                 host.querySelector('form').reset()
                 report = undefined
+                invalidate()
                 message = ''
+                history.capture()
                 draw()
               }}
             >
@@ -227,6 +243,7 @@ export function mountVideo(root, runner, signal) {
           >. The four weights total about 38.7 GB. Check reads the node inventory only. No automatic downloads.
         </p>
         <p role="status">${message}</p>
+        ${storageWarning ? html`<p>${storageWarning}</p>` : nothing}
         ${
           report
             ? html`<ul>
@@ -237,7 +254,7 @@ export function mountVideo(root, runner, signal) {
         }
         ${id ? html`<p>Job · ${id}</p>` : nothing}
         ${tracking ? html`<button @click=${stop}>Stop tracking</button>` : id ? html`<button ?disabled=${busy} @click=${track}>Resume tracking</button>` : nothing}
-        ${id ? html`<button ?disabled=${busy} @click=${cancel}>Cancel video</button>
+        ${id ? html`<button ?disabled=${busy} @click=${cancel}>Cancel render</button>
           ${!tracking ? html`<button ?disabled=${busy} @click=${() => {
             if (!confirm('Forget this request? The job can still finish in ComfyUI.')) return
             message = 'Request forgotten. Check ComfyUI before starting another video.'
@@ -254,4 +271,25 @@ export function mountVideo(root, runner, signal) {
     )
   }
   draw()
+  const invalidate = () => {
+    if (!video || busy || tracking) return
+    video = undefined
+    message = 'The settings changed. Generate a new clip or undo the change.'
+    draw()
+  }
+  host.querySelector('form').addEventListener('change', invalidate)
+  prompt.addEventListener('input', invalidate, { signal })
+  prompt.addEventListener('film-restore', invalidate, { signal })
+  const history = mediaSession({
+    host, prompt, signal, panel: 'ltx',
+    busy: () => busy || tracking || !!id,
+    notice: (text) => { message = text; draw() },
+    read: () => ({ video }),
+    restore: (state) => {
+      report = undefined
+      video = state.video
+      message = video ? 'Saved clip ready.' : 'Review the settings before generating.'
+      draw()
+    },
+  })
 }

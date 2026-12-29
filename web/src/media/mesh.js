@@ -13,12 +13,14 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { clone as cloneScene } from 'three/addons/utils/SkeletonUtils.js'
 import { checkGlb, relief } from './geometry.js'
 import { landscape } from '../landscape.js'
 import { download } from '../console/store.js'
 import { readResult } from './bridge.js'
 import { openModel } from '../gallery.js'
-import { editHistory, projectPicker } from './projects.js'
+import { editHistory, projectShelf } from './projects.js'
+import { makeObject, textures, textureCanvas } from './object.js'
 
 export const meshTool = { contract: 1, version: '1.0.0', mount }
 function release(obj) {
@@ -44,33 +46,50 @@ async function parse(blob) {
   })
   return new GLTFLoader(manager).parseAsync(bytes, '')
 }
-function mount({ $, out, controls, run, status, describe, action, input, depthModel = depthEngine }) {
+function mount({ $, out, controls, run, status, describe, action, input, runner, depthModel = depthEngine }) {
   controls.innerHTML = `<label>Image or GLB<input type="file" accept=".glb,model/gltf-binary,image/png,image/jpeg,image/webp"></label>
  <p>Drop a file here. Lighter parts of a picture rise above darker ones. For a complete object, open Trellis with your own key.</p>
  <small data-origin></small>
  <img class="mf-photo" alt="Source image" hidden>
+ <p data-kind></p>
+ <div data-build hidden>
+ <label>Texture size<select data-size><option>512</option><option selected>1024</option><option>2048</option></select></label>
+ <details><summary>Advanced</summary><label>Seed<input data-seed type="number" min="0" max="2147483647" step="1" placeholder="Random"></label></details>
+ <button data-object>Generate full object · paid key</button>
+ <small>Trellis uploads the image to your provider and estimates the hidden sides. <a href="#jobs">Queue</a></small>
+ </div>
  <div class="mf-bars"><button data-depth disabled>Estimate AI depth</button><button data-map hidden>Save depth PNG</button></div>
  <small>Depth Anything V2 Small · 27 MB on first use. Measures the visible surface only.</small>
- <details open><summary>View and depth</summary><label data-relief>Relief depth <output></output><input type="range" value=".54" min="0" max="1.5" step=".02"></label>
+ <details open data-view><summary>View settings</summary><label data-relief for="mf-depth">Relief depth <output></output><input id="mf-depth" type="range" value=".54" min="0" max="1.5" step=".02"></label>
  <div class="mf-bars"><label><input type="checkbox" data-wire> Wireframe</label><label><input type="checkbox" data-rotate> Auto rotate</label></div>
  <label data-animations hidden>Animation<select></select></label>
- <small>Save a snapshot to capture the view. Wireframe and rotation only affect the preview.</small></details>`
+ <label>View angle<input type="range" min="20" max="90" value="40" data-fov></label>
+ </details>`
   out.innerHTML =
-    '<div class="mf-board"></div><div class="mf-bars"><button data-undo disabled>Undo</button><button data-redo disabled>Redo</button><button data-home disabled>Reset camera</button><button data-glb disabled>Download GLB</button><button data-shot disabled>Snapshot PNG</button></div>'
+    `<div class="mf-board"></div><div class="mf-bars"><button data-undo disabled>Undo</button><button data-redo disabled>Redo</button><button data-home disabled>Reset camera</button>
+      <button data-glb disabled>Download GLB</button><button data-original hidden>Original GLB</button><button data-shot disabled>Snapshot PNG</button></div>
+      <div class="mf-bars" data-textures hidden><select aria-label="Texture"></select><button data-texture>Save texture PNG</button></div>
+      <small>Wireframe and auto rotation are preview controls. The GLB includes the camera and textured surface.</small>`
   $('[data-hosted]').textContent = 'Open Trellis ↗'
   $('[data-info]').textContent = 'PNG, JPEG or WebP up to 10 MiB · Self-contained GLB up to 64 MiB'
   const board = $('.mf-board'),
-    slider = $('[type=range]'),
+    slider = $('#mf-depth'),
     wire = $('[data-wire]'),
     rotate = $('[data-rotate]'),
     pic = $('.mf-photo'),
+    size = $('[data-size]'), seed = $('[data-seed]'), fov = $('[data-fov]'),
+    texture = $('[data-textures] select'),
     animations = $('[data-animations] select')
-  let renderer
-  try {
-    renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
-  } catch {
-    throw Error('3D preview needs graphics acceleration. Enable it in your browser or try another device.')
+  const surface = document.createElement('canvas')
+  const context = surface.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true })
+  if (!context) {
+    out.textContent = '3D preview needs WebGL 2. Enable graphics acceleration and reload, or open the hosted Playground.'
+    controls.hidden = run.hidden = $('[data-reset]').hidden = true
+    $('[data-hosted]').onclick = null
+    status('Use the hosted Playground to generate and download a model.')
+    return
   }
+  const renderer = new WebGLRenderer({ canvas: surface, context, antialias: true, preserveDrawingBuffer: true })
   renderer.setClearColor(0xf7f7f7)
   renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   renderer.domElement.setAttribute('aria-label', '3D preview. Drag to rotate and pinch to zoom.')
@@ -82,6 +101,8 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
   light.position.set(-2, 4, 3)
   scene.add(new HemisphereLight(0xffffff, 0xddddff, 1.9), light)
   let measurement,
+    lastMeasurement,
+    maps = [],
     object,
     photo,
     source,
@@ -125,6 +146,7 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
   }
   function home() {
     if (!object) return
+    fov.value = camera.fov = 40
     const box = new Box3().setFromObject(object),
       focus = box.getCenter(new Vector3()),
       sz = box.getSize(new Vector3())
@@ -155,7 +177,8 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
     x: camera.position.x, y: camera.position.y, z: camera.position.z,
     targetX: orbit.target.x, targetY: orbit.target.y, targetZ: orbit.target.z,
     depth: slider.value, wire: wire.checked, rotate: rotate.checked,
-    animation: animations.value, measurement,
+    animation: animations.value, measurement, fov: camera.fov,
+    size: size.value, seed: seed.value, texture: texture.value,
   })
   const commit = () => {
     changes?.commit(view())
@@ -194,9 +217,14 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
     wire.checked = value.wire
     rotate.checked = value.rotate
     if (rebuild) depth(false)
+    size.value = value.size ?? '1024'
+    seed.value = value.seed ?? ''
+    texture.value = value.texture ?? '0'
+    fov.value = camera.fov = value.fov ?? 40
+    camera.updateProjectionMatrix()
     orbit.autoRotate = false
-    camera.position.set(value.x, value.y, value.z)
-    orbit.target.set(value.targetX, value.targetY, value.targetZ)
+    camera.position.fromArray(value.position || [value.x, value.y, value.z])
+    orbit.target.fromArray(value.target || [value.targetX, value.targetY, value.targetZ])
     orbit.update()
     orbit.autoRotate = value.rotate
     animations.value = value.animation
@@ -224,7 +252,13 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
       if (c.isMesh)
         triangles += Math.floor((c.geometry.index?.count || c.geometry.attributes.position?.count || 0) / 3)
     })
-    details = { ...data, triangles }
+    maps = textures(object)
+    texture.replaceChildren(...maps.map(({ label }, i) => new Option(label + ' ' + (i + 1), i)))
+    $('[data-textures]').hidden = !maps.length
+    details = { ...data, triangles, textures: maps.length }
+    $('[data-kind]').textContent = photo
+      ? 'Single-view relief · Only the front surface is visible.'
+      : '3D file · Inspect all sides by dragging the model.'
     status(triangles.toLocaleString() + ' triangles · Drag to orbit · Scroll or pinch to zoom')
     updateWire()
     if (fit) home()
@@ -249,9 +283,9 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
       if (!photo) throw Error('Open a photograph first.')
       if (depthModel.contract !== 1 || !depthModel.version) throw Error('Incompatible depth model')
       status('Loading and verifying the depth model…')
-      const result = await depthModel.run(photo, signal, status)
+      const result = lastMeasurement || await depthModel.run(photo, signal, status)
       if (signal.aborted) return
-      measurement = result
+      measurement = lastMeasurement = result
       $('[data-map]').hidden = false
       depth(false)
       commit()
@@ -274,18 +308,13 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
     })
   }
   slider.oninput = () => depth(false)
-  slider.onchange = commit
-  const clearName = projectPicker({
-    root: controls, tool: 'mesh', action, status,
-    snapshot: () => object && ({
-      blob: source || original,
-      origin: $('[data-origin]').textContent,
-      history: { ...changes.snapshot(), value: view() },
-      expanded: $('details').open,
-      time: mixer?.time || 0,
-    }),
-    restore: (saved, signal) => load(saved.blob, signal, saved),
-  })
+  fov.oninput = () => {
+    camera.fov = fov.valueAsNumber
+    camera.updateProjectionMatrix()
+    dirty = true
+    describeView()
+  }
+  slider.onchange = fov.onchange = size.onchange = seed.onchange = texture.onchange = commit
   function begin() {
     mixer?.stopAllAction()
     measurement = null
@@ -326,6 +355,8 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
         release(gltf.scene)
         return
       }
+      const storedView = gltf.scene.children.find((item) => item.isPerspectiveCamera && item.userData.openfalView === 1)
+      if (storedView) gltf.scene.remove(storedView)
       const bounds = new Box3().setFromObject(gltf.scene)
       if (bounds.isEmpty() || !Number.isFinite(bounds.getSize(new Vector3()).length())) {
         release(gltf.scene)
@@ -339,11 +370,22 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
       clips = gltf.animations
       mixer = clips.length ? new AnimationMixer(gltf.scene) : null
       replace(gltf.scene, { type: 'Binary glTF', bytes: blob.size, animations: clips.length })
+      const target = storedView?.userData?.target
+      if (Array.isArray(target) && target.length === 3 && target.every(Number.isFinite) &&
+        storedView.fov >= 20 && storedView.fov <= 90) {
+        camera.position.copy(storedView.position)
+        orbit.target.fromArray(target)
+        fov.value = camera.fov = storedView.fov
+        camera.updateProjectionMatrix()
+        orbit.update()
+      }
     }
+    lastMeasurement = saved?.lastMeasurement || saved?.measurement || null
+    $('[data-build]').hidden = !photo
+    $('[data-original]').hidden = !original
     $('[data-depth]').disabled = !photo
     $('[data-relief]').hidden = !photo
     $('[data-origin]').textContent = saved?.origin || origin || blob.name || 'Imported file'
-    $('[data-glb]').textContent = original ? 'Download original GLB' : 'Download GLB'
     for (const selector of ['[data-glb]', '[data-shot]', '[data-home]']) $(selector).disabled = false
     $('[data-map]').hidden = true
     $('[data-animations]').hidden = !clips.length
@@ -351,7 +393,11 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
       new Option('Off', ''),
       ...clips.map((clip, i) => new Option(clip.name || 'Clip ' + (i + 1), i)),
     )
-    $('details').open = saved?.expanded ?? true
+    $('[data-view]').open = saved?.expanded ?? true
+    $('[data-build] details').open = saved?.advanced ?? false
+    if (saved?.state && !saved.history) {
+      apply({ ...saved.state, measurement: saved.state.measured ? lastMeasurement : null })
+    }
     historySession?.abort()
     historySession = new AbortController()
     changes = editHistory({
@@ -365,6 +411,38 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
     else clearName()
     describeView()
   }
+  const clearName = projectShelf(controls, '3D', {
+    action, status,
+    snapshot() {
+      if (!object) throw Error('Choose an image or 3D model first.')
+      return {
+        blob: source || original,
+        origin: $('[data-origin]').textContent,
+        history: { ...changes.snapshot(), value: view() },
+        lastMeasurement,
+        expanded: $('[data-view]').open,
+        advanced: $('[data-build] details').open,
+        time: mixer?.time || 0,
+      }
+    },
+    restore: (saved, signal) => load(saved.blob, signal, saved),
+  })
+  $('[data-object]').onclick = () => action(async (signal) => {
+    if (!source) throw Error('Choose a photo to generate an object.')
+    const result = await makeObject({ runner, blob: source, size: Number(size.value), seed: seed.value, signal, status })
+    if (!result || signal.aborted) return
+    await load(result, signal, undefined, 'Trellis object')
+    if (!signal.aborted) $('[data-kind]').textContent = 'Trellis object · Inspect the generated sides and save the original GLB.'
+  })
+  $('[data-original]').onclick = () => download(original, 'original.glb')
+  $('[data-texture]').onclick = () => action(async (signal) => {
+    const map = maps[Number(texture.value)]
+    if (!map) throw Error('Choose a texture.')
+    const canvas = textureCanvas(map.image)
+    const blob = await new Promise((ok) => canvas.toBlob(ok))
+    if (!blob) throw Error('Could not save this texture. Try a smaller image.')
+    if (!signal.aborted) download(blob, map.label + '.png')
+  })
   const file = $('[type=file]')
   file.onchange = () => {
     const f = file.files[0]
@@ -391,16 +469,22 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
   $('[data-glb]').onclick = () =>
     action(async (signal) => {
       if (!object) throw Error('Open a model first.')
-      if (original) return download(original, 'model.glb')
-      // The wireframe overlay is a viewer aid. Export triangles with their
-      // texture even if that overlay is on, plus the current camera.
-      const surface = relief(photo, slider.valueAsNumber, measurement)
-      try {
-        const bytes = await new GLTFExporter().parseAsync([surface, camera.clone()], { binary: true })
-        if (!signal.aborted) download(new Blob([bytes], { type: 'model/gltf-binary' }), 'openfal-relief.glb')
-      } finally {
-        release(surface)
-      }
+      const view = camera.clone()
+      view.name = 'OpenFal view'
+      view.userData = { openfalView: 1, target: orbit.target.toArray() }
+      // Three's exporter switches primitives to LINES for wireframe. Keep that preview
+      // local, without modifying the scene the user may still be viewing.
+      const model = cloneScene(object)
+      model.traverse((item) => {
+        if (!item.material) return
+        const filled = (material) => Object.assign(material.clone(), { wireframe: false })
+        item.material = Array.isArray(item.material) ? item.material.map(filled) : filled(item.material)
+      })
+      // Three.js uses one list of clips per input for multi-object export.
+      const bytes = await new GLTFExporter().parseAsync([model, view], {
+        binary: true, animations: [clips, []], onlyVisible: false,
+      })
+      if (!signal.aborted) download(new Blob([bytes], { type: 'model/gltf-binary' }), photo ? 'openfal-relief.glb' : 'openfal-object.glb')
     })
   $('[data-hosted]').onclick = (e) => {
     e.preventDefault()

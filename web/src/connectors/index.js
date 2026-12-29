@@ -3,10 +3,12 @@ import { keyed } from 'lit-html/directives/keyed.js'
 import { download } from '../console/store.js'
 import { copy, copyText } from '../models/reference-copy.js'
 import { exampleCall, localConfig } from './config.js'
+import { profiles, relay } from './profiles.js'
+import { remoteSetup } from './remote.js'
 import './style.css'
 
 const docs = 'https://fal.ai/docs/documentation/setting-up/mcp'
-export const relay = 'https://mcp.fal.ai/mcp-relay'
+export { relay }
 const askToConnect = 'Ask your assistant to add the fal connection using the address shown here.'
 export const clients = [
   ['OpenFal', '#mcp'],
@@ -47,6 +49,7 @@ const checkPrompt = 'Show me three models for illustrated portraits. Only search
 export function mountGuide(root) {
   let current = 0,
     path = '',
+    scope = 'generation',
     message = '',
     tool = tools[0]
   const fields = {
@@ -58,6 +61,7 @@ export function mountGuide(root) {
   }
   const choose = (i, jump = false) => {
     current = i
+    scope = 'generation'
     message = ''
     draw()
     if (jump) {
@@ -93,8 +97,8 @@ export function mountGuide(root) {
         <summary>Advanced · installation and pairing</summary>
         <p>Run <code>npm ci --prefix runtime</code> in the OpenFal folder. Use a trusted MCP client with
           stdio support. Merge the OpenFal entry with your existing server list.</p>
-        <p>For images, give your client the runner’s pairing token privately as <code>STUDIO_TOKEN</code>.
-          Keep it out of chat and downloaded settings.</p>
+        <p>To limit a client to one deployment, use <a href="#mcp">SDK access</a> and its scoped configuration.
+          Keep your token private. The settings on this page are for local catalog search.</p>
       </details>
       <a href="#mcp" class="fp-btn">Runner settings →</a>
     </div>
@@ -125,7 +129,7 @@ export function mountGuide(root) {
       <p role="status">${message}</p>
     </div>`
   const hosted = ([label, url, step]) => html`
-    <div>
+    ${scope === 'generation' ? html`<div>
       <h3>Hosted fal · ${label}</h3>
       <ol>
         <li>${step}</li>
@@ -134,13 +138,17 @@ export function mountGuide(root) {
       </ol>
       <p>Generating media can cost money. Never send your local pairing token to a hosted service.</p>
       <a class="fp-btn" href=${url} target="_blank" rel="noreferrer">Open ${label} setup ↗</a>
-    </div>
+    </div>` : html`<div>
+      <h3>${profiles[scope].label}</h3>
+      <p>Use the manual connection settings in a compatible app. Keep credentials and local pairing tokens out of chat.</p>
+      <a class="fp-btn" href=${profiles[scope].guide} target="_blank" rel="noreferrer">Open setup guide ↗</a>
+    </div>`}
     <div>
-      <h3>Advanced · server address</h3>
-      <pre>${relay}</pre>
-      ${copy(relay, 'Copy URL')}
-      <p>Use Streamable HTTP with OAuth sign-in. No key is needed for this connection.</p>
-      ${label === 'Coding agents' ? html`
+      <h3>Advanced · manual connection</h3>
+      ${remoteSetup(scope, (next) => { scope = next; draw() },
+        (value, title) => keyed(value, copy(value, title)))}
+      ${scope === 'generation' ? html`<p>Use Streamable HTTP with OAuth sign-in. No key is needed for this connection.</p>` : nothing}
+      ${scope === 'generation' && label === 'Coding agents' ? html`
         <details><summary>Commands for your coding assistant</summary>
           ${Object.entries(commands).map(([app, command]) => html`
             <p>${app}</p><pre>${command}</pre>${copy(command, 'Copy ' + app + ' command')}
@@ -168,7 +176,9 @@ export function mountGuide(root) {
             }}>${name}</button>
           `)}
           ${tool !== 'search_models'
-            ? html`<p>Requires a <a href="#mcp">paired local runner</a>.</p>`
+            ? html`<p>Requires a local runner on port 8789 and <code>STUDIO_TOKEN</code> in your client's
+                private environment. For a token limited to one deployment, use the
+                <a href="#mcp">SDK examples</a>.</p>`
             : html`<p>Find up to three matching picture models. No connection to a provider is needed.</p>`}
           ${tool === 'search_models' ? field('query', 'Search term', 180) : nothing}
           ${tool === 'endpoints' ? html`<p>List the available local models and their names.</p>` : nothing}
@@ -207,15 +217,15 @@ export function mountGuide(root) {
       </div>
       <section class="fp-block mc-setup">
         <h2>Pick your chat app</h2>
-        <p>OpenFal runs locally. Other connections use a fal account and may incur charges.</p>
+        <p>OpenFal runs locally. Hosted generation requires a fal account and may cost money.</p>
         <div class="mc-tabs">${tabs(false)}</div>
         <div class="mc-guide">${current === 0 ? local(localConfig(path)) : hosted(clients[current])}</div>
-        <div class="mc-check">
+        ${scope === 'generation' ? html`<div class="mc-check">
           <h3>Check the connection</h3>
           <p>Paste this into your chat. A working connection should return a list of models.</p>
           <p>${checkPrompt}</p>
           ${copy(checkPrompt, 'Copy test message')}
-        </div>
+        </div>` : nothing}
         <div class="mc-links">
           <a href="#mcp">MCP server settings ↗</a><a href=${docs}>Provider connection steps ↗</a>
           <a href="https://github.com/imagine-art/OpenFal/issues">OpenFal support ↗</a>

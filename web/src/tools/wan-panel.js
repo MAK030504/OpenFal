@@ -114,7 +114,7 @@ export function mountWan(root, runner, signal, reference = () => undefined) {
         </form>
         <div role="status">${status}</div>
         ${id && !canRecover ? html`<p>Keep this tab open. This browser cannot restore a clip after reloading.</p>` : nothing}
-        ${percent != null ? html`<progress aria-label="Video model download" value=${percent} max="100"></progress>` : nothing}
+        ${percent !== undefined ? html`<progress aria-label="Video model download" value=${percent ?? nothing} max="100"></progress>` : nothing}
         ${busy
           ? html`<button type="button" ?disabled=${stopped} @click=${() => {
               stopped = true
@@ -273,7 +273,7 @@ export function mountWan(root, runner, signal, reference = () => undefined) {
       }
       status = result
         ? 'Your clip is ready.'
-        : percent != null
+        : percent !== undefined
           ? 'Clip stopped. The download continues on this computer.'
           : 'Clip stopped.'
     } catch (error) {

@@ -1,0 +1,35 @@
+#console .oc-setup {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#console .oc-setup h2 {
+  scroll-margin-block-start: 85px;
+}
+#console .oc-setup :is(label, input, textarea, select, pre, .oc-actions > *) {
+  min-width: 0;
+  max-width: 100%;
+}
+#console .oc-setup details {
+  margin-block: 14px;
+}
+#console .oc-setup summary {
+  cursor: pointer;
+}
+#console .oc-setup [data-plan] .oc-actions {
+  align-items: end;
+}
+#console .oc-setup [data-plan] input {
+  width: 13em;
+}
+#console .oc-setup [data-plan] output {
+  align-self: center;
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  #console .oc-setup > .oc-title > button {
+    display: none;
+  }
+  #console .oc-setup [data-plan] :is(label, input) {
+    width: 100%;
+  }
+}

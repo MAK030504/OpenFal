@@ -3,7 +3,12 @@ import { Webhook } from 'standardwebhooks'
 import { z } from 'zod'
 import { readWebhookHeaders, verifyFalWebhook } from './hooks/fal-webhook.mjs'
 
-const types = ['queued', 'running', 'completed', 'failed', 'cancelled', 'deployed', 'activated', 'paused', 'resumed', 'hosted-completed', 'hosted-failed']
+const types = [
+  'queued', 'running', 'completed', 'failed', 'cancelled',
+  'deployed', 'activated', 'paused', 'resumed',
+  'offline', 'reconnected', 'draining',
+  'hosted-completed', 'hosted-failed',
+]
 const requestId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
 const receipt = z.object({
   request_id: requestId,

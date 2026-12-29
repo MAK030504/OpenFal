@@ -60,6 +60,37 @@ test('connection loss leaves a live job intact, then confirmed cancellation clos
   assert.ok(row.ended >= row.at)
 })
 
+test('only confirmed cancellation clears the matching reminder across video tools', async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  const tab = {
+    'openfal:wan:pending': 'a',
+    'openfal.local-video.#tools/text-to-video': 'a',
+    'openfal.local-video.#tools/ai-video-generator': 'b',
+    'openfal.ltx.request': 'a',
+    unrelated: 'a',
+    getItem(key) { return this[key] },
+    removeItem(key) { delete this[key] },
+  }
+  Object.defineProperty(globalThis, 'sessionStorage', { value: tab, configurable: true })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'sessionStorage', original)
+    else delete globalThis.sessionStorage
+  })
+  const replies = ['pending', 'cancelled', 'cancelled']
+  const video = videoRecorder({ localVideo: async () => ({ state: replies.shift() }) }, {}, () => {})
+  const stop = (model) => video({ model, id: 'a', action: 'cancel' })
+  await stop('wan-t2v')
+  assert.equal(tab['openfal:wan:pending'], 'a')
+  await stop('wan-t2v')
+  assert.equal(tab['openfal:wan:pending'], undefined)
+  assert.equal(tab['openfal.ltx.request'], 'a')
+  await stop()
+  assert.equal(tab['openfal.ltx.request'], undefined)
+  assert.equal(tab['openfal.local-video.#tools/text-to-video'], undefined)
+  assert.equal(tab['openfal.local-video.#tools/ai-video-generator'], 'b')
+  assert.equal(tab.unrelated, 'a')
+})
+
 test('unavailable history cannot mask a video response or prevent cancellation', async () => {
   const actions = [], warnings = []
   const video = videoRecorder({

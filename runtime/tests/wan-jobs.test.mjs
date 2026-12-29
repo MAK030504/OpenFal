@@ -75,10 +75,11 @@ test('a download cannot change packs silently and only its initiator can pause t
   const run = createWan({ inspect: async () => ({ canInstall: true, variant: 'standard' }) })
   let nextChunk
   const gate = new Promise((resolve) => { nextChunk = resolve })
-  const state = {}
+  const state = { progress: 99 }
   const context = {
     status, state, locked: () => state.installing,
     install: async (_, __, progress) => {
+      assert.equal(state.progress, undefined)
       progress(7)
       await gate
       progress(10)

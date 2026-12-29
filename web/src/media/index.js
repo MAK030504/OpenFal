@@ -31,7 +31,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   const desc = tts
     ? 'Run Kokoro on your device. Choose a voice, set its speed and download a WAV. The first run checks for a local copy or downloads the voice and language files.'
     : mesh
-      ? 'Inspect a self-contained GLB or turn an image into a textured relief. To run a generative 3D model, send the image to the paired Playground.'
+      ? 'Build a single-view relief on this device or generate a complete object with your provider key. Download the model with its camera, or save a picture of the current view.'
       : 'Open a recording or a hosted result, drag the selection handles and save the chosen audio as a WAV.'
   host.innerHTML = `<div class="mf"><div class="mf-title"><a href="#models">Models</a><span>/</span><b>${tts ? 'Kokoro' : mesh ? '3D' : 'Audio'}</b><span>/</span>
  ${tts ? '<select aria-label="Accent"><option value="american">american-english</option><option value="british">british-english</option></select>' : '<b>' + (mesh ? 'viewer' : 'editor') + '</b>'}
@@ -339,6 +339,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         describe,
         action,
         input,
+        runner,
         depthModel: overrides.depth,
       })
     }

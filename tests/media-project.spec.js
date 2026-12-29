@@ -146,7 +146,7 @@ for (const width of [390, 1440]) {
     await expect(el.locator('[data-origin]')).toContainText('Example')
     await el.locator('[type=file]').setInputFiles('web/public/studio-art/amber-dunes.jpg')
     await expect(el.locator('[data-origin]')).toHaveText('amber-dunes.jpg')
-    const depth = el.locator('[type=range]')
+    const depth = el.locator('[data-relief] input')
     await depth.press('End')
     await expect(depth).toHaveValue('1.5')
     const canvas = el.locator('canvas')

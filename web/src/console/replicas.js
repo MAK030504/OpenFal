@@ -10,12 +10,14 @@ export function workersPanel(data, action) {
       <button @click=${action('refreshWorkers')}>Check health</button>
     </div>
     <p>Each worker processes one task at a time. Drain lets active work finish and holds new tasks.
-      Peers reconnect automatically after a successful heartbeat. Check interrupted jobs before retrying.</p>
+      If a connection drops, OpenFal checks the original worker for a result when it reconnects. It never resends the work.
+      A worker keeps at most 32 recovery images for up to 24 hours.</p>
     ${workers.map(worker => html`<div class="oc-entry">
       <b>${worker.name}</b>
       <span>${worker.state}${worker.health === 'offline' && worker.drained ? ' · offline' : ''}</span>
       <span>${worker.name === 'local' ? 'This computer' : worker.lastSeen
         ? 'Last seen ' + when(worker.lastSeen) : 'No heartbeat yet'}</span>
+      ${worker.job && worker.health === 'offline' ? html`<strong>Stalled · waiting for the original worker</strong>` : ''}
       ${worker.job && worker.job !== 'warm-up'
         ? html`<a href=${'#local/' + worker.job}>Inspect job →</a>` : ''}
       <button aria-label=${(worker.drained ? 'Resume ' : 'Drain ') + worker.name}
@@ -60,4 +62,21 @@ export function workerPicker(workers, selected, redraw) {
     </div>
     <a href="#serverless">Health and drain controls →</a>
   </div>`
+}
+
+const receipts = {
+  offline: 'Reconnect the original worker to check its result.',
+  running: 'The original worker is still rendering.',
+  interrupted: 'The worker restarted. Check its queue before retrying.',
+  unknown: 'No receipt found. Check the original worker before retrying.',
+  failed: 'The worker confirmed that the render failed.',
+  expired: 'Completed on the worker. Its recovery copy expired.',
+}
+export function recoveryPanel(job, action) {
+  if (!job.worker || !['failed', 'interrupted'].includes(job.status)) return ''
+  return html`<span>
+    ${receipts[job.recovery] || 'Waiting to check ' + job.worker + '.'}
+    ${job.checked ? html`<small>Checked ${when(job.checked)}</small>` : ''}
+    <button @click=${action('checkReceipt', { id: job.id })}>Check original worker</button>
+  </span>`
 }

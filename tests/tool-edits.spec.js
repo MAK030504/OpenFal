@@ -38,3 +38,70 @@ for (const width of [390, 1440])
     await expect(button('Reopen edit')).toBeHidden()
     await expect(result).toBeVisible()
   })
+
+test('story editor restores local photo, prompts and encoded clip without rendering twice', async ({ page }) => {
+  await page.route('https://**', (route) => route.abort())
+  await page.goto('/#tools/ugc')
+  const clip = page.locator('.ft-clip')
+  const action = (name) => clip.getByRole('button', { name, exact: true })
+  await clip.locator('summary').click()
+  await page.getByLabel('Video prompt').fill('A hillside')
+  await clip.getByLabel('Scene photos').setInputFiles('web/public/portrait.jpg')
+  await clip.getByLabel('Frame shape').selectOption('9:16')
+  await action('Undo').click()
+  await expect(clip.getByLabel('Frame shape')).toHaveValue('16:9')
+  await action('Redo').click()
+  await expect(clip.getByLabel('Frame shape')).toHaveValue('9:16')
+  await action('Create clip').click()
+  await expect(clip.getByRole('status')).toContainText('Ready', { timeout: 30000 })
+  const bytes = async () => {
+    const event = page.waitForEvent('download')
+    await clip.getByText('Download MP4').click()
+    return readFile(await (await event).path())
+  }
+  const original = await bytes()
+  await action('Save edit').click()
+  await expect(clip.getByRole('status')).toContainText('Saved in this browser')
+  await page.reload()
+  await clip.locator('summary').click()
+  await action('Reopen edit').click()
+  await expect(clip.getByRole('status')).toContainText('reopened')
+  await expect(page.getByLabel('Video prompt')).toHaveValue('A hillside')
+  expect(await clip.getByLabel('Scene photos').evaluate((el) => el.files[0]?.name)).toBe('portrait.jpg')
+  expect(original.equals(await bytes())).toBe(true)
+})
+
+test('paused LTX request can be found after reload and cancelled without a resubmission', async ({ page }) => {
+  const origin = 'http://127.0.0.1:59101'
+  const actions = []
+  await page.addInitScript((origin) => { window.__OPEN_STUDIO__ = { origin, token: 'test-local' } }, origin)
+  await page.route('https://**', (r) => r.abort())
+  await page.route(origin + '/**', (r) => {
+    const req = r.request()
+    if (req.url().endsWith('/status'))
+      return r.fulfill({ json: { providers: ['comfyui'], models: [], comfy: true } })
+    const { action } = req.postDataJSON()
+    actions.push(action)
+    return r.fulfill({ json: {
+      inspect: { ready: true, files: [], nodes: [] },
+      submit: { id: 'my-clip' },
+      status: { state: 'pending' },
+      cancel: { state: 'cancelled' },
+    }[action] })
+  })
+  await page.goto('/#tools/text-to-video')
+  await expect(page.locator('#connection')).toHaveText('Connected')
+  const panel = page.locator('.ft-local-video')
+  await panel.locator('summary').click()
+  await page.getByLabel('Video prompt').fill('A sail in the wind')
+  page.once('dialog', (d) => d.accept())
+  await panel.getByText('Generate locally').click()
+  await panel.getByText('Stop tracking').click()
+  await page.reload()
+  await expect(page.locator('#connection')).toHaveText('Connected')
+  await panel.locator('summary').click()
+  await expect(panel.getByText('Resume tracking', { exact: true })).toBeVisible()
+  await panel.getByText('Cancel render').click()
+  await expect(panel.getByRole('status')).toContainText('Cancellation sent')
+  expect(actions.filter((a) => a !== 'status')).toEqual(['inspect', 'submit', 'cancel'])
+})

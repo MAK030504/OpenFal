@@ -33,15 +33,17 @@ function publicValue(key, raw, scene, prompt, required) {
 export function apiExamples(model) {
   const { properties = {}, required = [] } = model.input
   const scenes = promptsFor(model)
+  const textField = !properties.prompt && ['text', 'script', 'description']
+    .find((key) => properties[key] && fieldSpec(properties[key]).type === 'string')
   if (!scenes.length) scenes.push({ scene: 'studio-arc' })
   return scenes.map(({ scene, prompt }, i) => {
-    if (model.category === 'text-to-speech' || (!properties.prompt && properties.text))
+    if (model.category === 'text-to-speech' || textField)
       prompt = voices[i % voices.length]
     const values = Object.entries(properties).map(([key, spec]) => [
-      key, publicValue(key, spec, scene, prompt, required.includes(key)),
+      key, key === textField ? prompt : publicValue(key, spec, scene, prompt, required.includes(key)),
     ])
     const data = compatibleFields(model.input, Object.fromEntries(values.filter(([, v]) => v !== undefined)))
     const missing = required.filter((key) => !Object.hasOwn(data, key))
-    return { scene, prompt: data.prompt || data.text, data, missing }
+    return { scene, prompt: data.prompt || data.text || (textField && data[textField]), data, missing }
   })
 }

@@ -53,6 +53,7 @@ export async function runWan(
         const install = await wanRequest(runner, 'install', { variant: info.variant || 'standard' })
         transfer = install.id
       }
+      progress('Downloading Wan…', null)
       while (!stopped() && !detached()) {
         const state = await runner.deviceStatus()
         if (!state.installing) {
@@ -61,7 +62,10 @@ export async function runWan(
           break
         }
         if (state.installingModel !== wanModel) throw Error('Wait for the other model to finish downloading.')
-        progress('Downloading Wan · ' + Math.round(state.progress || 0) + '%', state.progress || 0)
+        const value = state.progress
+        if (Number.isFinite(value) && value >= 0 && value <= 100)
+          progress('Downloading Wan · ' + Math.round(value) + '%', value)
+        else progress('Downloading Wan…', null)
         await pause(1500)
       }
       if (stopped()) {

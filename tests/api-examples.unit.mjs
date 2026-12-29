@@ -47,6 +47,12 @@ test('public examples use our files, typed settings and original prompts across 
   assert.deepEqual(sample.missing, ['file_url'])
   assert.ok(sample.prompt && sample.prompt !== 'borrowed')
   assert.deepEqual(sample.data, { text: sample.prompt, voice: 'one', steps: 0, sync: false })
+  for (const key of ['script', 'description']) {
+    const [voice] = apiExamples({ input: { required: [key], properties: { [key]: { type: 'string' } } } })
+    assert.ok(voice.prompt)
+    assert.deepEqual(voice.missing, [])
+    assert.deepEqual(voice.data, { [key]: voice.prompt })
+  }
 })
 
 test('JavaScript snippets use the installed SDK with an isolated transport and correct nested queue paths', async () => {

@@ -40,6 +40,21 @@ function transition(body, result) {
   }
 }
 
+// Requests can stop a clip after its original tool has closed. Clear the
+// matching tab reminder even if the dialog closes before the runner replies.
+function forgetCancelledClip({ model, id }) {
+  if (!id) return
+  try {
+    const keys = model === wanModel
+      ? ['openfal:wan:pending']
+      : ['openfal.ltx.request', ...Object.keys(sessionStorage).filter((name) => name.startsWith('openfal.local-video.'))]
+    for (const name of keys)
+      if (sessionStorage.getItem(name) === id) sessionStorage.removeItem(name)
+  } catch {
+    // Storage can be unavailable even though the runner confirmed cancellation.
+  }
+}
+
 // Keep runner operations independent of log availability. In particular, always
 // send cancellation before accessing IndexedDB, even if the original log was deleted.
 export function videoRecorder(client, runs, warn) {
@@ -52,6 +67,7 @@ export function videoRecorder(client, runs, warn) {
     } catch (cause) {
       error = cause
     }
+    if (result?.state === 'cancelled') forgetCancelledClip(body)
     try {
       if (body.action === 'submit') {
         await runs.add(rememberStart(body, at, result, error))

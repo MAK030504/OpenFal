@@ -83,6 +83,8 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
         event.altKey || event.isComposing || !(event.metaKey || event.ctrlKey) ||
         event.target.matches('input[type=search]')) return
     const key = event.key.toLowerCase()
+    // Keep native text undo while typing. Save still applies to the project.
+    if (key !== 's' && event.target.matches('textarea, input:not([type=range]):not([type=checkbox])')) return
     const action = key === 's' ? root.querySelector('[data-save]')
       : key === 'y' || (key === 'z' && event.shiftKey) ? redo
       : key === 'z' ? undo
@@ -92,4 +94,33 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
     if (!locked) action.click()
   }, true)
   return { record, reset, journal, lock(active) { locked = active; update() } }
+}
+
+// Drawflow emits multiple synchronous changes when replacing a wire or deleting
+// a step. Record the resulting typed graph as a single reversible edit.
+export function workflowEdits(root, editor, options) {
+  const changes = editorHistory(root, options)
+  let queued = false
+  function remember() {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      changes.record()
+    })
+  }
+  for (const event of ['nodeMoved', 'nodeCreated', 'nodeRemoved', 'connectionCreated', 'connectionRemoved'])
+    editor.on(event, remember)
+  root.addEventListener('input', ({ target }) => {
+    if (target.closest('dialog') || target.hasAttribute('data-wire')) return
+    if (target.closest('.drawflow-node') || target.matches('.wf-toolbar input[aria-label]'))
+      changes.record(target.matches('textarea, input') ? target : undefined)
+  })
+  root.addEventListener('change', (e) => {
+    if (e.target.closest('.drawflow-node') || e.target.matches('.wf-toolbar input[aria-label]')) remember()
+  })
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-arrange], [data-undo-layout]')) remember()
+  })
+  return changes
 }

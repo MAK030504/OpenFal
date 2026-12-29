@@ -1,11 +1,12 @@
 import { html, render } from 'lit-html'
+import { editSession, mediaKey } from './edit-session.js'
 import { editHistory, projectPicker } from '../media/projects.js'
 import { dimensions, draw, encode, openPhoto, sceneLines } from './clip.js'
 
 export function mountClip(root, signal) {
   const host = root.querySelector('.ft-clip')
   const prompt = root.querySelector('[name=prompt]')
-  let url, job, exported, history, historySession, preparing = false, dirty = false
+  let url, job, exported, history, historySession, quick, preparing = false, dirty = false
   render(
     html`<details>
       <summary>Make a caption video in your browser or replace a soundtrack</summary>
@@ -208,6 +209,7 @@ export function mountClip(root, signal) {
     if (preparing) return
     if (url || job) clear()
     dirty = true
+    quick?.changed()
     status.textContent = 'Unsaved changes.'
     update()
     clearTimeout(commitTimer)
@@ -227,7 +229,10 @@ export function mountClip(root, signal) {
         clearTimeout(commitTimer)
         if (url) clear()
         for (const key of settings) controls[key].value = state[key]
-        prompt.value = state.script
+        if (prompt.value !== state.script) {
+          prompt.value = state.script
+          prompt.dispatchEvent(new Event('film-restore'))
+        }
         for (const key of media) {
           const transfer = new DataTransfer()
           for (const file of state[key]) transfer.items.add(file)
@@ -235,6 +240,7 @@ export function mountClip(root, signal) {
           files[key] = state[key]
         }
         dirty = true
+        quick?.changed()
         status.textContent = 'Unsaved changes.'
         update()
       },
@@ -246,6 +252,7 @@ export function mountClip(root, signal) {
   panel.ontoggle = refreshPreview
   script.oninput = () => {
     prompt.value = script.value
+    prompt.dispatchEvent(new Event('film-restore'))
     changed(true)
   }
   prompt.addEventListener('input', () => {
@@ -281,6 +288,7 @@ export function mountClip(root, signal) {
   }
   form.querySelector('[data-example]').onclick = () => {
     prompt.value = script.value = 'First light over the bay\nA fishing boat heads out'
+    prompt.dispatchEvent(new Event('film-restore'))
     selected = 0
     changed()
   }
@@ -290,9 +298,7 @@ export function mountClip(root, signal) {
       files[button.dataset.clear] = []
       changed()
     }
-  projectPicker({
-    root: projects,
-    tool: 'film',
+  const project = {
     status(message) {
       if (message.startsWith('Saved ')) dirty = false
       status.textContent = message
@@ -300,27 +306,46 @@ export function mountClip(root, signal) {
     async action(run) {
       if (fieldset.disabled) return
       commit()
-      fieldset.disabled = projects.disabled = true
+      const previous = prompt.readOnly
+      fieldset.disabled = projects.disabled = prompt.readOnly = true
       try {
         await run(signal)
       } catch (error) {
         status.textContent = error.message
       } finally {
         fieldset.disabled = projects.disabled = false
+        prompt.readOnly = previous
       }
     },
     snapshot() {
       return { edits: history.snapshot(), selected, exported, time: player.currentTime }
     },
-    restore(project) {
-      if (dirty && !confirm('Discard unsaved changes and open the saved project?'))
+    restore(project, check = true) {
+      if (check && dirty && !confirm('Discard unsaved changes and open the saved project?'))
         throw Error('Kept your changes.')
       selected = project.selected
       restoreHistory(project.edits)
       if (project.exported) show(project.exported, project.time)
       dirty = false
     },
+  }
+  quick = editSession({
+    key: mediaKey(host, 'clip'),
+    host: projects,
+    read: project.snapshot,
+    editing: () => true,
+    action: project.action,
+    notice: project.status,
+    restore(saved) {
+      if (saved.edits) return project.restore(saved, false)
+      // Existing single-slot caption saves predate the named project format.
+      const value = { script: saved.prompt }
+      for (const key of settings) if (key !== 'script') value[key] = saved[key]
+      for (const key of media) value[key] = Array.from(saved[key] || [])
+      project.restore({ edits: { commands: [], value, index: -1 }, selected: 0, exported: saved.rendered }, false)
+    },
   })
+  projectPicker({ root: projects, tool: 'film', ...project })
   panel.onkeydown = (event) => {
     if (panel.open && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
       event.preventDefault()
@@ -335,7 +360,8 @@ export function mountClip(root, signal) {
     const data = new FormData(form),
       format = data.get('format')
     job = new AbortController()
-    fieldset.disabled = projects.disabled = true
+    const previous = prompt.readOnly
+    fieldset.disabled = projects.disabled = prompt.readOnly = true
     cancel.hidden = false
     status.textContent = 'Preparing export…'
     try {
@@ -359,12 +385,14 @@ export function mountClip(root, signal) {
       job.signal.throwIfAborted()
       show(blob)
       dirty = true
+      quick.changed()
       status.textContent = 'Ready. Download the clip or save the project before you leave.'
     } catch (error) {
       status.textContent = job.signal.aborted ? 'Export cancelled.' : error.message
     } finally {
       job = undefined
       fieldset.disabled = projects.disabled = false
+      prompt.readOnly = previous
       cancel.hidden = true
     }
   }

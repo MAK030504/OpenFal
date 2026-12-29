@@ -1,6 +1,6 @@
 import { boardControls } from './board.js'
 import { createRunView } from './run-view.js'
-import { editorHistory } from './edits.js'
+import { workflowEdits } from './edits.js'
 import { readRun, saveWorkflow } from './sessions.js'
 import { copies as savedWorkflows } from './template-directory.js'
 import { displayName, readyName } from '../model-choice'
@@ -429,7 +429,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     },
   })
   const runView = createRunView({ root, element, inSteps, focus: board.focus })
-  const edits = editorHistory(root, {
+  const edits = workflowEdits(root, editor, {
     read: snapshot,
     apply: (graph) => load(graph, true),
     changed(graph) {
@@ -510,14 +510,6 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     }
     note('Opened your copy · ' + raw.name)
   }
-  // Drawflow emits one event per removed wire, before deleting the node.
-  // Record the final graph once, after the entire edit finishes.
-  for (const event of ['nodeCreated', 'nodeRemoved', 'nodeMoved', 'connectionCreated', 'connectionRemoved'])
-    editor.on(event, () => queueMicrotask(() => edits.record()))
-  root.addEventListener('input', ({ target }) => {
-    if (target === title || (canvas.contains(target) && !target.hasAttribute('data-wire')))
-      edits.record(target.matches('input, textarea') ? target : undefined)
-  })
   const extra = $('.wf-tools select')
   const addToCanvas = (type) => {
     const count = getNodes().length
@@ -557,10 +549,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   }
   $('[data-arrange]').onclick = guard(() => {
     board.arrange()
-    edits.record()
     note('Arranged by connection. Undo layout restores the previous positions.')
   })
-  $('[data-undo-layout]').addEventListener('click', () => edits.record())
   saved.onchange = guard(async () => {
     const value = saved.value
     saved.value = ''
@@ -819,6 +809,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       $('[data-pack]').disabled =
       $('[data-export]').disabled =
         true
+    $('[data-undo]').inert = $('[data-redo]').inert = true
     $('.wf-board').inert = true
     runView.start(steps)
     clearResults()
@@ -865,6 +856,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         $('[data-export]').disabled =
           false
       edits.lock(false)
+      $('[data-undo]').inert = $('[data-redo]').inert = false
       $('.wf-board').inert = false
     }
   }

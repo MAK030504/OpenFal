@@ -4,7 +4,7 @@ import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
 import { tile } from './activity'
-import { workerPicker, workersPanel } from './replicas.js'
+import { workerPicker, workersPanel, recoveryPanel } from './replicas.js'
 
 const labels = {
   serverless: 'Serverless',
@@ -269,6 +269,7 @@ export async function operator(ctx) {
         (j) =>
           html`<div class="oc-entry">
             <b>${j.name} v${j.rev}</b><span>${when(j.submitted)}</span><span>${j.status}</span>
+            ${recoveryPanel(j, action)}
             ${j.status === 'queued' ? html`<button @click=${action('cancel', { id: j.id })}>Cancel</button>` : ''}
             <button
               @click=${handle(async () => {
@@ -328,7 +329,10 @@ ${result.error || ''}</pre>
             </div>`
           : ''
       }`
-    const keys = html`<p>
+    const keys = html`<div class="oc-actions">
+        <a href="#teams">Team members and access →</a>
+        <a href="#platform/keys">Hosted keys →</a>
+      </div><p>
         Issue an endpoint-specific key. It permits submission only and expires when this runner stops. Copy it
         before closing this view.
       </p>

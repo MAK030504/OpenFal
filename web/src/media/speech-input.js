@@ -32,7 +32,7 @@ export function speechInput({ $, controls, accent, error }) {
     <div class="mf-bars"><small id="speech-count" data-count></small><button data-example>Use example</button></div>
     <details><summary>Voice and speed<span></span></summary>
     <label>Voice<select aria-label="Voice"></select></label>
-    <label>Speed <output></output><input type="range" aria-label="Speed" min="${minSpeed}" max="${maxSpeed}" step="any" value="1"></label>
+    <label for="mf-speed">Speed <output></output><input id="mf-speed" type="range" aria-label="Speed" min="${minSpeed}" max="${maxSpeed}" step="any" value="1"></label>
     <div class="mf-bars">${[0.75, 1, 1.25, 1.5, 2].map((n) => `<button data-speed="${n}">${n}×</button>`).join('')}</div>
     <small>English · ${available.length} voices · ${minSpeed}–${maxSpeed}× · 24 kHz WAV</small>
     </details>

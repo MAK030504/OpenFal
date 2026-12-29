@@ -50,6 +50,24 @@ test('a download requires an explicit choice for a recognized model and a fresh 
     ['inspect', 'inspect', 'inspect', 'install', 'inspect', 'submit', 'status'],
   )
 })
+test('an unmeasured transfer stays indeterminate until the runner reports a percentage', async () => {
+  const client = mock([offer, {}, { ready: true }, { id: 'measured' }, { state: 'completed', video }])
+  const readings = [undefined, null, -1, 101, 0, 56]
+  client.deviceStatus = async () => readings.length
+    ? { installing: true, installingModel: wanModel, progress: readings.shift() }
+    : { installing: false }
+  const download = []
+  await runWan(client, params, {
+    allowInstall: () => true,
+    pause,
+    progress(message, value) {
+      if (message.startsWith('Downloading')) download.push({ message, value })
+    },
+  })
+  assert.deepEqual(download.map(({ value }) => value), [null, null, null, null, null, 0, 56])
+  for (const item of download.filter(({ value }) => value === null)) assert.doesNotMatch(item.message, /%/)
+})
+
 test('cancel a single running clip, resume after disconnection without duplicate submission', async () => {
   const client = mock([
     { ready: true },

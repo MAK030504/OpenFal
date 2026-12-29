@@ -1,3 +1,4 @@
+import { periodStart } from '../../../runtime/control/period.mjs'
 import Dexie from 'dexie'
 import { validPrice } from '../sandbox/engine.js'
 import { outputCount } from '../models/charges.js'
@@ -23,13 +24,7 @@ export const usd = new Intl.NumberFormat('en-US', {
 export const when = (ms) => (ms ? new Date(ms).toLocaleString() : '—')
 export const list = (table) => db[table].orderBy('at').reverse().toArray()
 export const day = 86400000
-export function periodStart(period, now = Date.now()) {
-  const d = new Date(now)
-  d.setUTCHours(0, 0, 0, 0)
-  if (period === 'Weekly') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7))
-  if (period === 'Monthly') d.setUTCDate(1)
-  return d.getTime()
-}
+export { periodStart }
 export const micros = amount => Math.round(amount * 1e6)
 export function usage(p, rows) {
   const start = periodStart(p.period)
@@ -141,7 +136,8 @@ export function createRecorder(client, landscape, warn = console.warn) {
         .where('id')
         .equals(id)
         .modify((r) => {
-          addEvent(r, billable ? 'unconfirmed' : 'failed')
+          const stopped = provider === 'browser' ? 'cancelled' : 'cancel requested'
+          addEvent(r, billable ? 'unconfirmed' : e.name === 'AbortError' ? stopped : 'failed')
           r.error = billable ? 'The provider did not confirm this request. Check its history before retrying.' : e.message
         })
         .catch(() => warn('This error could not be saved in History. Check browser storage.'))

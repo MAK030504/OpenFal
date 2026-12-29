@@ -242,7 +242,7 @@ export function createWan({
       if (context.locked()) throw Error('Wait for the current job to finish.')
       const state = context.state
       transfer = { id: randomUUID(), paused: false }
-      Object.assign(state, { installing: true, progress: 0, error: undefined, installingModel: wan.id })
+      Object.assign(state, { installing: true, progress: undefined, error: undefined, installingModel: wan.id })
       void Promise.resolve()
         .then(() =>
           context.install(report.variant === 'compact' ? compactWan : wan, directory, (n) => {
