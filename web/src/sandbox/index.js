@@ -6,7 +6,7 @@ import { download } from '../console/store.js'
 import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
 import { comparisonEngine, choicesFor, isPaid, modes, ratios } from './engine.js'
-import { history } from './history.js'
+import { history, restoreEdits } from './history.js'
 import { saveAsset, usd, exportJSON } from '../console/store.js'
 import './sandbox.css'
 const modelName = (item) => (item.provider === 'fal' ? item.id : item.title)
@@ -149,7 +149,7 @@ export function mountSandbox(
     saving = true
     update()
     try {
-      await store.saveDraft(state)
+      await store.saveDraft(state, edits.journal())
       draft = state
       notice('Draft saved in this browser. It will reopen next time.')
     } catch {
@@ -805,7 +805,7 @@ export function mountSandbox(
             draft = stored
             if (ticket === opening && !revision && !handoff && !busy && !reading) {
               reuse(draft, true)
-              edits.reset()
+              edits.reset(restoreEdits(draft))
             }
           }
         } catch {

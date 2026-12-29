@@ -476,6 +476,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (ticket !== revision) return
     if (!run) return note('This copy has no saved results. Run it to make new ones.')
     for (const [id, entry] of run.cache) cache.set(id, entry)
+    edits.reset(run.journal)
     if (run.results.length) {
       completed = { graph: snapshot(), results: run.results }
       showResults(run.results)
@@ -553,7 +554,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const results = completed && identity(completed.graph) === identity(graph) ? completed.results : []
     $('[data-save]').disabled = true
     try {
-      await saveWorkflow(graph, view(), cache.size ? { cache: [...cache], results } : null)
+      const journal = edits.journal()
+      await saveWorkflow(graph, view(), cache.size || journal ? { cache: [...cache], results, journal } : null)
       refresh()
       if (ticket !== revision || root.hidden) return
       history.replaceState(null, '', '#workflows/saved-' + encodeURIComponent(graph.name))

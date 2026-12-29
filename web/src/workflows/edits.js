@@ -7,19 +7,47 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
   history.setLimit(60)
   const undo = root.querySelector('[data-undo]')
   const redo = root.querySelector('[data-redo]')
-  let current, previous, locked = false
+  let current, previous, locked = false, rebuilding = false
 
   function update() {
     undo.disabled = locked || !history.hasUndo()
     redo.disabled = locked || !history.hasRedo()
   }
-  function reset() {
+  function command(before, after, field, at) {
+    const entry = {
+      at, field, before, after,
+      undo: () => restore(entry.before),
+      redo: () => restore(entry.after),
+    }
+    history.add(entry)
+    return entry
+  }
+  // Save the plain inputs and the active position, never the command closures.
+  function journal() {
+    const commands = history.getCommands()
+    if (!commands.length) return
+    return {
+      states: [commands[0].before, ...commands.map((item) => item.after)],
+      index: history.getIndex() + 1,
+    }
+  }
+  function reset(saved) {
     previous = undefined
     current = read()
     history.clear()
+    if (saved?.states?.length <= 61 && Number.isInteger(saved.index) &&
+        saved.index >= 0 && saved.index < saved.states.length &&
+        equal(current, saved.states[saved.index])) {
+      rebuilding = true
+      for (let i = 1; i < saved.states.length; i++)
+        command(saved.states[i - 1], saved.states[i])
+      while (history.getIndex() >= saved.index) history.undo()
+      rebuilding = false
+    }
     update()
   }
   function restore(state) {
+    if (rebuilding) return
     previous = undefined
     apply(state)
     current = read()
@@ -41,13 +69,7 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
       previous.after = next
       previous.at = at
     } else {
-      const command = {
-        at, field, before: current, after: next,
-        undo: () => restore(command.before),
-        redo: () => restore(command.after),
-      }
-      history.add(command)
-      previous = command
+      previous = command(current, next, field, at)
     }
     current = next
     changed?.(next)
@@ -55,6 +77,7 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
   history.setCallback(update)
   undo.onclick = () => history.undo()
   redo.onclick = () => history.redo()
+  const document = root.ownerDocument
   document.addEventListener('keydown', (event) => {
     if (root.hidden || !root.getClientRects().length || document.querySelector('dialog[open]') ||
         event.altKey || event.isComposing || !(event.metaKey || event.ctrlKey) ||
@@ -68,5 +91,5 @@ export function editorHistory(root, { read, apply, changed, equal = (a, b) => JS
     event.preventDefault()
     if (!locked) action.click()
   }, true)
-  return { record, reset, lock(active) { locked = active; update() } }
+  return { record, reset, journal, lock(active) { locked = active; update() } }
 }
