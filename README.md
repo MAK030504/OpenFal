@@ -1,49 +1,36 @@
-<p align="center">
+<h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
-    <img src="docs/brand/logo-on-light.svg" alt="OpenFal" width="255">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.webp">
+    <img src="docs/brand/banner-light.webp" alt="OpenFal" width="100%">
   </picture>
-</p>
+</h1>
 
-<h1 align="center">OpenFal</h1>
+<p align="center">
+  OpenFal is ImagineArt’s open-source studio for making images, video and speech in your browser, on your GPU or with a provider key.
+</p>
 
 <div align="center">
 
-[![Zero markup](https://img.shields.io/badge/Markup-%240-ADFF00?style=flat-square&labelColor=403700)](#provider-keys)
-[![Open Source Apache-2.0](https://img.shields.io/badge/Open_Source-Apache_2.0-99EDFF?style=flat-square&labelColor=403700)](LICENSE)
-[![Local GPU or provider key](https://img.shields.io/badge/Run-Local_GPU_%7C_BYOK-FFC4D8?style=flat-square&labelColor=403700)](#local-ai-with-comfyui)
-[![Public preview](https://img.shields.io/badge/Status-Public_preview-FFFFFF?style=flat-square&labelColor=403700)](#roadmap)
-[![Discord](https://img.shields.io/badge/Discord-Join_Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ETFn9MzWvG)
+[![Build](https://img.shields.io/github/actions/workflow/status/imagine-art/OpenFal/pages.yml?branch=main&label=build&labelColor=403700)](https://github.com/imagine-art/OpenFal/actions/workflows/pages.yml)
+[![Latest release](https://img.shields.io/github/v/release/imagine-art/OpenFal?sort=date&labelColor=403700&color=99EDFF)](https://github.com/imagine-art/OpenFal/releases/latest)
+[![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-ADFF00?labelColor=403700)](LICENSE)
+[![Join Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white&labelColor=403700)](https://discord.gg/ETFn9MzWvG)
+
+**[Open the studio](https://imagine-art.github.io/OpenFal/)** &nbsp; · &nbsp; **[Download](https://github.com/imagine-art/OpenFal/releases/latest)** &nbsp; · &nbsp; **[Docs](docs/)**
 
 </div>
 
-<p align="center">
-  <strong>An open-source model catalog and playground for your GPU or provider keys.</strong><br>
-  OpenFal checks your GPU, memory and free disk space to see whether Z-Image Turbo fits. You choose when to download it. OpenFal verifies the files before installation.
-</p>
+[![Landscape Studio with a sunset prompt, aspect ratio, seed and mountain lake preview](docs/screens/preview/playground-browser-1440.jpg)](https://imagine-art.github.io/OpenFal/#playground/browser)
 
-<p align="center">
-  <a href="https://imagine-art.github.io/OpenFal/"><strong>Open the studio</strong></a> ·
-  <a href="https://imagine-art.github.io/OpenFal/screen-guide/">Browse screens</a> ·
-  <a href="https://github.com/imagine-art/OpenFal/releases/latest"><strong>Get the local app</strong></a> ·
-  <a href="#automatic-model-selection">Model selection</a> ·
-  <a href="runtime/README.md">Runner guide</a> ·
-  <a href="#roadmap">Roadmap</a>
-</p>
+## What you can make
 
-[![The OpenFal homepage, with Explore and Playground](docs/screens/preview/home-1440.jpg)](docs/local-screen-check.md)
+| [Landscape variations](https://imagine-art.github.io/OpenFal/#sandbox) | [Transparent cutouts](https://imagine-art.github.io/OpenFal/#tools/background-remover) |
+| --- | --- |
+| [![Four landscape previews in Sandbox](docs/screens/preview/sandbox-1440.jpg)](https://imagine-art.github.io/OpenFal/#sandbox) <br> Compare seeds and save your favorite scene. | [![Portrait before and after background removal](docs/screens/preview/tools-background-remover-1440.jpg)](https://imagine-art.github.io/OpenFal/#tools/background-remover) <br> Refine the edges and save a transparent PNG. |
+| **[3D reliefs](https://imagine-art.github.io/OpenFal/#mesh)** | **[Captioned films](https://imagine-art.github.io/OpenFal/#workflows/clip)** |
+| [![An image turned into a relief in the 3D viewer](docs/screens/preview/mesh-1440.jpg)](https://imagine-art.github.io/OpenFal/#mesh) <br> Give a picture depth and export a GLB. | [![Connected landscape and caption nodes in Workflows](docs/screens/preview/workflows-clip-1440.jpg)](https://imagine-art.github.io/OpenFal/#workflows/clip) <br> Pair a scene with text and render a short clip. |
 
-**Search the screens.** Open [the offline guide](docs/screens/guide.html) from your checkout to compare desktop and phone views. On the packaged site, open `screen-guide/` to jump straight into a screen.
-
-**Try it with a single photo.** Open **Products → Free tools → Image Upscaler**. Drag the divider to compare the sample. Drop a photo up to 2.2 megapixels and 2,730 pixels per side, choose **3× · Browser AI**, press **Apply** and download the PNG. The model runs on your device. You can also use a local GPU, prepare a Google Colab notebook or connect your own provider key.
-
-| Search 1,502 model entries | Compare an image before and after upscaling |
-|---|---|
-| [![Model search with category filters and comparison controls](docs/screens/preview/models-1440.jpg)](docs/model-modules.md) | [![Original and enhanced portrait with a draggable divider](docs/screens/preview/tools-image-upscaler-1440.jpg)](docs/creator-workflows.md#enlarge-an-image) |
-| **Connect a prompt, model and output** | **Take an endpoint into your own app** |
-| [![Workflow canvas with three connected nodes](docs/screens/preview/workflows-1440.jpg)](docs/creator-workflows.md) | [![API guide with a first request, queue and schema navigation](docs/screens/preview/detail-fal-ai-2Fflux-2Fschnell-api-1440.jpg)](docs/model-modules.md) |
-
-[Browse 67 screens at desktop and phone widths](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
+[Browse screens](https://imagine-art.github.io/OpenFal/screen-guide/)
 
 ## A picture made on a Mac
 
