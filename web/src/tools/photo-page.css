@@ -777,3 +777,18 @@
     align-self: start;
   }
 }
+
+/* Reserve the caption measure on narrow screens even with a more compact
+   system serif. Longer translations and large type can still grow freely. */
+@media (max-width: 480px) {
+  .ft-photo-guide :is(.ft-tips, .ft-steps) > p,
+  .ft-example-copy p {
+    min-block-size: 3lh;
+  }
+  .ft-photo-guide[data-edit='image-extender'] .ft-example:nth-of-type(3) .ft-example-copy p {
+    min-block-size: 2lh;
+  }
+  .ft-photo-guide[data-edit='image-extender'] .ft-example:nth-of-type(4) .ft-example-copy p {
+    min-block-size: 4lh;
+  }
+}
