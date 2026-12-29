@@ -61,6 +61,12 @@ try {
   suite('tests', '.unit.mjs')
   suite('runtime/tests', '.test.mjs')
   run('python3', '-B', '-m', 'unittest', 'discover', '-s', 'runtime/tests', '-p', '*_test.py')
+  const venv = join(scratch, 'sdk-env')
+  run('python3', '-m', 'venv', venv)
+  env.OPENFAL_SDK_PYTHON = join(venv, process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+  run(env.OPENFAL_SDK_PYTHON, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input',
+    '-r', 'runtime/sdk/requirements.txt')
+  suite('runtime/sdk', '.test.mjs')
   env.OPENFAL_TEST_PORT = await freePort()
   run('npm', 'test', '--', '--workers=1', '--forbid-only')
   run(process.execPath, 'docs/build-screen-guide.mjs', '--site')
