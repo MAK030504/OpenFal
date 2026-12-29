@@ -1,11 +1,12 @@
 import { zImage } from './workflows/z-image.mjs';
-import { installPack } from './pack-install.mjs';
+import { installPack, packBytes } from './pack-install.mjs';
 import { download } from './adapters/huggingface.mjs';
 import { homedir, totalmem, platform, arch } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { statfs, stat, link, rm, open } from 'node:fs/promises';
 import { randomUUID, createHash } from 'node:crypto';
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -75,17 +76,22 @@ export function recommendManual(hw, models, choice) {
   };
 }
 
-export function recommend(hw, models) {
+export async function imagePackBytes(directory) {
+  return directory ? packBytes(zImage, directory).catch(() => 0) : 0;
+}
+
+export function recommend(hw, models, savedBytes = 0) {
   const installed=models.includes(zImage.name);
   const fits=hw.unified ? hw.memoryGB>=zImage.minUnified : hw.memoryGB>=zImage.minRAM && hw.vramGB>=zImage.minVRAM;
-  const room=installed || hw.diskGB===null || hw.diskGB>=Math.ceil(zImage.size/1e9)+1;
+  const required = Math.ceil((zImage.size - savedBytes)/1e9) + 1;
+  const room=installed || hw.diskGB===null || hw.diskGB>=required;
   const manualOptions=catalog.filter(m=>!m.files).map(m=>recommendManual(hw,models,m.id).recommendation).filter(Boolean);
   const recommendation=fits && room ? {
     id:zImage.id, name:zImage.name, installed, license:zImage.license,
-    url:'https://huggingface.co/'+zImage.repo, gb:Math.ceil(zImage.size/1e8)/10
+    url:'https://huggingface.co/'+zImage.repo, gb:Math.ceil((zImage.size - savedBytes)/1e8)/10, resume: savedBytes > 0
   } : null;
   const reason=!fits ? 'This computer may need more memory. Try a browser tool or choose a model.' :
-    !room ? 'Free at least 14 GB, then check again.' :
+    !room ? 'Make sure you have ' + required + ' GB free, then check again.' :
     installed ? 'Ready on this computer.' :
     hw.diskGB===null ? 'Open ComfyUI Desktop and restart the app to find your models.' :
     'Fits this computer. You can download it once and use it across the studios.';
@@ -105,17 +111,18 @@ export function installationChoice(result, input) {
 export { download };
 
 // Publish only verified files. A hard link fails safely if another install won the race.
-export async function install(model, directory, report, source = download) {
-  if(model.files) return installPack(model,directory,report,source);
+export async function install(model, directory, report, source = download, signal) {
+  signal?.throwIfAborted();
+  if(model.files) return installPack(model,directory,report,source,signal);
   const destination = join(directory, model.name);
   const partial = join(directory, '.' + randomUUID() + '.part');
   const hash = createHash('sha256');
   let bytes = 0;
   try {
     if (await stat(destination).then(() => true, () => false)) throw Error('File already exists. Check your ComfyUI folder and refresh ComfyUI.');
-    const stream = await source(model);
+    const stream = await source(model, 0, signal);
     const file = await open(partial, "wx", 0o600);
-    await pipeline(stream, async function* (chunks) {
+    await pipeline(stream.getReader ? Readable.fromWeb(stream, { signal }) : stream, async function* (chunks) {
       for await (const chunk of chunks) {
         bytes += chunk.length;
         if (bytes > model.size) throw Error('Download larger than expected.');
@@ -123,8 +130,9 @@ export async function install(model, directory, report, source = download) {
         report(Math.min(99, Math.floor(bytes * 100 / model.size)));
         yield chunk;
       }
-    }, file.createWriteStream());
+    }, file.createWriteStream(), { signal });
     if (bytes !== model.size || hash.digest('hex') !== model.sha) throw Error('Download failed size or SHA-256 verification.');
+    signal?.throwIfAborted();
     await link(partial, destination);
     report(100);
   } finally { await rm(partial, { force: true }); }

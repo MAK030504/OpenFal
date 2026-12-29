@@ -240,3 +240,37 @@ test('file-specific pinned repositories and revisions survive mixed pack install
     [model.repo, model.revision],
   ])
 })
+
+test('a stale tab cannot stop a newer image download and cancellations release the device', async (t) => {
+  let active
+  const server = runner('test', {
+    checkpointDir: async () => '/fixture',
+    hardware: async () => host,
+    inventory: async () => ({ comfy: true, models: [] }),
+    install: async (_, __, report, signal) => {
+      active = signal
+      report(23)
+      await new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    },
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => server.close())
+  const request = (input) => fetch('http://127.0.0.1:' + server.address().port + (input ? '/install' : '/status'), {
+    method: input ? 'POST' : 'GET',
+    headers: { authorization: 'Bearer test', 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  const download = async () => (await (await request({ id: 'z-image' })).json()).downloadTicket
+  const cancel = (ticket) => request({ action: 'cancel', ticket })
+  const first = await download()
+  assert.equal((await (await request()).json()).progress, 23)
+  assert.equal((await cancel(first)).status, 202)
+  assert.equal(active.aborted, true)
+  assert.equal((await (await request()).json()).installing, false)
+  const next = await download()
+  assert.notEqual(first, next)
+  assert.equal((await cancel(first)).status, 409)
+  assert.equal(active.aborted, false)
+  assert.equal((await cancel(next)).status, 202)
+})
