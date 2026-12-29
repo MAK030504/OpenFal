@@ -394,3 +394,27 @@
 #workflows [data-medium='audio'] {
   background: #d96d37;
 }
+#workflows .wf-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+#workflows .wf-result button,
+#workflows [data-upload] {
+  background: #f2ebff;
+  color: #5228a1;
+  font-size: 12px;
+  padding: 6px 8px;
+}
+#workflows [data-upload] {
+  display: block;
+  margin: 10px 0;
+}
+#workflows .wf-steps :is(.wf-result button, [data-upload]) {
+  min-height: 40px;
+  font-size: 14px;
+}
+#workflows .wf-board:not(.wf-steps) .drawflow_content_node img {
+  height: 110px;
+}

@@ -1,3 +1,4 @@
+import film from './local-film.json' with { type: 'json' }
 import postcard from './alpine-postcard.json' with { type: 'json' }
 // Persist only typed data. Never hydrate Drawflow's HTML from a file.
 export const kinds = {
@@ -71,7 +72,19 @@ export const presets = {
   filter: ['Monochrome', 'Warm', 'Cool', 'High contrast', 'Vintage'],
 }
 
+export const sizes = {
+  auto: ['Automatic'],
+  square: ['Square · 768 × 768', 768, 768],
+  wide: ['Wide · 1024 × 576', 1024, 576],
+  tall: ['Tall · 576 × 1024', 576, 1024],
+}
+export function nativeSize(node) {
+  if (!['comfyui', 'localEdit'].includes(node.type) || !node.size || node.size === 'auto') return {}
+  const [, width, height] = sizes[node.size]
+  return { width, height, quality: 'full' }
+}
 export const mediaTemplates = {
+  film: [film.name],
   postcard: [postcard.name],
   sprite: ['Pixel badge'],
   talk: ['Spoken message'],
@@ -105,6 +118,7 @@ function storyboard(key) {
   }
 }
 export function template(key) {
+  if (key === 'film') return structuredClone(film)
   if (key === 'story')
     return {
       version: 1,
@@ -165,7 +179,7 @@ export function template(key) {
         { id: 3, type: 'crop', x: 612, y: 90, model: '1:1' },
         { id: 4, type: 'extend', x: 612, y: 335, model: '9:16' },
         { id: 5, type: 'output', x: 908, y: 60 },
-        { id: 6, type: 'output', x: 908, y: 315 },
+        { id: 6, type: 'output', x: 908, y: 365 },
       ],
       edges: [
         [1, 2],
@@ -229,7 +243,19 @@ export function readGraph(raw) {
     throw Error('Expected an OpenFal v1 workflow with a name and up to 32 nodes.')
   const ids = new Set()
   const nodes = raw.nodes.map(
-    ({ id, type, x, y, prompt = '', seed = 42, model = '', ratio = '16:9', seconds = 3, format = 'mp4' }) => {
+    ({
+      id,
+      type,
+      x,
+      y,
+      prompt = '',
+      seed = 42,
+      model = '',
+      size = 'auto',
+      ratio = '16:9',
+      seconds = 3,
+      format = 'mp4',
+    }) => {
       if (
         !Number.isSafeInteger(id) ||
         id < 1 ||
@@ -241,6 +267,8 @@ export function readGraph(raw) {
         prompt.length > 2000 ||
         typeof model !== 'string' ||
         model.length > 512 ||
+        typeof size !== 'string' ||
+        !Object.hasOwn(sizes, size) ||
         !Number.isInteger(seed) ||
         seed < 0 ||
         seed > 2147483647
@@ -271,6 +299,7 @@ export function readGraph(raw) {
         prompt,
         seed,
         model,
+        ...(['comfyui', 'localEdit'].includes(type) && size !== 'auto' && { size }),
         ...(kinds[type].out === 'video' && { ratio, seconds, format }),
       }
     },

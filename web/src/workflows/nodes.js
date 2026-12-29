@@ -1,7 +1,7 @@
 import { mediaNodes } from './media-nodes.js'
 import { db } from '../console/store.js'
 import { comparisonEngine } from '../sandbox/engine.js'
-import { kinds } from './graph.js'
+import { kinds, nativeSize } from './graph.js'
 const moduleFor = (run) => ({ contract: 1, version: '1.0.0', run })
 async function readRemote(url) {
   if (url.startsWith('data:')) return url
@@ -72,6 +72,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
       ratio: '3:2',
       seed: node.seed,
     })
+    Object.assign(args.input, nativeSize(node))
     if (stopped()) throw Error('Stopped before submission.')
     const url = await engine.execute(args, (patch) => progress(patch.requestId || patch.state), stopped)
     return readRemote(url)

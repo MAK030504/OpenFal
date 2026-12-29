@@ -1,5 +1,5 @@
 import { runWan } from '../tools/wan.js'
-import { kinds } from './graph.js'
+import { kinds, nativeSize } from './graph.js'
 
 const boundedImage = (data, mb) => {
   if (
@@ -47,6 +47,7 @@ export function mediaNodes({ moduleFor, runner, engine, readRemote }) {
       ratio: node.ratio || '1:1',
       seed: node.seed,
     })
+    Object.assign(args.input, nativeSize(node))
     if (stopped()) throw Error('Stopped before submission.')
     const url = await engine.execute(args, (p) => progress(p.requestId || p.state), stopped)
     return kind.out === 'image' ? readRemote(url) : loadVideo(url, signal)

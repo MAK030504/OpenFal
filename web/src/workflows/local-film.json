@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "name": "Local short film",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "prompt",
+      "x": 20,
+      "y": 340,
+      "prompt": "A red sailboat on a mountain lake, soft mist, morning sunshine, watercolor painting."
+    },
+    { "id": 2, "type": "comfyui", "x": 320, "y": 340, "seed": 157, "size": "square" },
+    { "id": 3, "type": "filter", "x": 620, "y": 340, "model": "Warm" },
+    { "id": 4, "type": "upscale", "x": 920, "y": 340, "model": "2" },
+    { "id": 5, "type": "output", "x": 1220, "y": 555 },
+    { "id": 6, "type": "crop", "x": 1220, "y": 340, "model": "16:9" },
+    {
+      "id": 7,
+      "type": "prompt",
+      "x": 1220,
+      "y": 35,
+      "prompt": "The boat glides across the lake. The sail billows gently."
+    },
+    { "id": 8, "type": "wan", "x": 1520, "y": 200, "seed": 67, "ratio": "16:9", "seconds": 3 },
+    { "id": 9, "type": "prompt", "x": 620, "y": 685, "prompt": "We set sail at sunrise." },
+    { "id": 10, "type": "speech", "x": 920, "y": 685, "model": "Heart" },
+    { "id": 11, "type": "audioOutput", "x": 1520, "y": 685 },
+    { "id": 12, "type": "dub", "x": 1820, "y": 350, "format": "mp4" },
+    { "id": 13, "type": "videoOutput", "x": 2120, "y": 350 }
+  ],
+  "edges": [
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [4, 5],
+    [4, 6],
+    [7, 8],
+    [6, 8, 2],
+    [9, 10],
+    [10, 11],
+    [8, 12],
+    [10, 12, 2],
+    [12, 13]
+  ]
+}

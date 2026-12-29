@@ -3,13 +3,36 @@ import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
 import { schedule, execute } from './execute.js'
-import { list, saveAsset } from '../console/store.js'
-import { inputType, kinds, starter, template, mediaTemplates, presets, readGraph, plan } from './graph.js'
+import { fileData } from '../console/file-data.js'
+import { db, list, saveAsset, download } from '../console/store.js'
+import {
+  inputType,
+  kinds,
+  starter,
+  template,
+  mediaTemplates,
+  presets,
+  sizes,
+  readGraph,
+  plan,
+} from './graph.js'
 import './workflows.css'
+
+function upstreamAssets(graph, output) {
+  const parents = new Set([Number(output)])
+  for (const { node, source, frames } of plan(graph).reverse()) {
+    if (!parents.has(node.id)) continue
+    if (source) parents.add(source)
+    for (const parent of frames) parents.add(parent)
+  }
+  return [...new Set(graph.nodes.filter((n) => n.type === 'asset' && parents.has(n.id)).map((n) => n.model))]
+}
 
 export function mountWorkflows(root, { runner, modules, overrides }) {
   const registry = createNodes({ runner, modules, overrides })
   const cache = new Map()
+  let completed
+  const identity = (graph) => JSON.stringify([graph.nodes.map(({ x, y, ...n }) => n), graph.edges])
   const previews = new Map()
   function release(id) {
     if (previews.has(id)) URL.revokeObjectURL(previews.get(id))
@@ -19,8 +42,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   <div class="wf-toolbar"><h2>Workflows</h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
-    <button data-save>Save</button><button data-import>Import</button><input type="file" accept=".json" hidden>
-    <button data-export>Export</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
+    <button data-save>Save</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
+    <button data-export title="Workflow settings only">Export</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-board"><div class="wf-canvas" aria-label="Workflow canvas"></div>
     <div class="wf-tools"><b>Add node</b><select aria-label="More node types"><option value="">More nodes ＋</option></select></div>
@@ -71,6 +94,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     prompt = '',
     seed = 42,
     model = '',
+    size = 'auto',
     ratio = '16:9',
     seconds = 3,
     format = 'mp4',
@@ -84,7 +108,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields = '<textarea aria-label="' + label + '" maxlength="2000" rows="4"></textarea>'
     else if (type === 'output')
       fields =
-        '<a download="workflow.png" hidden><img alt="Workflow result">Download image ↓</a><span>Run to preview</span><button data-edit hidden>Edit result</button>'
+        '<a download="workflow.png" hidden><img alt="Workflow result">Download image ↓</a><span>Run to preview</span><div class="wf-result"><button data-keep hidden>Keep in Assets</button><button data-edit hidden>Edit result</button></div>'
     else if (type === 'audioOutput')
       fields =
         '<audio controls hidden></audio><a hidden download>Download speech ↓</a><span>Run to preview</span>'
@@ -101,7 +125,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
     else if (type === 'subject') fields = '<small>People and objects · 4.6 MB</small>'
     else if (type === 'cutout') fields = '<small>MediaPipe · On-device portrait mask</small>'
-    else if (type === 'asset') fields = selector('Saved asset') + '<a href="#assets">Open Assets ↗</a>'
+    else if (type === 'asset')
+      fields =
+        selector('Saved asset') +
+        '<button data-upload>Choose a picture</button><a href="#assets">Open Assets ↗</a>'
     else if (type === 'fal' || kind.provider === 'fal')
       fields =
         '<small>Paid · ' +
@@ -112,7 +139,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (type === 'deployment')
       fields = selector('Local endpoint') + '<a href="#deployments">Deployments ↗</a>' + seedControl
     else if (type === 'comfyui' || type === 'localEdit')
-      fields = '<small>Local GPU · Paired runner</small>' + selector('Checkpoint') + seedControl
+      fields =
+        '<small>Local GPU · Paired runner</small>' +
+        selector('Checkpoint') +
+        '<select data-size aria-label="Image size"></select>' +
+        seedControl
     else if (kind.paid)
       fields = '<small>Paid · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small>'
     else fields = '<small>Browser · Procedural</small>' + seedControl
@@ -177,15 +208,37 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     node.querySelector('button').onclick = () => editor.removeNodeId('node-' + id)
     if (type === 'prompt' || type === 'suffix') node.querySelector('textarea').value = prompt
     if (type === 'output') {
+      const keep = node.querySelector('[data-keep]')
       const edit = node.querySelector('[data-edit]')
-      edit.onclick = async () => {
+      let pending = false
+      async function store(open) {
+        if (pending) return
+        pending = true
+        const image = node.querySelector('img').src
         try {
-          const key = await saveAsset(node.querySelector('img').src, title.value, 'Workflows')
-          location.hash = 'editor/' + key
+          let key = keep.dataset.asset
+          if (!key || !(await db.assets.get(key))) {
+            const graph = completed?.graph
+            const parents = graph ? upstreamAssets(graph, id) : []
+            key = await saveAsset(image, graph?.name || title.value, 'Workflows', {
+              parents,
+              workflow: graph?.name,
+              step: id,
+            })
+          }
+          if (node.querySelector('img').src !== image) return
+          keep.dataset.asset = key
+          keep.textContent = 'View in Assets'
+          if (open) location.hash = open + '/' + key
+          else note('Saved to Assets on this device.')
         } catch (e) {
           note(e.message)
+        } finally {
+          pending = false
         }
       }
+      keep.onclick = () => store(keep.dataset.asset ? 'assets' : '')
+      edit.onclick = () => store('editor')
     }
     if (presets[type]) {
       const select = node.querySelector('select')
@@ -232,10 +285,34 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       }
       options()
       select.onfocus = options
+      if (type === 'asset')
+        node.querySelector('[data-upload]').onclick = () => {
+          const input = document.createElement('input')
+          input.type = 'file'
+          input.accept = 'image/png,image/jpeg,image/webp'
+          input.onchange = async () => {
+            const file = input.files[0]
+            if (!file) return
+            try {
+              const data = await fileData(file)
+              if (!node.isConnected || run.disabled) return
+              const key = await saveAsset(data, file.name, 'Uploads')
+              select.add(new Option(file.name, key, true, true))
+              select.value = key
+              note('Added to Assets on this device.')
+            } catch (e) {
+              note(e.message)
+            }
+          }
+          input.click()
+        }
     }
     if (node.querySelector('input')) node.querySelector('input').value = seed
     if (type === 'comfyui' || type === 'localEdit') {
       const select = node.querySelector('select')
+      const format = node.querySelector('[data-size]')
+      for (const [value, [label]] of Object.entries(sizes)) format.add(new Option(label, value))
+      format.value = size
       const options = () => {
         const current = select.value || model
         const choices = runner.status?.models || []
@@ -262,8 +339,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           y: n.pos_y,
           prompt: node.querySelector('textarea')?.value,
           seed: node.querySelector('input')?.valueAsNumber,
-          model: node.querySelector('select:not([data-wire],[data-shape],[data-seconds],[data-format])')
-            ?.value,
+          model: node.querySelector(
+            'select:not([data-wire],[data-shape],[data-seconds],[data-format],[data-size])',
+          )?.value,
+          size: node.querySelector('[data-size]')?.value,
           ratio: node.querySelector('[data-shape]')?.value,
           seconds: node.querySelector('[data-seconds]')
             ? Number(node.querySelector('[data-seconds]').value)
@@ -301,6 +380,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const graph = readGraph(raw)
     for (const id of previews.keys()) release(id)
     cache.clear()
+    completed = undefined
     $('[data-replay]').textContent = 'Run changes'
     $('.wf-trace').replaceChildren()
     editor.clear()
@@ -368,10 +448,32 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const source = file.files[0]
     file.value = ''
     if (!source) return
-    if (source.size > 512000) throw Error('Workflow exceeds 500 KB.')
-    const graph = readGraph(JSON.parse(await source.text()))
-    plan(graph)
-    load(graph)
+    if (source.size > 64 * 1024 * 1024) throw Error('Choose a project up to 64 MB.')
+    const sig = new Uint8Array(await source.slice(0, 2).arrayBuffer())
+    if (sig[0] === 80 && sig[1] === 75) {
+      const { readProject } = await import('./archive.js')
+      const { graph, images } = await readProject(new Uint8Array(await source.arrayBuffer()))
+      if (run.disabled) throw Error('Wait for the current run to finish before importing.')
+      if (images.length) {
+        if (
+          !confirm(
+            'Add ' +
+              images.length +
+              ' reference image' +
+              (images.length === 1 ? '' : 's') +
+              ' to Assets on this device and open this workflow?',
+          )
+        )
+          return
+        await db.transaction('rw', db.assets, () => db.assets.bulkAdd(images))
+      }
+      load(graph)
+    } else {
+      if (source.size > 512000) throw Error('Workflow exceeds 500 KB.')
+      const graph = readGraph(JSON.parse(await source.text()))
+      plan(graph)
+      load(graph)
+    }
     history.replaceState(null, '', '#workflows')
   })
   $('[data-export]').onclick = guard(() => {
@@ -382,6 +484,34 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(graph, null, 2)], { type: 'application/json' }))
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  })
+  $('[data-pack]').onclick = guard(async () => {
+    const graph = snapshot()
+    const same = completed && identity(completed.graph) === identity(graph)
+    const results = same ? completed.results : []
+    const refs = new Set(graph.nodes.filter((n) => n.type === 'asset').map((n) => n.model))
+    if (
+      refs.size &&
+      !confirm(
+        'Include ' +
+          refs.size +
+          ' reference image' +
+          (refs.size === 1 ? '' : 's') +
+          ' from Assets in the ZIP? Anyone with the file can see them.',
+      )
+    )
+      return
+    const { projectZip } = await import('./archive.js')
+    const zip = await projectZip(graph, (id) => db.assets.get(id), results)
+    download(zip, graph.name.replace(/[^a-z0-9_ .-]/gi, '_') + '.zip')
+    note(
+      'Saved workflow ZIP · ' +
+        refs.size +
+        ' references · ' +
+        results.length +
+        ' outputs' +
+        (completed && !same ? ' · Run your changes to include new outputs.' : ''),
+    )
   })
   const run = $('[data-run]')
   const replay = $('[data-replay]'),
@@ -394,7 +524,16 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     note('Stopping after the current operation. Check Queue for submitted work.')
   }
   async function start(changes) {
-    const steps = schedule(snapshot(), cache, changes)
+    const graph = snapshot()
+    for (const node of graph.nodes)
+      if (['comfyui', 'localEdit'].includes(node.type) && !node.model && readyName(runner.status)) {
+        node.model = readyName(runner.status)
+        const select = element(node.id).querySelector('[aria-label="Checkpoint"]')
+        if (!Array.from(select.options).some((o) => o.value === node.model))
+          select.add(new Option(node.model, node.model))
+        select.value = node.model
+      }
+    const steps = schedule(graph, cache, changes)
     const work = steps.filter((s) => !s.reuse)
     const paid = work.filter(({ node }) => kinds[node.type].paid)
     for (const { node } of work) {
@@ -436,6 +575,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       )
     )
       return
+    completed = undefined
     stopped = false
     controller = new AbortController()
     stop.hidden = false
@@ -445,6 +585,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       title.disabled =
       $('[data-save]').disabled =
       $('[data-import]').disabled =
+      $('[data-pack]').disabled =
       $('[data-export]').disabled =
         true
     $('.wf-board').inert = true
@@ -469,7 +610,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       }
       if (node.type === 'output') {
         const row = element(node.id)
-        row.querySelector('a').hidden = row.querySelector('[data-edit]').hidden = true
+        const keep = row.querySelector('[data-keep]')
+        delete keep.dataset.asset
+        keep.textContent = 'Keep in Assets'
+        keep.hidden = row.querySelector('a').hidden = row.querySelector('[data-edit]').hidden = true
         row.querySelector('span').hidden = false
         row.querySelector('img').removeAttribute('src')
       }
@@ -484,6 +628,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           note(kinds[node.type].title + ' · ' + state)
         },
       })
+      completed = { graph, results }
       replay.textContent = errors.length ? 'Retry failed steps' : stopped ? 'Resume' : 'Run changes'
       for (const { node, image, video, audio } of results) {
         const row = element(node.id)
@@ -503,7 +648,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         row.querySelector('a').download =
           'workflow.' +
           (image.startsWith('data:image/jpeg') ? 'jpg' : image.startsWith('data:image/webp') ? 'webp' : 'png')
-        row.querySelector('a').hidden = row.querySelector('[data-edit]').hidden = false
+        row.querySelector('[data-keep]').hidden =
+          row.querySelector('a').hidden =
+          row.querySelector('[data-edit]').hidden =
+            false
         row.querySelector('span').hidden = true
         editor.updateConnectionNodes('node-' + node.id)
       }
@@ -529,6 +677,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         title.disabled =
         $('[data-save]').disabled =
         $('[data-import]').disabled =
+        $('[data-pack]').disabled =
         $('[data-export]').disabled =
           false
       $('.wf-board').inert = false

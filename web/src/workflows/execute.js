@@ -11,6 +11,7 @@ export function schedule(graph, cache, changedOnly = false) {
       node.prompt,
       source,
       frames,
+      node.size,
       node.ratio,
       node.seconds,
       node.format,

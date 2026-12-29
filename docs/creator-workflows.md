@@ -69,7 +69,22 @@ Open `#workflows`. Start with **Campaign sizes** for a two-output browser exampl
 
 **Run workflow** executes the graph. **Run changes** uses cached outputs from the current session where inputs and upstream nodes have stayed the same. Changing a downstream color grade can reuse a paid image. Saved images and local endpoints refresh on each run because their underlying data can change. Review the pending paid steps before confirming. A failed step blocks dependent nodes. Independent branches can still finish. Stop does not revoke a job already sent.
 
-Exports store the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 graph format. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
+**Save** keeps settings in this browser. **Keep in Assets** saves a result without leaving the board. **Edit result** opens it in Image tools. **Export** downloads a JSON preset with the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 graph format. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
+
+### Move a project to another computer
+
+1. Select **Photo treatment**. Choose a picture or select an image from Assets. Select **Run workflow**.
+2. Select **Save ZIP**. Check the prompt before including references. Anyone with the ZIP can read your prompts and see those images. Each reference can be up to 8 MiB. The project limit is 64 MiB.
+3. On the other device, select **Import**, choose the ZIP, and confirm the new copies in Assets. The app verifies the image hashes and checks the graph before saving the copies. Select **Save** to keep the settings.
+4. Open the ZIP in a file manager to see exported results. Only the outputs from matching settings are included. If you change a prompt, run the changes before exporting. Opening a ZIP never starts a model or submits a paid job.
+
+The [archive module](../web/src/workflows/archive.js) uses [fflate](https://github.com/101arrowz/fflate) for storage and [Dexie](https://github.com/dexie/Dexie.js) for the local transaction. It accepts the uncompressed ZIP layout produced by the app. Keep the original ZIP intact. Checkpoints, weights and service credentials stay on their respective computers.
+
+### Local short film
+
+The [thirteen-step project](../web/src/workflows/local-film.json) uses a paired local app for pictures and video. Choose the recommended model during setup. Open **Local short film** and change the three text steps to describe your picture, the movement and the spoken line. The square image setting asks Z-Image Turbo to generate 768 × 768 pixels. The browser warms and enlarges the still, then crops a separate 16:9 reference for Wan. Kokoro generates speech. The final step replaces the soundtrack with that speech. The three downloads are the enlarged still, a WAV recording and the narrated movie.
+
+Use **Retry failed steps** if video generation fails. The image and speech can still finish. Changing the voice reuses finished motion while the project is open. The [tests](../tests/workflow-project.spec.js) exercise recovery and browser encoding with recorded inputs and simulated provider replies. The full local chain still needs a hardware run with both image and video models installed.
 
 ## Build a video workflow
 
