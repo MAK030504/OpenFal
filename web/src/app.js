@@ -85,21 +85,21 @@ const models = {
   browser: [
     'Landscape Studio',
     'Browser',
-    'Turn a few words and a photo into a mountain postcard. The drawing is made in this browser without AI.',
+    'Pick a scene or blend in a photo to draw a mountain postcard in this browser without AI.',
   ],
   sprite: [
     'Mini Pixel Art',
     'Browser',
-    'Draw a 16 × 16 pixel sprite from a short English description. The first run loads 35.6 MB. Your prompt stays on this device.',
+    'Describe a small object in English to draw a 16 × 16 pixel picture on this device.',
   ],
   comfyui: [
     'ComfyUI',
-    'Local GPU',
-    'Use a model on your computer to turn words or a picture into a new image.',
+    'This computer',
+    'Turn a description or reference photo into a new picture on your computer.',
   ],
-  fal: ['fal.ai', 'Your provider key', 'Use FLUX.1 Schnell on fal.ai with your key.'],
-  replicate: ['Replicate', 'Your provider key', 'Use FLUX.1 Schnell on Replicate with your key.'],
-  imagineart: ['ImagineArt', 'Your provider key', 'Use ImagineArt 1.5 with your key.'],
+  fal: ['fal.ai', 'Your provider key', 'Describe a picture to make with FLUX.1 Schnell on fal.ai.'],
+  replicate: ['Replicate', 'Your provider key', 'Describe a picture to make with FLUX.1 Schnell on Replicate.'],
+  imagineart: ['ImagineArt', 'Your provider key', 'Describe a picture to make with ImagineArt 1.5.'],
 }
 const artwork = Object.fromEntries(
   Object.keys(models).map((id, i) => [
@@ -235,6 +235,16 @@ function ready() {
   if (!s || s.installing) return false
   return comfy() ? s.comfy && !!$('#checkpoint').value : s.providers.includes(provider)
 }
+function runNotice(available) {
+  if (sprite()) return 'The first drawing loads a 35.6 MB model. Your words stay on this device.'
+  if (browser()) return ''
+  if (runner.status?.installing) return 'A model is downloading. Open Choose model to check its progress.'
+  if (comfy()) return available ? '' : 'Select Choose model to set up ComfyUI on your computer.'
+  const service = models[provider][0]
+  if (!available) return 'Select Choose model to connect your ' + service + ' key under Use my provider. Provider fees apply.'
+  return (hosted.image ? 'Your description and image go to ' : 'Your description goes to ') +
+    service + '. Provider fees apply.'
+}
 function update() {
   $('#pg-choose').hidden = !comfy() || !!$('#checkpoint').value
   $('#checkpoint').hidden = !runner.status?.models?.length
@@ -245,21 +255,29 @@ function update() {
     $('#imageQuality').options[0].textContent = 'Full detail · ' + format(detailed)
     $('#imageQuality').options[1].textContent = 'Quick preview · ' + format(preview)
   }
-  $('#run span').textContent = busy
-    ? 'Running…'
-    : ready()
-      ? cloud()
-        ? 'Run with provider key'
-        : postcard.guided ? 'Make postcard' : 'Run'
-      : 'Choose model'
   hosted.select(managed() ? provider : null)
-  $('#run').disabled = busy || postcard.pending || (comfy() && readingFile) || (managed() && hosted.blocked)
-  if (cloud()) $('#operation').textContent = hosted.image ? 'Image edit' : 'Text to image'
-  $('#cost').hidden = !cloud()
-  $('#cost').textContent = ready()
-    ? (hosted.image ? 'Your prompt and image go to ' : 'Your prompt goes to ') + models[provider][0] + '. Provider fees apply.'
-    : 'Select Choose model, then Use my provider to set up ' + models[provider][0] + '. Provider fees apply.'
+  const available = ready()
+  const action = cloud() ? 'Run with provider key' : sprite() ? 'Draw pixel art' : comfy() ? 'Make image' : 'Make postcard'
+  $('#run span').textContent = busy ? 'Running…' : available ? action : 'Choose model'
+  $('#run').formNoValidate = !available
+  $('#run').disabled = busy || postcard.pending || filePending()
+  $('#pg-send').hidden = sprite() || postcard.guided
+  $('#pg-send').disabled = busy || filePending()
+  $('#pg-examples').inert = busy
+  $('#description').hidden = postcard.guided
+  if (cloud()) {
+    $('#operation').textContent = hosted.image ? 'Image edit' : 'Text to image'
+    $('#description').textContent = hosted.image
+      ? 'Describe how ' + models[provider][0] + ' should change your picture.'
+      : models[provider][2]
+  }
+  const notice = runNotice(available)
+  $('#cost').hidden = !notice
+  $('#cost').textContent = notice
   const body = params()
+  $('#pg-send').textContent = body.photo || (cloud() && body.image)
+    ? 'Compare just the description in Sandbox →'
+    : 'Compare in Sandbox →'
   if (body.image) body.image = '<image data URL>'
   if (body.photo) body.photo = '<local photo data URL>'
   if (managed()) Object.assign(body, { action: 'submit', edit: !!body.image, confirmed: false })
@@ -289,8 +307,9 @@ function select(providerId) {
   $('#description').textContent = description
   $('#sectionLabel').textContent = source
   $('#operation').textContent =
-    browser() && !sprite() ? 'Procedural image' : comfy() && reference ? 'Image to image' : 'Text to image'
+    browser() && !sprite() ? 'Mountain postcard' : comfy() && reference ? 'Image to image' : 'Text to image'
   $('#promptHint').hidden = !browser() || sprite()
+  $('#prompt').placeholder = sprite() ? spritePrompts[0] : examples[0]
   $('#output').classList.toggle('pixel-output', sprite())
   $('#seedRow').hidden = $('#seed').disabled = cloud()
   $('#ratios').hidden = cloud() || sprite()
@@ -301,9 +320,11 @@ function select(providerId) {
   update()
 }
 function showResult(item) {
+  $('#playground').toggleAttribute('data-postcard-made', item?.body?.provider === 'browser')
   $('#pg-edit').hidden = $('#output').hidden = $('#download').hidden = !item
   $('#empty').hidden = !!item
-  $('#empty').textContent = 'Your result will appear here'
+  $('#empty').textContent = sprite() ? 'Try the apple example or describe another object.' :
+    'Use the example or write your own description to make a picture.'
   $('#status').textContent = item ? item.info : 'Ready for input'
   if (item) {
     $('#output').alt = item.info?.startsWith('Example') ? 'Example landscape' : 'Current picture'
@@ -405,7 +426,7 @@ function historyList() {
     img.alt = ''
     list.append(tile(item.info, models[item.body.provider][0], item.body.prompt, () => restore(item), img))
   }
-  if (!history.length) list.textContent = 'Run a model to see your recent results here.'
+  if (!history.length) list.textContent = 'Make a picture in the playground to see it here.'
 }
 const savedRuns = mountHistory($('#history'), { models, restore })
 const showPublic = publicRouter({}, runner)
@@ -498,6 +519,7 @@ function navigate() {
   if (view === 'playground') {
     if (Object.hasOwn(models, id) && provider !== id) select(id)
     postcard.select(id === 'browser' && tab === 'first')
+    playground.guide(postcard.guided)
     update()
   }
   window.scrollTo(0, 0)
@@ -509,10 +531,10 @@ function error(message) {
 async function run(e, recovery) {
   e.preventDefault()
   if (busy || postcard.pending || (comfy() && readingFile) || (managed() && !recovery && hosted.blocked)) return
-  if (recovery && !managed()) return error('Reconnect to the hosted runner to recover this request.')
-  if (!ready()) return runner.open(cloud())
+  if (recovery && !managed()) return error('Reconnect the desktop app to check this request.')
+  if (!ready()) return runner.open(cloud() && !runner.status?.installing)
   const body = recovery ? { provider, prompt: recovery.prompt || 'Recovered image' } : params()
-  if (!body.prompt) return error('Enter a prompt.')
+  if (!body.prompt) return error('Describe the picture you want or choose Try an example.')
   const chosenRatio = ratio()
   const start = performance.now()
   busy = true
@@ -542,10 +564,12 @@ async function run(e, recovery) {
     const image = cloudResult ? cloudResult.image : browser()
       ? await runner.render(body, options) : (await runner.generate(body, options?.signal)).image
     if (!/^data:image\/(png|webp|jpeg);base64,/.test(image))
-      throw new Error('Unexpected output format from runner.')
+      throw new Error('The returned file could not open as a picture. Check History before trying again.')
     const result = new window.Image()
     result.src = image
-    await result.decode()
+    await result.decode().catch(() => {
+      throw new Error('The picture could not open. Check History before trying again.')
+    })
     const item = {
       body,
       image,
@@ -564,7 +588,10 @@ async function run(e, recovery) {
     historyList()
     if (provider === body.provider) {
       showResult(item)
-      if (postcard.guided) postcard.step(true)
+      if (postcard.guided) {
+        postcard.step(true)
+        if (!$('#playground').hidden) $('#download').focus({ preventScroll: true })
+      }
       if (cloudResult?.storageWarning) error('Could not save to Assets. Download the picture before leaving.')
       if (body.quality === 'full' && (result.width < body.width || result.height < body.height)) {
         error('Your picture is a smaller preview. Update the local app and reopen it for full detail.')
@@ -618,7 +645,7 @@ $('#file').onchange = (e) => {
   }
   reader.onerror = () => {
     setReference(null)
-    error('Cannot read the selected image.')
+    error('The picture could not open. Choose another PNG, JPG or WebP.')
   }
   reader.readAsDataURL(file)
 }
@@ -660,7 +687,7 @@ window.onhashchange = navigate
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('#playground').hidden && !$('body > dialog').open) {
     e.preventDefault()
-    $('#input').requestSubmit()
+    if (!$('#run').disabled) $('#input').requestSubmit($('#run'))
   }
 })
 $('kbd').textContent = navigator.platform.startsWith('Mac') ? '⌘ ↵' : 'Ctrl ↵'
@@ -677,17 +704,16 @@ const playground = mountPlayground($('#playground'), {
   spritePrompts,
   landscape,
   send() {
+    if (sprite()) return
     $('#sandbox').handoff = {
       prompt: $('#prompt').value,
       category: comfy() && reference ? 'image-to-image' : 'text-to-image',
       images: comfy() && reference ? [reference] : [],
-      id: sprite()
-        ? 'browser'
-        : comfy()
-          ? 'comfyui:' + $('#checkpoint').value
-          : provider === 'fal'
-            ? 'fal-ai/flux/schnell'
-            : provider,
+      id: comfy()
+        ? 'comfyui:' + $('#checkpoint').value
+        : provider === 'fal'
+          ? 'fal-ai/flux/schnell'
+          : provider,
       seed: Number($('#seed').value),
       ratio: { wide: '3:2', square: '1:1', tall: '2:3' }[ratio()],
     }
@@ -696,7 +722,10 @@ const playground = mountPlayground($('#playground'), {
 })
 const modules = init(runner, artwork.browser)
 select('browser')
-showResult({ image: landscape(params()), info: 'Example · 1536 × 1024' })
+const firstScene = params()
+const firstPicture = landscape(firstScene)
+$('#first-preview').src = firstPicture
+showResult({ image: firstPicture, info: 'Example · ' + firstScene.width + ' × ' + firstScene.height })
 catalog()
 historyList()
 const openWorkflow = mountWorkflows($('#workflows'), { runner, modules })
