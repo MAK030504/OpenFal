@@ -41,6 +41,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     previews.delete(id)
   }
   root.innerHTML = `
+  <p class="wf-intro">Connect text, pictures, video and speech to make a finished image or film. Start with the example or open a saved project.</p>
   <div class="wf-toolbar"><h2><a href="#templates" title="Browse workflow templates">Workflows ↗</a></h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
@@ -155,6 +156,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (kind.paid)
       fields = '<small>Paid · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small>'
     else fields = '<small>Browser · Procedural</small>' + seedControl
+    if (type === 'browser' || type === 'comfyui')
+      fields += type === 'browser'
+        ? '<button data-swap type="button">Use a local image model</button>'
+        : '<button data-swap type="button">Use Landscape Studio</button>'
     if (kind.out === 'video') {
       if (type !== 'dub')
         fields +=
@@ -168,6 +173,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields +=
           '<label>Export format<select data-format><option value="auto">Best available</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
     }
+    if (['wan', 'ltx', 'falVideo', 'falAnimate'].includes(type))
+      fields += '<a data-original hidden download>Download original clip ↓</a>'
     if (type === 'pair') fields = '<div class="wf-input-labels">Left picture · Right picture</div>' + fields
     else if (kind.frames)
       fields =
@@ -219,6 +226,25 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (kind.out) node.querySelector('.outputs .output').dataset.medium = kind.out
     node.querySelector('button').onclick = () => editor.removeNodeId('node-' + id)
     if (type === 'prompt' || type === 'suffix') node.querySelector('textarea').value = prompt
+    const swap = node.querySelector('[data-swap]')
+    if (swap) swap.onclick = guard(() => {
+      const graph = snapshot()
+      const image = graph.nodes.find((item) => item.id === Number(id))
+      if (type === 'browser') {
+        image.type = 'comfyui'
+        image.size = 'wide'
+        image.model = readyName(runner.status)
+      } else {
+        image.type = 'browser'
+        image.model = ''
+        delete image.size
+      }
+      load(graph)
+      if (image.type === 'comfyui' && !image.model) {
+        note('Set up a local image model, then return to run this project.')
+        runner.open()
+      }
+    })
     if (type === 'output') {
       const keep = node.querySelector('[data-keep]')
       const edit = node.querySelector('[data-edit]')
@@ -286,7 +312,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           if (type === 'fal' || kind.provider === 'fal')
             update(
               (await modules.catalog.index())
-                .filter((x) => x.category === (kind.category || 'text-to-image') && x.kind !== 'training')
+                .filter((x) => x.category === (kind.category || 'text-to-image') && x.kind === 'inference')
                 .map((x) => [x.id, x.id]),
             )
         } catch (e) {
@@ -405,9 +431,15 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     runView.clear()
     editor.clear()
     title.value = graph.name
-    const ids = new Map(graph.nodes.map((n) => [n.id, add(n)]))
+    // Drawflow.clear() retains its counter. Preserve IDs used by saved edges,
+    // published input names, archive filenames and resumable step records.
+    for (const node of graph.nodes) {
+      editor.nodeId = node.id
+      add(node)
+    }
+    editor.nodeId = Math.max(0, ...graph.nodes.map((node) => node.id)) + 1
     for (const [a, b, port = 1] of graph.edges)
-      editor.addConnection(ids.get(a), ids.get(b), 'output_1', 'input_' + port)
+      editor.addConnection(a, b, 'output_1', 'input_' + port)
     fit()
     note(inSteps() ? stepHelp : help)
   }
@@ -623,6 +655,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     $('.wf-board').inert = true
     runView.start(steps)
     for (const { node } of steps) {
+      const original = element(node.id).querySelector('[data-original]')
+      if (original) {
+        original.hidden = true
+        original.removeAttribute('href')
+        release(node.id)
+      }
       if (node.type === 'videoOutput' || node.type === 'audioOutput') {
         const row = element(node.id)
         const video = row.querySelector('video, audio')
@@ -655,6 +693,17 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       })
       completed = { graph, results }
       replay.textContent = errors.length ? 'Retry failed steps' : stopped ? 'Resume' : 'Run changes'
+      for (const { node } of steps) {
+        const link = element(node.id).querySelector('[data-original]')
+        const clip = cache.get(node.id)?.value
+        if (!link || !(clip instanceof Blob)) continue
+        const url = URL.createObjectURL(clip)
+        previews.set(node.id, url)
+        link.href = url
+        link.download = node.type + '-original.' + clip.type.slice(6)
+        link.hidden = false
+        editor.updateConnectionNodes('node-' + node.id)
+      }
       for (const { node, image, video, audio } of results) {
         const row = element(node.id)
         if (video || audio) {
