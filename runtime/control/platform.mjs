@@ -6,6 +6,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { z } from 'zod'
+import { replicas, workerName } from './replicas.mjs'
 
 const slug = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/)
 const seed = z.number().int().min(0).max(2147483647)
@@ -13,6 +14,7 @@ const config = z
   .object({
     engine: z.enum(['landscape', 'comfyui']),
     model: z.string().max(512).default(''),
+    workers: z.array(workerName).max(12).refine(a => new Set(a).size === a.length).default([]),
     prefix: z.string().max(500).default(''),
     seed: seed.default(42),
     size: z.enum(['square', 'wide', 'tall']).default('wide'),
@@ -20,7 +22,7 @@ const config = z
   .strict()
 const params = z.object({ prompt: z.string().trim().min(1).max(1500), seed: seed.optional() }).strict()
 export const inputSchema = z.toJSONSchema(params)
-export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true }) {
+export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true, workers = [], workerRequest }) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(file)
   const updates = new EventEmitter()
@@ -34,9 +36,13 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     CREATE TABLE IF NOT EXISTS release_samples (name TEXT,rev INTEGER,prompt TEXT,image TEXT,width INTEGER,height INTEGER,elapsed INTEGER,PRIMARY KEY(name,rev));
     CREATE TABLE IF NOT EXISTS apps (name TEXT PRIMARY KEY,rev INTEGER,paused INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY,name TEXT,rev INTEGER,submitted INTEGER,started INTEGER,finished INTEGER,status TEXT,body TEXT,image TEXT,error TEXT);
+    CREATE TABLE IF NOT EXISTS drained_workers (name TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS events (idx INTEGER PRIMARY KEY,id TEXT,at INTEGER,kind TEXT,delivery TEXT);
     UPDATE jobs SET status='interrupted',error='Runner stopped during execution. Review before retrying.' WHERE status='running';
   `)
+  if (!all('PRAGMA table_info(jobs)').some(c => c.name === 'worker'))
+    db.exec('ALTER TABLE jobs ADD COLUMN worker TEXT')
+  let drained = !!one("SELECT name FROM drained_workers WHERE name='local'")
   let trial, active = false,
     closed = false,
     wake
@@ -46,26 +52,43 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     hooks.event(id, kind)
     if (id.length === 36) updates.emit('job:' + id)
   }
+  const pool = replicas({
+    workers,
+    drained: all('SELECT name FROM drained_workers').map(r => r.name),
+    wake: () => schedule(),
+    change: (name, state) => event('worker/' + name, state),
+    request: workerRequest,
+  })
   function schedule(delay = 0) {
-    if (closed || active) return
+    if (closed) return
     clearTimeout(wake)
     wake = setTimeout(() => void pump(), delay)
     wake.unref()
   }
-  async function pump() {
-    if (closed || active) return
-    const job = one(
-      "SELECT jobs.* FROM jobs JOIN apps USING(name) WHERE status='queued' AND paused=0 ORDER BY submitted,jobs.rowid LIMIT 1",
+  function pump() {
+    if (closed) return
+    const waiting = all(
+      "SELECT jobs.* FROM jobs JOIN apps USING(name) WHERE status='queued' AND paused=0 ORDER BY submitted,jobs.rowid",
     )
-    if (!job) return
-    if (!available()) return schedule(500)
-    active = true
-    run("UPDATE jobs SET status='running', started=? WHERE id=?", Date.now(), job.id)
+    for (const job of waiting) {
+      const c = JSON.parse(detail(job.name, job.rev).config)
+      const worker = c.workers?.length ? pool.choose(c.workers) : null
+      if (c.workers?.length && !worker) continue
+      if (!worker && drained) continue
+      if (!worker && (active || !available())) {
+        if (!active) schedule(500)
+        continue
+      }
+      void start(job, c, worker)
+    }
+  }
+  async function start(job, c, worker) {
+    if (!worker) active = true
+    run("UPDATE jobs SET status='running', started=?, worker=? WHERE id=?", Date.now(), worker, job.id)
     event(job.id, 'running')
     try {
-      const c = JSON.parse(detail(job.name, job.rev).config)
       const input = JSON.parse(job.body)
-      const image = await execute(c.engine, releaseInput(c, input))
+      const image = worker ? await pool.run(worker, c, input, job.id) : await execute(c.engine, releaseInput(c, input))
       if (closed) return
       run("UPDATE jobs SET status='completed',image=?,finished=? WHERE id=?", image, Date.now(), job.id)
       event(job.id, 'completed')
@@ -74,32 +97,45 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       run("UPDATE jobs SET status='failed',error=?,finished=? WHERE id=?", e.message, Date.now(), job.id)
       event(job.id, 'failed')
     } finally {
-      active = false
+      if (!worker) active = false
       schedule()
     }
   }
   async function check(c) {
+    if (c.workers?.length) return
     if (c.engine === 'comfyui' && (!c.model || !(await installed()).includes(c.model)))
       throw Error('Select a checkpoint currently installed in ComfyUI.')
   }
   async function preview(c, sample = 'A red boat on a quiet lake at sunrise', ticket = randomUUID()) {
-    if (!verifySample) return
+    const remote = !!c.workers?.length
+    if (!verifySample && !remote) return
     const { prompt } = params.parse({ prompt: sample })
     const input = releaseInput(c, { prompt })
-    if (active || !available()) throw Error('Wait for the current job to finish before testing this model.')
+    if (trial || (!remote && (active || !available())))
+      throw Error('Wait for the current job to finish before testing this model.')
     trial = { id: z.uuid().parse(ticket), controller: new AbortController() }
-    active = true
+    if (!remote) active = true
     const at = Date.now()
     try {
-      const image = await execute(c.engine, input, trial.controller.signal)
-      const size = await verifySample(image, input)
+      const image = remote
+        ? await pool.warm(c, prompt, ticket, trial.controller.signal)
+        : await execute(c.engine, input, trial.controller.signal)
+      const size = await verifySample?.(image, input)
       if (trial.controller.signal.aborted || closed) throw Error('Check cancelled. No changes were made.')
-      return { ...size, image, prompt, elapsed: Date.now() - at }
+      if (size) return { ...size, image, prompt, elapsed: Date.now() - at }
     } finally {
       trial = undefined
-      active = false
+      if (!remote) active = false
       schedule()
     }
+  }
+  async function prepareRevision(name, c, sample, ticket) {
+    const current = () => one('SELECT rev FROM apps WHERE name=?', name)?.rev
+    const before = current()
+    await check(c)
+    const proof = await preview(c, sample, ticket)
+    if (current() !== before) throw Error('The active revision changed during setup. Review it and try again.')
+    return proof
   }
   const actions = {
     async testModel({ model, prompt, ticket }) {
@@ -120,13 +156,18 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     },
     summary() {
       return {
+        localWorker: {
+          name: 'local', drained,
+          state: drained ? (active ? 'draining' : 'drained') : (active ? 'running' : available() ? 'ready' : 'busy'),
+        },
+        workers: pool.summary(),
         apps: all('SELECT * FROM apps ORDER BY name'),
         releases: all('SELECT r.*,s.prompt AS sample,s.elapsed,s.width,s.height FROM releases r LEFT JOIN release_samples s USING(name,rev) ORDER BY created DESC').map((r) => ({
           ...r,
           config: JSON.parse(r.config),
         })),
         jobs: all(
-          'SELECT id,name,rev,submitted,started,finished,status,error FROM jobs ORDER BY submitted DESC,rowid DESC LIMIT 200',
+          'SELECT id,name,rev,submitted,started,finished,status,error,worker FROM jobs ORDER BY submitted DESC,rowid DESC LIMIT 200',
         ),
         events: all('SELECT * FROM events ORDER BY idx DESC LIMIT 100'),
         webhook: hooks.enabled,
@@ -137,8 +178,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     async deploy({ name, config: raw, sample, ticket }) {
       slug.parse(name)
       const c = config.parse(raw)
-      await check(c)
-      const proof = await preview(c, sample, ticket)
+      const proof = await prepareRevision(name, c, sample, ticket)
       const rev = one('SELECT COALESCE(MAX(rev),0)+1 AS n FROM releases WHERE name=?', name).n
       db.exec('BEGIN IMMEDIATE')
       try {
@@ -161,9 +201,8 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     async activate({ name, rev, ticket }) {
       const target = detail(slug.parse(name), z.number().int().parse(rev))
       if (!target) throw Error('Unknown revision.')
-      const c = JSON.parse(target.config)
-      await check(c)
-      await preview(c, one('SELECT prompt FROM release_samples WHERE name=? AND rev=?', name, rev)?.prompt, ticket)
+      const sample = one('SELECT prompt FROM release_samples WHERE name=? AND rev=?', name, rev)
+      await prepareRevision(name, JSON.parse(target.config), sample?.prompt, ticket)
       run('UPDATE apps SET rev=? WHERE name=?', rev, name)
       event(name, 'activated v' + rev)
       return { name, rev }
@@ -182,6 +221,9 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       const app = one('SELECT * FROM apps WHERE name=?', slug.parse(name))
       if (!app || app.paused) throw Error('Endpoint missing or paused.')
       if (rev !== undefined && !detail(name, z.number().int().positive().parse(rev))) throw Error('Unknown revision.')
+      const targets = JSON.parse(detail(name, rev ?? app.rev).config).workers
+      if (targets?.length && !workers.some(w => targets.includes(w.name)))
+        throw Error('Restore the configured workers or deploy another revision.')
       if (one("SELECT COUNT(*) AS n FROM jobs WHERE status='queued'").n >= 32) throw Error('Queue full.')
       const id = randomUUID()
       run(
@@ -240,6 +282,40 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       throw Error('Key expired.')
     },
     ...hooks.actions,
+    async workerCheck() {
+      const models = await installed()
+      return { models, busy: drained || active || !available() }
+    },
+    async workerRun({ config: raw, input, ticket }) {
+      const c = config.parse(raw)
+      if (c.workers.length) throw Error('Workers cannot forward another worker request.')
+      if (drained || active || !available()) throw Error('Worker busy or drained.')
+      const body = params.parse(input)
+      if (ticket && verifySample) {
+        await check(c)
+        if (drained) throw Error('Worker drained.')
+        return preview(c, body.prompt, ticket)
+      }
+      active = true
+      try {
+        await check(c)
+        return { image: await execute(c.engine, releaseInput(c, body)) }
+      } finally {
+        active = false
+        schedule()
+      }
+    },
+    refreshWorkers: () => pool.refresh(),
+    drainWorker({ name, value }) {
+      z.boolean().parse(value)
+      if (name === 'local') {
+        drained = value
+        schedule()
+      } else pool.drain(workerName.parse(name), value)
+      run(value ? 'INSERT OR IGNORE INTO drained_workers VALUES(?)' : 'DELETE FROM drained_workers WHERE name=?', name)
+      event('worker/' + name, value ? 'draining' : 'resumed')
+      return { name, drained: value }
+    },
   }
   schedule()
   return {
@@ -270,6 +346,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       trial?.controller.abort()
       clearTimeout(wake)
       hooks.close()
+      pool.close()
       db.close()
     },
   }

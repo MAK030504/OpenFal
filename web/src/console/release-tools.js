@@ -26,11 +26,11 @@ export function releaseTools({ runner, handle, note, signal }) {
     if (pending) throw Error('Wait for the current check to finish.')
     show(await runner.control({ action: 'releaseSample', name, rev }))
   })
-  async function check(body) {
+  async function check(body, targets) {
     if (pending) throw Error('A sample is already running. Wait for it to finish.')
     const ticket = (pending = crypto.randomUUID())
     render(html`<div class="oc-panel" role="status">
-      <p>Creating and checking the sample on this computer…</p>
+      <p>Creating and checking the sample on ${targets?.join(', ') || 'this computer'}…</p>
       <button @click=${handle(async (event) => {
         const button = event.currentTarget
         await runner.control({ action: 'cancelCheck', ticket })

@@ -4,6 +4,7 @@ import { html } from 'lit-html'
 import { when, saveAsset } from './store'
 import { cloudMachines } from './cloud-machines.js'
 import { tile } from './activity'
+import { workerPicker, workersPanel } from './replicas.js'
 
 const labels = {
   serverless: 'Serverless',
@@ -191,7 +192,8 @@ export async function operator(ctx) {
           <p><a href="#compute">Hardware and setup →</a></p>
         </div>`,
     )
-  let data, secret, selected, result
+  let data, secret, selected, result, rolling = false
+  const chosen = new Set()
   const call = (action, body) => runner.control({ action, ...body })
   async function refresh() {
     data = await call('summary')
@@ -205,30 +207,50 @@ export async function operator(ctx) {
     })
   const home = () =>
     html`<div class="oc-stats">
-      ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 worker')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
+      ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 local · ' + (data.workers?.length || 0) + ' peers')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
     </div>`
+  async function rollout(operation, payload, targets) {
+    if (rolling) return
+    if (targets?.length && !confirm('Send settings to ' + targets.join(', ') +
+      ' and render a warm-up image on each computer? New prompts will be sent to these workers.')) return
+    rolling = true
+    show()
+    note(targets?.length ? 'Warming replicas…' : 'Updating revision…')
+    try {
+      const saved = await samples.check({ action: operation, ...payload }, targets)
+      note('Activated ' + saved.name + ' v' + saved.rev)
+    } finally {
+      rolling = false
+      await refresh()
+    }
+  }
   function deployments() {
+    const peers = (data.workers || []).filter(w => chosen.has(w.name))
+    const models = peers.length
+      ? peers[0].models.filter(m => peers.every(w => w.models.includes(m)))
+      : status.models
     return html`<div class="oc-panel">
         <h2>Deploy an endpoint</h2>
-        <p>Deploying runs a local sample first. Reusing a name switches new jobs only after the sample passes.</p>
+        <p>Deploying checks a sample on each selected computer first. Reusing a name switches new jobs only after the sample passes.</p>
         <form
           class="oc-form"
           @submit=${handle(async (e) => {
             const { name, engine, model, prefix, size, seed, sample } = Object.fromEntries(new FormData(e.target))
-            const saved = await samples.check({
-              action: 'deploy', name, sample,
+            const workers = [...chosen]
+            await rollout('deploy', {
+              name, sample,
               config: {
                 engine,
+                ...(workers.length && { workers }),
                 model: engine === 'landscape' ? '' : model,
                 prefix,
                 size,
                 seed: Number(seed),
               },
-            })
-            await refresh()
-            note('Deployed ' + name + ' v' + saved.rev)
+            }, workers)
           })}
         >
+          ${workerPicker(data.workers, chosen, show)}
           <div class="oc-actions">
             <label
               >Endpoint name<input required name="name" pattern="[a-z][a-z0-9\\-]{0,47}" value="my-studio"
@@ -236,13 +258,13 @@ export async function operator(ctx) {
             <label
               >Engine<select name="engine">
                 <option value="landscape">Landscape Studio · CPU</option>
-                <option value="comfyui">ComfyUI · local</option>
+                <option value="comfyui">ComfyUI</option>
               </select></label
             >
             <label
               >ComfyUI checkpoint<select name="model">
                 <option value="">Select for ComfyUI</option>
-                ${status.models.map((m) => html`<option>${m}</option>`)}
+                ${models.map((m) => html`<option>${m}</option>`)}
               </select></label
             >
           </div>
@@ -262,7 +284,9 @@ export async function operator(ctx) {
               </select></label
             >
             <label>Seed<input name="seed" type="number" value="42" min="0" max="2147483647" required /></label
-            ><button class="oc-main">Deploy locally</button>
+            ><button class="oc-main" ?disabled=${rolling}>
+              ${rolling ? 'Updating…' : chosen.size ? 'Deploy replicas' : 'Deploy locally'}
+            </button>
           </div>
         </form>
       </div>
@@ -303,17 +327,13 @@ export async function operator(ctx) {
                       <b>v${r.rev}</b
                       ><span
                         >${r.config.engine} · ${r.config.model} · ${r.config.size} · seed ${r.config.seed} ·
-                        ${r.config.prefix}</span
+                        ${r.config.prefix} · ${r.config.workers?.join(', ') || 'local'}</span
                       >
                       <button
-                        ?disabled=${r.rev === a.rev}
-                        @click=${handle(async () => {
-                          await samples.check({ action: 'activate', name: a.name, rev: r.rev })
-                          await refresh()
-                          note('Activated ' + a.name + ' v' + r.rev)
-                        })}
+                        ?disabled=${rolling || r.rev === a.rev}
+                        @click=${handle(() => rollout('activate', { name: a.name, rev: r.rev }, r.config.workers))}
                       >
-                        ${r.rev === a.rev ? 'Active' : 'Activate'}
+                        ${r.rev === a.rev ? 'Active' : r.rev < a.rev ? 'Roll back' : 'Activate'}
                       </button>
                       ${r.sample ? html`<button @click=${samples.reopen(r.name, r.rev)}>View saved sample</button>
                         <details>
@@ -454,8 +474,9 @@ ${result.error || ''}</pre>
                   ? deployments()
                   : view === 'local'
                     ? html`${live(data.apps)}${queue}`
-                    : html`<div class="oc-panel">
-                          <h2>Local inference service</h2>
+                    : html`${workersPanel(data, action)}
+                        <div class="oc-panel">
+                          <h2>Inference service</h2>
                           <p>
                             Deploy a CPU renderer or an installed checkpoint. The runner pins each job to an
                             immutable configuration and stores its status on disk.
@@ -469,9 +490,9 @@ ${result.error || ''}</pre>
   }
   selected = ctx.id
   await refresh()
-  if (view === 'local') {
+  if (['local', 'deployments', 'serverless'].includes(view)) {
     const timer = setInterval(() => {
-      if (data.jobs.some((j) => ['running', 'queued'].includes(j.status)))
+      if ((view !== 'local' && (data.workers?.length || rolling)) || data.jobs.some((j) => ['running', 'queued'].includes(j.status)))
         refresh().catch((e) => note(e.message))
     }, 1800)
     signal.addEventListener('abort', () => clearInterval(timer), { once: true })

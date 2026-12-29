@@ -12,6 +12,7 @@ import { checkComfy } from './control/check-comfy.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
 import { platformClient, servePlatform } from './control/platform-api.mjs'
+import { workerSettings } from './control/replicas.mjs'
 import { platform } from './control/platform.mjs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -76,6 +77,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   }
   const control = platform({
     verifySample,
+    workers: workerSettings(env.OPENFAL_WORKERS),
     file: env.OPENFAL_DB || ':memory:',
     available: () => !busy && !state.installing,
     installed: async () => (await deps.inventory()).models,
