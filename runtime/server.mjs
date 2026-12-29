@@ -9,7 +9,7 @@ import { inference } from './inference.mjs'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
-import { checkpointDir, hardware, install, recommend, catalog } from './models.mjs'
+import { checkpointDir, hardware, install, recommend, installationChoice } from './models.mjs'
 import { createProviders } from './providers.mjs'
 import { selectModules } from './modules.mjs'
 
@@ -186,18 +186,18 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (req.url === '/inference') return reply(200, await deps.inference(input))
       if (req.url === '/install') {
-        if (input.acceptLicense !== true)
+        if (input.id !== 'z-image' && input.acceptLicense !== true)
           return reply(400, { error: 'Accept the model license before installing.' })
         const { directory, result } = await status()
-        const model = catalog.find((m) => m.id === input.id)
+        const model = installationChoice(result, input)
         if (state.installing || busy || control.active)
           return reply(409, { error: 'Wait for the current job to finish.' })
         if (!directory || result.diskGB === null)
           return reply(409, {
             error:
-              'Set COMFYUI_DIR to the ComfyUI folder containing models/checkpoints and restart the runner.',
+              'Open ComfyUI Desktop, then restart this app to locate your model folder.',
           })
-        if (!model || model.id !== result.recommendation?.id || result.recommendation.installed)
+        if (!model)
           return reply(409, { error: 'Refresh the device check before installing.' })
         Object.assign(state, { installing: true, progress: 0, error: undefined })
         void deps
@@ -205,7 +205,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
             state.progress = n
           })
           .catch((e) => {
-            state.error = e.message
+            state.error = e?.code === 'ENOSPC' ? 'Free disk space and try the download again.' : (e?.message || 'Connection interrupted. Select Download again to resume.')
           })
           .finally(() => {
             state.installing = false
@@ -214,7 +214,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (input.provider === 'comfyui') {
         const { result } = await status()
-        input.model ||= result.recommendation?.installed ? result.recommendation.name : result.models[0]
+        input.model ||= result.recommendation?.installed ? result.recommendation.name : ''
         if (!result.comfy || !result.models.includes(input.model))
           return reply(409, { error: 'Start ComfyUI and select an installed checkpoint.' })
       }
