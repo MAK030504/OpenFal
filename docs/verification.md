@@ -2,7 +2,7 @@
 
 ## 29 December 2026
 
-The [static gallery](local-screen-check.md) covers 127 routes and filter states at two widths. It records an earlier build. The [image](tools-layout/ai-image-generator.md), [model-specific image](tools-layout/image-models.md), [video](tools-layout/video-generators.md) and [photo editor](review/photo-editors.md) reviews show the updated tools. See [creator workflows](creator-workflows.md) for setup and data retention.
+The [static gallery](local-screen-check.md) covers 127 routes and filter states at two widths. The 29 December refresh used [28fec9e](https://github.com/imagine-art/OpenFal/actions/runs/52461053852) with outside requests blocked. The catalog and examples use local artwork. The browser blocked six attempts to load live fields. All six detail views displayed the bundled definitions. The first pass expected visible desktop tabs on phones. After checking the collapsed menu and active tab, we captured those six routes and ten pages with example video players again. The corrected checks passed at both widths. The [image](tools-layout/ai-image-generator.md), [model-specific image](tools-layout/image-models.md), [video](tools-layout/video-generators.md) and [photo editor](review/photo-editors.md) reviews show the updated tools. See [creator workflows](creator-workflows.md) for setup and data retention.
 
 The focused Chrome run passed 41 cases covering generators, responsive layout, video handoffs, narration, exports and Wan controls. Seven generator and Wan unit tests also passed. The [Pages workflow](https://github.com/imagine-art/OpenFal/actions/workflows/pages.yml) reports the full suite by commit. An [earlier run](https://github.com/imagine-art/OpenFal/actions/runs/52458169770) reported three failures in audio selection, speech handoff on phones and the desktop MiniMax image layout. All three passed [after the repair](https://github.com/imagine-art/OpenFal/actions/runs/52459253425).
 
@@ -44,7 +44,7 @@ The [operator guide](operator.md) adds the 16 console routes and their screensho
 
 ## 28 December baseline
 
-The browser review used Chrome at 1440 × 980 and resized each OpenFal page to 390 × 844. At the smaller width the document measured 390 CSS pixels on all 14 views. Screenshots were inspected for placement, colors, navigation and clipping. This was a visual comparison with public pages, without a pixel-difference score or signed-in reference access.
+The following observations describe the earlier build. Its 14 views are separate from the refreshed gallery. The browser review used Chrome at 1440 × 980 and resized each OpenFal page to 390 × 844. At the smaller width the document measured 390 CSS pixels on all 14 views. Screenshots were inspected for placement, colors, navigation and clipping. This was a visual comparison with public pages, without a pixel-difference score or signed-in reference access.
 
 | Reference or OpenFal route | Observed coverage | Remaining differences |
 |---|---|---|
@@ -62,17 +62,17 @@ The home title started at y=302.58 on a 1440 × 920 viewport and y=217.06 on a 3
 
 ## Local desktop and mobile captures
 
-These are local renders. Widths are in CSS pixels. Screenshots show placement and content at capture time. They do not establish feature completeness.
+These links show the refreshed 29 December captures for the seven routes measured above. Widths are in CSS pixels. The earlier measurements apply to the 28 December build.
 
 | Surface | Desktop | Mobile |
 |---|---|---|
-| home | [1440](screens/current-1440-home.jpg) | [390](screens/current-390-home.jpg) |
-| explore | [1440](screens/current-1440-explore.jpg) | [390](screens/current-390-explore.jpg) |
-| detail | [1440](screens/current-1440-detail.jpg) | [390](screens/current-390-detail.jpg) |
-| workflows | [1440](screens/current-1440-workflows.jpg) | [390](screens/current-390-workflows.jpg) |
-| sandbox | [1440](screens/current-1440-sandbox.jpg) | [390](screens/current-390-sandbox.jpg) |
-| history | [1440](screens/current-1440-history.jpg) | [390](screens/current-390-history.jpg) |
-| jobs | [1440](screens/current-1440-jobs.jpg) | [390](screens/current-390-jobs.jpg) |
+| home | [1440](screens/preview/home-1440.jpg) | [390](screens/preview/home-390.jpg) |
+| explore | [1440](screens/preview/explore-1440.jpg) | [390](screens/preview/explore-390.jpg) |
+| detail | [1440](screens/preview/detail-fal-ai-2Fflux-2Fschnell-1440.jpg) | [390](screens/preview/detail-fal-ai-2Fflux-2Fschnell-390.jpg) |
+| workflows | [1440](screens/preview/workflows-1440.jpg) | [390](screens/preview/workflows-390.jpg) |
+| sandbox | [1440](screens/preview/sandbox-1440.jpg) | [390](screens/preview/sandbox-390.jpg) |
+| history | [1440](screens/preview/history-1440.jpg) | [390](screens/preview/history-390.jpg) |
+| jobs | [1440](screens/preview/jobs-1440.jpg) | [390](screens/preview/jobs-390.jpg) |
 
 ## Public pages and lower homepage
 

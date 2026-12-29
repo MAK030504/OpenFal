@@ -2,9 +2,9 @@
 
 29 December 2026 · 127 recorded routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
-Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
+Chrome loaded the production build at commit [28fec9e](https://github.com/imagine-art/OpenFal/commit/28fec9e) from a temporary local server. The 254 images show the first viewport at 1440 × 900 or 390 × 844. The capture browser allowed only local reads from that build. It used a fresh profile without pairing, provider accounts or external media. Catalog illustrations come from the [studio artwork](studio-art.md). Model detail pages use [bundled fields](../web/src/models/bundled-fields.json) and [OpenFal example prompts](../web/src/models/starter-scenes.js). The four photo tools show the [bundled portrait](../web/public/portrait.jpg), credited in the [third-party notices](../web/public/third-party-notices.txt).
 
-These 254 images are a snapshot. Some controls have changed since capture. For the current tool layouts, see the [directory](review/tools.md), [four photo editors](review/photo-editors.md), [main image generator](tools-layout/ai-image-generator.md), [three other image editors](tools-layout/image-models.md) and [eight video pages](tools-layout/video-generators.md). The [screen map](screen-map.md) also lists workflow templates added after this gallery.
+The [checker](check-screens.mjs) verifies route and control readiness, visible images, page errors and horizontal overflow. Separate interactive tests cover the [directory](review/tools.md), [four photo editors](review/photo-editors.md), [main image generator](tools-layout/ai-image-generator.md), [three model-specific image generators](tools-layout/image-models.md) and [eight video pages](tools-layout/video-generators.md). The [screen map](screen-map.md) lists additional workflow templates. Setup and empty states are expected. Captures alone cannot verify all interactions, account-only screens, paid services or visual equivalence.
 
 ## Search the screenshots
 
@@ -14,7 +14,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-The original gallery review recorded 50 browser cases, 20 module tests and 37 runner tests. For later tests and the status of earlier failures, see [verification](verification.md).
+See [verification](verification.md) for browser, model and service checks, including earlier failures and repairs.
 
 On a Mac, Chrome ran the ONNX upscaler in the browser and Real-ESRGAN through local ComfyUI. The [diffusion run](real-runs/zimage.json) produced a 768 × 768 image. The [local extension](real-runs/extended.json) added 192 pixels on each side and preserved the original center. See [saved media and verification steps](real-runs/README.md).
 
@@ -28,7 +28,7 @@ The desktop launcher now pairs automatically. The [automatic chooser](../web/src
 
 ## Repeat the screen check
 
-Build the production files in `dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. Use Node.js 22 and Chrome. The locked development dependencies include Playwright. Run either command from the repository root.
+Build the production files in `dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. The full check uses the bundled browser upscaler once for its sample. The checker blocks other origins and service workers. Use Node.js 22 and Chrome. The locked development dependencies include Playwright. Run either command from the repository root.
 
 ```sh
 node docs/check-screens.mjs

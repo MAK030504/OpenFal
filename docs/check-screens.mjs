@@ -26,6 +26,7 @@ const types = {
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
   '.mp4': 'video/mp4',
+  '.wav': 'audio/wav',
 }
 const prefix = '/OpenFal/'
 const server = createServer((req, res) => {
@@ -43,81 +44,153 @@ const server = createServer((req, res) => {
     res.end()
   }
 })
-const browser = await chromium.launch({ channel: process.env.SCREEN_BROWSER || 'chrome', headless: true })
+
+const ready = {
+  '#home': '#home h1',
+  '#setup': '#modelChoices #automaticChoice[aria-pressed=true]',
+  '#setup/manual': '#modelChoices #manualChoice[aria-pressed=true]',
+  '#audio': '.mf [data-export]',
+  '#mesh': '.mf-board canvas',
+  '#colab': '#colab form',
+  '#explore': '#explore #collections .catalog-card',
+  '#models/lab=all': '#models .labs-index .lab-links a',
+  '#models/view=list': '#models .result-grid[data-view=list] article',
+  '#sandbox': '#sandbox #composer',
+  '#history': '#history',
+  '#jobs': '#jobs',
+  '#catalog-guide': '#pg-library h1',
+  '#release-notes': '#pg-library h1',
+}
+function selectorFor(route, width) {
+  if (ready[route]) return ready[route]
+  if (route.startsWith('#speech')) return '.mf textarea'
+  if (route.startsWith('#tools')) return '#free-tools h1'
+  if (route.startsWith('#models/collection='))
+    return '#models .collection-page[data-group="' + route.split('=')[1] + '"] .result-grid article'
+  if (route.startsWith('#models')) return '#models .result-grid article'
+  if (route.startsWith('#detail/'))
+    return width === 1440 ? '#detail .tabs .current' : '#detail .model-more[aria-expanded=false]'
+  if (route.startsWith('#workflows')) return '#workflows ' + (width === 1440 ? '.drawflow-node' : '.wf-steps')
+  if (route.startsWith('#playground')) return '#playground #prompt'
+  if (['#worlds', '#rates', '#infrastructure', '#enterprise-hub', '#connectors'].includes(route))
+    return 'main > section:visible h1'
+  return '#console .oc-body > *'
+}
+const nodes = {
+  postcard: 'upscale',
+  clip: 'clip',
+  remix: 'falEdit',
+  localEdit: 'localEdit',
+  movie: 'falAnimate',
+  ltx: 'ltx',
+}
+
+const browser = await chromium.launch({
+  channel: process.env.SCREEN_BROWSER || 'chrome',
+  headless: true,
+  args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+})
 try {
   await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
   const base = 'http://127.0.0.1:' + server.address().port + prefix
-  const page = await browser.newPage({ deviceScaleFactor: 0.72 })
+  const context = await browser.newContext({ serviceWorkers: 'block', reducedMotion: 'reduce' })
   const issues = []
-  let current
-  page.on('pageerror', (e) => issues.push([current, e.message]))
+  let blocked = 0
+  // Keep provider thumbnails and remote example prompts out of the distributed guide.
+  // The three model pages in this inventory have local schema fallbacks.
+  await context.route('**/*', (request) => {
+    const req = request.request()
+    if (req.url().startsWith(base) && ['GET', 'HEAD'].includes(req.method())) return request.continue()
+    blocked++
+    return request.abort()
+  })
   for (const route of routes) {
-    current = route
+    const page = await context.newPage()
+    page.on('pageerror', (e) => issues.push([route, e.message]))
+    page.on('response', (r) => {
+      if (r.status() >= 400 || !r.url().startsWith(base))
+        issues.push([route, r.status(), r.url().slice(0, 120)])
+    })
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
       if (width === 1440) await page.goto(base + route, { waitUntil: 'domcontentloaded' })
       await page.waitForTimeout(width === 1440 ? 360 : 160)
+      const wait = async (selector, timeout = 14000) => {
+        await page
+          .locator(selector)
+          .first()
+          .waitFor({ timeout })
+          .catch(() => issues.push([route, width, 'Missing ' + selector]))
+      }
+      await wait(selectorFor(route, width))
       if (width === 1440) {
-        const selector =
-          route.startsWith('#setup') ? '#modelChoices' :
-          route.startsWith('#speech') ? '.mf textarea' :
-          route === '#audio' ? '.mf [data-export]' :
-          route === '#mesh' ? '.mf-board canvas' :
-          route === '#colab'
-            ? '#colab form'
-            : route.startsWith('#tools')
-              ? '#free-tools h1'
-              : route.startsWith('#models')
-                ? '#models .result-grid article'
-                : route.startsWith('#detail/')
-                  ? '#detail .tabs'
-                  : ['#worlds', '#rates', '#infrastructure', '#enterprise-hub', '#connectors'].includes(route)
-                    ? 'main > section:visible h1'
-                    : null
-        if (selector)
+        if (route.startsWith('#workflows/'))
+          await wait('#workflows .drawflow-node.' + nodes[route.split('/')[1]], 5000)
+        if (route === '#tools/image-upscaler') await wait('.ft-photo.ft-sample', 10000)
+        if (route.endsWith('/api')) await wait('.am-container', 10000)
+        if (route.startsWith('#tools/') && (await page.locator('.fg-film video').count())) {
           await page
-            .locator(selector)
-            .first()
-            .waitFor({ timeout: 14000 })
-            .catch(() => issues.push([route, 'Missing ' + selector]))
-        if (route.startsWith('#workflows/')) {
-          const expected = {
-            postcard: 'upscale',
-            clip: 'clip',
-            remix: 'falEdit',
-            localEdit: 'localEdit',
-            movie: 'falAnimate',
-            ltx: 'ltx',
-          }[route.split('/')[1]]
-          await page
-            .locator('#workflows .drawflow-node.' + expected)
-            .waitFor({ timeout: 5000 })
-            .catch(() => issues.push([route, 'Missing workflow node ' + expected]))
+            .waitForFunction(
+              () => {
+                const video = document.querySelector('.fg-film video')
+                return video?.readyState >= 1 && video.videoWidth === 1280 && video.videoHeight === 720
+              },
+              null,
+              { timeout: 10000 },
+            )
+            .catch(() => issues.push([route, 'Missing local example video']))
+          // The browser fades its native loading indicator out after the metadata arrives.
+          await page.waitForTimeout(900)
         }
-        if (route === '#tools/image-upscaler')
-          await page
-            .locator('.ft-photo.ft-sample')
-            .waitFor({ timeout: 10000 })
-            .catch(() => issues.push([route, 'Missing sample']))
-        if (route.endsWith('/api'))
-          await page
-            .locator('.am-container')
-            .waitFor({ timeout: 10000 })
-            .catch(() => issues.push([route, 'Missing API reference']))
         if (['#explore', '#models'].includes(route)) await page.waitForTimeout(2000)
       }
-
-      await page.evaluate(() => {
+      if (route === '#models/lab=all' && (await page.locator(ready[route]).count()) !== 22)
+        issues.push([route, width, 'Expected 22 model labs'])
+      if (route.startsWith('#tools/') && (await page.locator('.ft-picture').count()))
+        await wait('.ft-photo img[alt=Processed]')
+      if (route.startsWith('#detail/')) {
+        // Phones expose the selected tab through a collapsed menu.
+        const selected = route.split('/')[2] || 'playground'
+        await wait('#detail .field-status')
+        await wait('#detail #remoteBody')
+        if ((await page.locator('#detail .tabs .current[href$="/' + selected + '"]').count()) !== 1)
+          issues.push([route, width, 'Unexpected model tab'])
+      }
+      if (route.endsWith('/examples')) await wait('#detail .ex-grid')
+      if (route.endsWith('/mcp')) await wait('#detail .setup-guide')
+      const result = await page.evaluate(async () => {
         window.scrollTo(0, 0)
-        return document.fonts.ready
+        await document.fonts.ready
+        const broken = []
+        const images = Array.from(document.images).filter((img) => {
+          const rect = img.getBoundingClientRect()
+          return rect.width && rect.height && rect.top < innerHeight && rect.bottom > 0
+        })
+        await Promise.all(
+          images.map(async (img) => {
+            img.loading = 'eager'
+            try {
+              await img.decode()
+            } catch {
+              broken.push(img.src.slice(0, 120))
+            }
+          }),
+        )
+        return {
+          text: document.body.innerText.trim().slice(0, 250),
+          hash: location.hash,
+          width: document.documentElement.scrollWidth,
+          broken,
+        }
       })
-      const result = await page.evaluate(() => ({
-        text: document.body.innerText.trim().slice(0, 180),
-        width: document.documentElement.scrollWidth,
-      }))
-      if (!result.text || /This page (stopped working|does not exist)/i.test(result.text))
+      if (result.hash !== route) issues.push([route, width, 'Unexpected route', result.hash])
+      if (
+        !result.text ||
+        /This page (stopped working|does not exist)|This screen could not load/i.test(result.text)
+      )
         issues.push([route, width, 'Check rendering'])
       if (result.width > width + 1) issues.push([route, width, 'Horizontal overflow', result.width])
+      if (result.broken.length) issues.push([route, width, 'Broken visible images', result.broken])
       const label =
         route
           .slice(1)
@@ -129,7 +202,9 @@ try {
         animations: 'disabled',
       })
     }
+    await page.close()
   }
+  console.log('Blocked ' + blocked + ' requests outside the local read-only site.')
   console.log(routes.length + ' routes at 1440 and 390 pixels. Captures in ' + output)
   if (issues.length) {
     console.error(issues)
