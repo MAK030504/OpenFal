@@ -11,7 +11,7 @@ const labels = {
   hooks: 'Webhooks',
   mcp: 'MCP server',
   compute: 'Compute',
-  pricing: 'Pricing',
+  estimate: 'Estimate a request',
 }
 export async function operator(ctx) {
   const { paint, view, runner, signal, handle, note } = ctx
@@ -112,7 +112,7 @@ export async function operator(ctx) {
         </form>`,
     )
   }
-  if (view === 'pricing')
+  if (view === 'estimate')
     return paint(
       html`${bar}
         <div class="oc-panel">

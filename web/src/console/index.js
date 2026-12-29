@@ -48,7 +48,7 @@ const groups = [
     'Manage',
     ['usage', 'Usage & analytics', ChartNoAxesCombined, activity],
     ['platform', 'Hosted API', Braces, async ctx => (await import('./platform.js')).platform(ctx)],
-    ['pricing', 'Pricing', Coins, operator],
+    ['estimate', 'Estimate a request', Coins, operator],
     ['spending', 'Spending controls', Gauge, spending],
     ['keys', 'API keys', KeyRound, operator],
     ['hooks', 'Webhooks', Webhook, operator],

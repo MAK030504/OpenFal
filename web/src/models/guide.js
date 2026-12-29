@@ -160,8 +160,8 @@ export function mountLibrary(root, route) {
               <a class="fp-btn" href=${'#' + path}>${action} ↗</a>
             </article>`,
         )}
-        <a class="fp-btn" href=${changes ? '#catalog-guide' : '#release-notes'}
-          >${changes ? 'Learn' : 'Changelog'} →</a
+        <a class="fp-btn" href=${changes ? '#models' : '#release-notes'}
+          >${changes ? 'Browse models' : 'Changelog'} →</a
         >
       </section>`,
       root,

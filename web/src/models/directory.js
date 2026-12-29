@@ -4,16 +4,14 @@ import {
   labs,
   byLab,
   shortcuts,
-  labLinks,
   collectionRows,
-  captions,
   archivedRows,
 } from './collections.js'
 import { html, render, nothing } from 'lit-html'
 import './directory.css'
 
 import { catalogFooter, modelCard, route, symbol } from './cards.js'
-import { collectionHeader, pageOf, paging } from './pages.js'
+import { pageOf, paging } from './pages.js'
 import {
   Search,
   List,
@@ -85,12 +83,12 @@ export function createDirectory(catalog, schema) {
       category: '',
       license: '',
       kind: '',
-      sort: 'Trending',
+      sort: 'Catalog',
       saved: '',
       capability: '',
       tag: '',
-      lab: '',
-      collection: '',
+      team: '',
+      shelf: '',
       view: 'grid',
       size: '24',
       page: '1',
@@ -100,25 +98,15 @@ export function createDirectory(catalog, schema) {
       ...defaults,
       ...Object.fromEntries([...params].filter(([k]) => Object.hasOwn(defaults, k))),
     }
-    const group = sections.find((s) => s.slug === state.collection)
-    const lab = labs.find(([, slug]) => slug === state.lab)
+    // Old bookmarks open the corresponding filters in the directory.
+    state.team ||= params.get('lab') || ''
+    state.shelf ||= params.get('collection') || ''
     const footer = catalogFooter()
-    if (state.lab === 'all') {
-      render(
-        html`<div class="labs-index">
-            ${collectionHeader('Model labs', 'Meet the teams behind the catalog.')} ${labLinks()}
-          </div>
-          ${footer}`,
-        root,
-      )
-      return
-    }
     const archives = archivedRows(rows)
-    const data = group
-      ? collectionRows(group, rows)
-      : lab
-        ? rows.filter((r) => byLab(r.id, state.lab))
-        : [...rows, ...archives]
+    const data = [...rows, ...archives]
+    if (!labs.some(([, slug]) => slug === state.team)) state.team = ''
+    if (!sections.some((s) => s.slug === state.shelf)) state.shelf = ''
+    if (!['Catalog', 'Newest', 'Name'].includes(state.sort)) state.sort = 'Catalog'
     const options = ['12', '24', '48', '96']
     if (!options.includes(state.size)) state.size = '24'
     if (!['list', 'grid'].includes(state.view)) state.view = 'grid'
@@ -140,9 +128,9 @@ export function createDirectory(catalog, schema) {
       first?.focus({ preventScroll: true })
       root.scrollIntoView({ block: 'start' })
     }
-    const filter = (label, k, items, prefix = '') =>
+    const filter = (label, k, items, prefix = '', names = {}) =>
       html`<select aria-label=${label} @change=${(e) => change(k, e.target.value)}>
-        ${items.map((v) => html`<option value=${v} ?selected=${state[k] === v}>${v ? prefix + v : label}</option>`)}
+        ${items.map((v) => html`<option value=${v} ?selected=${state[k] === v}>${v ? prefix + (Object.hasOwn(names, v) ? names[v] : v) : label}</option>`)}
       </select>`
     const capabilities = {
       Image,
@@ -170,7 +158,7 @@ export function createDirectory(catalog, schema) {
       kind: choices(data, 'kind'),
     }
     let expanded = false
-    const sidebar = () =>
+    const sidebar = (pool) =>
       html`<aside class="directory-search" id="directory-search" data-open=${expanded}>
         <button
           class="favorite-switch"
@@ -189,17 +177,19 @@ export function createDirectory(catalog, schema) {
                 @click=${() => change('capability', state.capability === name ? '' : name)}
               >
                 ${symbol(icon)}
-                ${name}<small>${data.filter((r) => isCap(r, name)).length}</small>${symbol(ChevronRight)}
+                ${name}<small>${pool.filter((r) => isCap(r, name)).length}</small>${symbol(ChevronRight)}
               </button>`,
           )}
         </div>
         <div class="directory-tags"><strong>Tags</strong>${filter('All tags', 'tag', ['', ...tags])}</div>
-        ${!lab ? html`<button class="archive-switch" aria-pressed=${!!state.archived} @click=${() => change('archived', state.archived ? '' : '1')}><i></i>Include archived listings</button>` : nothing}
+        ${filter('All labs', 'team', ['', ...labs.map(([, slug]) => slug)], '', Object.fromEntries(labs.map(([label, slug]) => [slug, label])))}
+        ${filter('All collections', 'shelf', ['', ...sections.map((s) => s.slug)], '', Object.fromEntries(sections.map((s) => [s.slug, s.label])))}
+        <button class="archive-switch" aria-pressed=${!!state.archived} @click=${() => change('archived', state.archived ? '' : '1')}><i></i>Include archived listings</button>
         <details ?open=${!!(state.kind || state.category || state.license)}>
           <summary>More filters</summary>
           ${filter('All categories', 'category', ['', ...filters.category])}
           ${filter('All licenses', 'license', ['', ...filters.license])}
-          ${filter('All types', 'kind', ['', ...filters.kind])}
+          ${filter('All types', 'kind', ['', ...filters.kind], '', { unspecified: 'Unclassified' })}
         </details>
         <div class="filter-actions">
           <button
@@ -260,9 +250,12 @@ export function createDirectory(catalog, schema) {
           </div>`
     const draw = () => {
       const terms = state.q.toLowerCase().trim().split(/\s+/)
-      const matches = data.filter(
+      const group = sections.find((s) => s.slug === state.shelf)
+      const pool = (group ? collectionRows(group, rows) : data).filter((r) =>
+        (!state.team || byLab(r.id, state.team)) &&
+        (state.archived || state.kind === 'archive' || state.category === 'Archived' || r.kind !== 'archive'))
+      const matches = pool.filter(
         (r) =>
-          (group || state.archived || r.kind !== 'archive') &&
           (!state.saved || saved.has(r.id)) &&
           (!state.capability || isCap(r, state.capability)) &&
           (!state.tag || r.tags?.includes(state.tag)) &&
@@ -296,7 +289,7 @@ export function createDirectory(catalog, schema) {
         <span role="status"
           >Showing ${page.shown.length} of ${matches.length.toLocaleString('en-US')} results</span
         >
-        ${size}${filter('Sort by', 'sort', ['Trending', 'Newest', 'Name'], 'Sort　')}
+        ${size}${filter('Sort by', 'sort', ['Catalog', 'Newest', 'Name'], 'Sort　')}
         <button
           class="filter-trigger"
           aria-label="Filters"
@@ -311,25 +304,28 @@ export function createDirectory(catalog, schema) {
           ${symbol(SlidersHorizontal)}
         </button>
       </div>`
-      const results = html`<div class="result-grid" data-view=${group ? 'grid' : state.view}>
+      const results = html`<div class="result-grid" data-view=${state.view}>
           ${page.shown.map((r) => modelCard(r, actions(r)))}
         </div>
-        ${matches.length ? nothing : html`<p>No matches. Change the search or <a href=${group ? '#models/collection=' + group.slug : '#models'}>clear filters</a>.</p>`}
+        ${matches.length ? nothing : html`<p>No matches. Change the search or <a href="#models">clear filters</a>.</p>`}
         ${paging(page, toPage)}`
-      const content = group
-        ? html`<div class="collection-page" data-group=${group.slug}>
-            ${collectionHeader(group.label, captions[group.slug], html`<div class="group-tools">${compareButton()}${data.length > 12 ? size : nothing}</div>`)}
-            ${results}
-          </div>`
-        : html`<div class="model-search">
-            ${finder()}
-            <div class="model-shortcuts">${shortcuts()}</div>
-            ${lab ? html`<h1>${lab[0]}</h1>` : nothing}
-            <div class="directory-grid">
-              ${sidebar()}
-              <div>${controls}${results}</div>
+      const content = html`<div class="model-search">
+        ${finder()}
+        <div class="model-shortcuts">${shortcuts()}</div>
+        <div class="directory-grid">
+          ${sidebar(pool)}
+          <div>
+            ${controls}
+            <div class="directory-context">
+              ${state.team ? html`<button @click=${() => change('team', '')}>${labs.find(([, slug]) => slug === state.team)[0]} ×</button>` : nothing}
+              ${group ? html`<button @click=${() => change('shelf', '')}>${group.label} ×</button>` : nothing}
+              ${selected.size ? html`<button @click=${() => { selected.clear(); draw() }}>Clear comparison</button>` : nothing}
+              <span>Saved catalog · Hosted runs need your own key and may cost money.</span>
             </div>
-          </div>`
+            ${results}
+          </div>
+        </div>
+      </div>`
       render(
         html`${content}
           <dialog aria-label="Compare models" class="schema-compare"></dialog>
@@ -345,7 +341,7 @@ export function createDirectory(catalog, schema) {
     const entries = rows.filter((r) => selected.has(r.id))
     const category = entries[0]?.category
     const compatible =
-      Object.hasOwn(modes, category) && entries.every((x) => x.category === category && x.kind !== 'training')
+      Object.hasOwn(modes, category) && entries.every((x) => x.category === category && x.kind === 'inference')
     function openSandbox() {
       dialog.close()
       document.getElementById('sandbox').handoff = { category, ids: entries.map((x) => x.id) }
@@ -359,7 +355,7 @@ export function createDirectory(catalog, schema) {
         ${
           compatible
             ? html`<button class="primary" @click=${openSandbox}>Compare in Sandbox →</button>`
-            : html`<p>To run these together, choose models for the same image or video task.</p>`
+            : html`<p>To run these together, choose models marked for inference that share an image or video task.</p>`
         }
         <div class="compare-columns">
           ${entries.map(
@@ -367,7 +363,7 @@ export function createDirectory(catalog, schema) {
               html`<section>
                 <h3>${r.title}</h3>
                 <code>${r.id}</code>
-                <p>${r.category} · ${r.license}</p>
+                <p>${r.category} · ${r.kind === 'unspecified' ? 'Unclassified' : r.kind} · ${r.license}</p>
                 <div class="compare-schema">Loading schema…</div>
                 <a class="button black" @click=${() => dialog.close()} href=${route(r.id)}>Playground ↗</a>
               </section>`,

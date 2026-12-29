@@ -92,7 +92,7 @@ test('mobile console navigation, limits and desktop overflow', async ({ page }) 
       'local',
       'compute',
       'usage',
-      'pricing',
+      'estimate',
       'spending',
       'keys',
       'hooks',

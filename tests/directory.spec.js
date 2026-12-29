@@ -123,7 +123,7 @@ test('Explore per-section controls, provider listings and view modes', async ({ 
   await expect(page.locator('#collections .model-block')).toHaveCount(32)
   await page.getByLabel('Models per section').selectOption('4')
   await expect(page.locator('#collections .model-block').first().locator('.modelcard')).toHaveCount(4)
-  await page.locator('#collections a[href="#models/lab=google"]').click()
+  await page.locator('#collections a[href="#models/team=google"]').click()
   await expect(page.locator('#models article').first()).toContainText('google/')
   await page.getByRole('button', { name: 'List', exact: true }).click()
   await expect(page.locator('.result-grid')).toHaveAttribute('data-view', 'list')
@@ -132,7 +132,7 @@ test('Explore per-section controls, provider listings and view modes', async ({ 
   await page.locator('[data-cap="Image"]').click()
   await expect(page.locator('[data-cap="Image"]')).toHaveAttribute('aria-pressed', 'true')
   await page.goBack()
-  await page.locator('#collections a[href="#models/collection=flux-3-max-by-fal"]').click()
+  await page.locator('#collections a[href="#models/shelf=flux-3-max-by-fal"]').click()
   await expect(page.locator('#models article')).toHaveCount(3)
 })
 

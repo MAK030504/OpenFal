@@ -8,7 +8,7 @@ const repo = 'https://github.com/imagine-art/OpenFal'
 const docs = repo + '#quick-start'
 const products = [
   ['Model APIs','One catalog for all your media','Find a model by task, inspect its schema and test an input in the playground.', 'Explore models', '#explore', ['Search the catalog','Compare model inputs','Copy an API request']],
-  ['Serverless','Run hosted inference','Compare deployment options and review what each provider handles before running a model.', 'Open serverless','#infrastructure',['Submit a request','Track its progress','Cancel pending work']],
+  ['Serverless','Run hosted inference','Compare deployment options and review what each provider handles before running a model.', 'Open serverless','#serverless',['Submit a request','Track its progress','Cancel pending work']],
   ['Compute','Use your own GPU','Connect your ComfyUI installation and check memory and disk space before downloading weights.', 'Check hardware','#playground/comfyui',['Choose a checkpoint','Verify the download','Generate locally']],
 ]
 const groups = [
@@ -29,9 +29,9 @@ page.innerHTML=`
     <button class="fal-menu" aria-expanded="false" aria-controls="fal-links" aria-label="Toggle navigation">■</button>
     <div id="fal-links">
       <button class="fal-choose" type="button" aria-haspopup="dialog">Choose model</button>
-      <details><summary>Products</summary><div><a href="#explore">Model APIs</a><a href="#infrastructure">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
-      <a href="${docs}">Docs</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise</a>
-      <details><summary>Resources</summary><div><a href="https://fal.ai/blog">Blog ↗</a><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#catalog-guide">Learn</a><a href="https://fal.ai/events">Events ↗</a><a href="https://fal.ai/grants">Grants ↗</a><a href="https://fal.ai/careers">Careers ↗</a><a href="#release-notes">Changelog</a><a href="https://fal.ai/gen-media-report-volume-2">GenMedia Report ↗</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
+      <details><summary>Products</summary><div><a href="#explore">Model APIs</a><a href="#serverless">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
+      <a href="${docs}">Docs</a><a href="#usage">Usage</a><a href="#assets">Assets</a>
+      <details><summary>Resources</summary><div><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#templates">Workflow templates</a><a href="https://fal.ai/events">Events ↗</a><a href="https://fal.ai/grants">Grants ↗</a><a href="https://fal.ai/careers">Careers ↗</a><a href="#release-notes">Changelog</a><a href="https://fal.ai/gen-media-report-volume-2">GenMedia Report ↗</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
     </div>
     <div class="fal-actions"><button type="button">Choose model</button><a href="#dashboard">Open console</a></div>
   </div>
@@ -54,7 +54,7 @@ page.innerHTML=`
     <h2>Why OpenFal?</h2>
     <div class="fal-benefits">
       <article><h3>Compare inference results</h3><p>Send the same prompt to connected engines and inspect their output side by side.</p><a href="#sandbox">Open Sandbox</a><div class="fal-graphic">One prompt.<br>Two engines.</div></article>
-      <article><h3>On-demand inference and deployments</h3><p>Choose a custom endpoint or review available options for running your model.</p><a href="#infrastructure">Serverless</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
+      <article><h3>On-demand inference and deployments</h3><p>Choose a custom endpoint or review available options for running your model.</p><a href="#serverless">Serverless</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
       <article><h3>Call a model from code</h3><p>See how to create a picture from your own app with a single request.</p><a href="${docs}">Documentation</a><div class="fal-graphic fal-example">
         <div><strong>Z-Image Turbo</strong><br>“Morning haze above an alpine lake”</div>
         <details><summary>Advanced · View command</summary>
@@ -62,15 +62,15 @@ page.innerHTML=`
           <pre></pre><button type="button">Copy request</button>
         </details>
       </div></article>
-      <article class="fal-costs"><h3>Compare GPU and API costs</h3><p>Browser previews run locally. Weigh the cost of your own GPU against hosted inference before submitting a job.</p><a href="#rates">Check costs</a><div class="fal-graphic">Per image<br>or per second?</div></article>
+      <article class="fal-costs"><h3>Compare GPU and API costs</h3><p>Browser previews run locally. Weigh the cost of your own GPU against hosted inference before submitting a job.</p><a href="#estimate">Check costs</a><div class="fal-graphic">Per image<br>or per second?</div></article>
     </div>
   </section>
   <section class="fal-inset fal-business">
     <h2>OpenFal for enterprise</h2>
     <p>Plan where your models run and which data your team sends to a provider.</p>
-    <div class="fal-pair"><div>Explore<div class="fal-uses"><span>●　Data handling</span><span>●　Endpoints</span><span>●　Usage</span></div></div><a href="#enterprise-hub">Explore enterprise ↗</a></div>
-    <a href="#enterprise-hub"><h3>Deployment and security requirements</h3><span>Review infrastructure choices with your team before connecting a model.</span></a>
-    <a href="#rates"><h3>Usage and compute costs</h3><span>Compare billing units across model families.</span></a>
+    <div class="fal-pair"><div>Explore<div class="fal-uses"><span>●　Data handling</span><span>●　Endpoints</span><span>●　Usage</span></div></div><a href="#dashboard">Open dashboard ↗</a></div>
+    <a href="#keys"><h3>Deployment and security requirements</h3><span>Review infrastructure choices with your team before connecting a model.</span></a>
+    <a href="#usage"><h3>Usage and compute costs</h3><span>Compare billing units across model families.</span></a>
     <a href="#workflows"><h3>Reusable media workflows</h3><span>Connect steps on a canvas and save a workflow to use again.</span></a>
     <a href="#deployments"><h3>Model endpoints</h3><span>Manage how the runner connects to your deployment.</span></a>
   </section>

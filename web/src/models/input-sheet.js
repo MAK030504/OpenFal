@@ -15,11 +15,13 @@ export function inputSheet(workspace, sandbox, compact) {
   content.append(line, fields, editor)
   if (tool) content.append(tool)
   form.prepend(grip, content)
-  const send = sandbox.cloneNode()
-  send.textContent = 'Try these inputs in Sandbox →'
-  send.className = 'model-compare'
-  send.onclick = sandbox.onclick
-  form.append(send)
+  if (sandbox) {
+    const send = sandbox.cloneNode()
+    send.textContent = 'Try these inputs in Sandbox →'
+    send.className = 'model-compare'
+    send.onclick = sandbox.onclick
+    form.append(send)
+  }
   const adjust = (open) => {
     workspace.classList.toggle('inputs-open', open)
     grip.textContent = open ? 'Show result' : 'Show all inputs'

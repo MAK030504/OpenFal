@@ -28,14 +28,14 @@ export const shortcuts = () =>
     <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Animate a photo</a>
     <a href="#detail/minimax%2Fh3-max%2Ftext-to-video">${symbol(Video)}H3 Max</a>
     <a href="#models/capability=3D">${symbol(Box)}Generate 3D model</a>
-    <a href="#models/collection=text-to-music-apis">${symbol(Music)}Create music</a>
-    <a href="#models/collection=background-remover-apis">${symbol(Scan)}Remove background</a>
+    <a href="#models/shelf=text-to-music-apis">${symbol(Music)}Create music</a>
+    <a href="#models/shelf=background-remover-apis">${symbol(Scan)}Remove background</a>
     <a href="#models/q=upscale">${symbol(Scaling)}Upscale</a>
     <a href="#models/kind=training">${symbol(Layers)}Training</a>
-    <a href="#models/collection=virtual-try-on-apis">${symbol(Shirt)}Try on clothing</a>`
+    <a href="#models/shelf=virtual-try-on-apis">${symbol(Shirt)}Try on clothing</a>`
 export function labLinks() {
   return html`<div class="lab-links">
-    ${labs.map(([name, slug], i) => html`<a href=${'#models/lab=' + slug}>${badge(name, i)}<span>${name}</span></a>`)}
+    ${labs.map(([name, slug], i) => html`<a href=${'#models/team=' + slug}>${badge(name, i)}<span>${name}</span></a>`)}
   </div>`
 }
 export function collectionRows(section, rows) {
@@ -100,14 +100,14 @@ export function collections(root, rows) {
     release?.()
     render(
       html`${sections.map((section, i) => {
-        const href = '#models/collection=' + section.slug
+        const href = '#models/shelf=' + section.slug
         const cards = collectionRows(section, rows).slice(0, count)
         return html` ${
             i === 7
               ? html`<section class="shelf lab-shelf">
                   <div class="shelf-title">
                     <div>
-                      <h2><a href="#models/lab=all">Model labs ${symbol(ChevronRight)}</a></h2>
+                      <h2><a href="#models">Filter by lab ${symbol(ChevronRight)}</a></h2>
                       <p>Browse the teams behind the models and find related releases.</p>
                     </div>
                     ${arrows('model labs')}

@@ -77,7 +77,9 @@ export function modelCard(row, buttons = nothing) {
   const archive = row.kind === 'archive'
   const desc = archive
     ? 'Check the provider listing before you plan to use it.'
-    : captions[row.category] || 'Review the inputs, output and examples for this model.'
+    : row.kind === 'unspecified'
+      ? 'Unclassified. Check support with the provider before running.'
+      : captions[row.category] || 'Review the inputs, output and examples for this model.'
   return html`<article class="catalog-card">
     <a
       class="modelcard"
@@ -90,7 +92,7 @@ export function modelCard(row, buttons = nothing) {
       <strong
         ><em>${provider}/</em>${path.join('/')}</strong
       >
-      <span class="card-description">${row.title}. ${desc}</span>
+      <span class="card-description">${row.kind === 'unspecified' ? desc : row.title + '. ' + desc}</span>
       <span class="card-tags">${(row.tags || []).slice(0, 3).map((t) => html`<span>${t}</span>`)}</span>
       <small class="card-task" data-task=${row.category}
         >${symbol(taskIcon(row.category))}${row.category}${symbol(ChevronRight)}</small

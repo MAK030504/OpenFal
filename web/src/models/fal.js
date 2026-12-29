@@ -107,6 +107,7 @@ export function falSchema(fetcher = fetch) {
       description: preset?.description || m.description,
       category: m.category,
       license: m.license_type,
+      kind: m.kind,
       input,
       output,
     }

@@ -154,7 +154,7 @@ export function renderCatalog(query, reset = false, entries) {
   $('#group').textContent = query ? 'Search results' : 'Quick start'
   $('#public').replaceChildren()
   if (only !== 'local')
-    for (const { id, category: type, title, image: img } of entries || models.values()) {
+    for (const { id, category: type, title, image: img, kind } of entries || models.values()) {
       if (entries && $('#public').childElementCount >= 48) break
       if (![id, type, title].join(' ').toLowerCase().includes(query.toLowerCase())) continue
       const tile = text('a', '', 'modelcard')
@@ -164,7 +164,7 @@ export function renderCatalog(query, reset = false, entries) {
       cover.alt = ''
       if (isArtwork(img)) cover.src = img
       cover.onerror = () => (cover.style.visibility = 'hidden')
-      tile.append(cover, text('small', type + ' · ' + catalog.name), text('strong', title), text('span', id))
+      tile.append(cover, text('small', type + ' · ' + (kind === 'unspecified' ? 'Unclassified' : kind || catalog.name)), text('strong', title), text('span', id))
       $('#public').append(tile)
     }
   $('#catalogMsg').textContent = $('#public').childElementCount + ' hosted endpoints shown'
@@ -227,6 +227,8 @@ export async function detail(encoded, tab) {
     if (root.ticket !== ticket) return
     const { url, input: schema, examples = [] } = model
     const info = reference.describe(id)
+    const indexed = allModels.find((r) => r.id === id)
+    const kind = model.kind || indexed?.kind
     const variants = catalog.variants(id, allModels.length ? allModels : Array.from(models.values()))
     const draft = retained?.id === id ? compatibleFields(schema, retained.data) : drafts.get(id) || {}
     retained = undefined
@@ -255,9 +257,9 @@ export async function detail(encoded, tab) {
     $('#schema').after(save)
     $('#detail p').textContent = model.description || ''
     $('#detail small').textContent =
-      (allModels.find((r) => r.id === id)?.kind === 'training' ? 'Training' : 'Inference') +
+      (kind === 'training' ? 'Training' : kind === 'inference' ? 'Inference' : 'Unclassified') +
       ' · ' +
-      (model.license || operations.name)
+      (model.license || indexed?.license || 'License unspecified')
     const meta = $('#detail > small')
     meta.className = 'pg-license'
     $('#schema').before(meta)
@@ -286,7 +288,8 @@ export async function detail(encoded, tab) {
         images,
       }
     }
-    tabs.append(queueLink, sandbox)
+    tabs.append(queueLink)
+    if (!kind || kind === 'inference') tabs.append(sandbox)
     let localTool
     const addMedia = (control) => {
       localTool = control
@@ -310,6 +313,9 @@ export async function detail(encoded, tab) {
       )
     }
     const body = $('#remoteBody')
+    if (kind === 'unspecified') {
+      body.before(text('div', 'Unclassified model. Check the provider’s supported operations and fees before sending any files. Sandbox comparison is unavailable.', 'field-status'))
+    }
     if (model.bundled) {
       const banner = text(
         'div',
@@ -322,14 +328,14 @@ export async function detail(encoded, tab) {
     if (id === 'fal-ai/wan/v2.2-5b/image-to-video') {
       const retiring = text('div', 'Hosted Wan 2.2 5B is scheduled to close on January 4, 2027.', 'retiring')
       const alternative = text('a', 'Compare ways to animate a still →')
-      alternative.href = '#models/collection=image-to-video-apis'
+      alternative.href = '#models/category=image-to-video'
       retiring.append(alternative)
       tabs.before(retiring)
     }
     if (tab === 'mcp') {
       const { modelSetup } = await import('./models/reference-tabs.js')
       if (root.ticket === ticket)
-        modelSetup(body, { id, model, title: allModels.find((m) => m.id === id)?.title, info })
+        modelSetup(body, { id, model, draft, title: allModels.find((m) => m.id === id)?.title, info })
       return
     }
     const fields = []
@@ -408,7 +414,7 @@ export async function detail(encoded, tab) {
     if (tab === 'api') {
       const { mountApiGuide } = await import('./models/api-guide.js')
       if (root.ticket !== ticket) return
-      mountApiGuide(body, { id, model, title: allModels.find((m) => m.id === id)?.title, info, reference })
+      mountApiGuide(body, { id, model, draft, runner, title: allModels.find((m) => m.id === id)?.title, info, reference })
       return
     }
     if (tab === 'examples') {
@@ -581,7 +587,7 @@ export async function detail(encoded, tab) {
     if (root.ticket === ticket) {
       const retry = button('Retry', () => detail(encoded, tab))
       const back = text('a', 'All models', 'button')
-      back.href = '#models'
+      back.href = root.dataset.back || history.state?.catalogBack || '#models'
       root.replaceChildren(text('h2', 'Cannot load this public schema.'), text('p', e.message), retry, back)
     }
   }

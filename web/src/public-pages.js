@@ -10,18 +10,17 @@ const button = (name, href) => `<a class="fp-btn" href="${href}">${name}</a>`
 const group = (links) => links.map(([name, to]) => `<a href="${to}">${name}</a>`).join('')
 const products = [
   ['Model APIs', '#explore'],
-  ['Serverless', '#infrastructure'],
+  ['Serverless', '#serverless'],
   ['Compute', '#compute'],
   ['Deployments', '#deployments'],
   ['Workflows', '#workflows'],
 ]
 const resources = [
-  ['Blog ↗', 'https://fal.ai/blog'],
   ['Free tools', '#tools'],
   ['Dashboard', '#dashboard'],
   ['API keys', '#keys'],
   ['MCP', '#connectors'],
-  ['Learn', '#catalog-guide'],
+  ['Sandbox', '#sandbox'],
   ['Events ↗', 'https://fal.ai/events'],
   ['Grants ↗', 'https://fal.ai/grants'],
   ['Careers ↗', 'https://fal.ai/careers'],
@@ -36,8 +35,8 @@ const nav = `<div class="fp-nav">
 <button aria-label="Toggle navigation" aria-expanded="false" aria-controls="fp-links">■</button>
 <div id="fp-links">${menu('Products', products)}${group([
   ['Docs', docs],
-  ['Pricing', '#rates'],
-  ['Enterprise', '#enterprise-hub'],
+  ['Usage', '#usage'],
+  ['Assets', '#assets'],
 ])}${menu('Resources', resources)}</div>
 <div class="fp-actions">${group([
   ['Dashboard', '#dashboard'],
@@ -102,7 +101,7 @@ function pricing() {
  <p><a href="https://fal.ai/pricing">fal published rates ↗</a> · December 28, 2026. Examples in USD. Verify rates and discounts with your provider.</p>
  <label>Hours <input type="number" min="0" step="0.25" value="1" id="fp-hours"></label>
  <div class="fp-scroll"><table><thead><tr><th>GPU</th><th>VRAM</th><th>List price</th><th>As low as</th><th>List total</th></tr></thead><tbody>${machines.map(([name, vram, list, low]) => `<tr><td>${name}</td><td>${vram} GB</td><td>${usd(list)}/h</td><td>${usd(low)}/h</td><td><output data-rate="${list}">${usd(list)}</output></td></tr>`).join('')}</tbody></table></div>
- ${button('Check compute', '#compute')} ${button('Open estimator', '#pricing')}</div>
+ ${button('Check compute', '#compute')} ${button('Open estimator', '#estimate')}</div>
  <div class="fp-block"><h2>Cost per output</h2><p>Selected example rates · December 28, 2026. <a href="https://fal.ai/pricing"><u>Check rates at fal ↗</u></a></p><label>Output units <input id="fp-units" type="number" min="0" value="1"></label>
  ${Object.entries(rates)
    .map(
@@ -169,7 +168,7 @@ function server() {
  <div class="fp-blue"><div class="fp-demo"><div>Model catalog by task <span>${catalog.length} endpoints</span><svg viewBox="0 0 ${(catalog.length - 1) * 10} 150" preserveAspectRatio="none" aria-label="Distribution across catalog entries" role="img">${chart()}</svg><small>Video · Image · Audio · 3D · Other · Rolling 13 entries</small></div>
  ${['Video', 'Image', 'Audio'].map((title, i) => `<a href="#explore">${title} models ↗<b>${catalog.filter(([, c]) => [/video/, /image$/, /audio|speech/][i].test(c)).length}</b></a>`).join('')}</div></div></div>
  <div class="fp-block"><h2>From a test prompt to a live endpoint</h2><div class="fp-cards">${cases.map(([label, title, text, to]) => `<a href="${to}">${label} ↗<strong>${title}</strong><p>${text}</p></a>`).join('')}</div></div>
- <div class="fp-block"><h2>Check costs before starting</h2>${button('View pricing', '#rates')} ${button('Spending controls', '#spending')}</div>`
+ <div class="fp-block"><h2>Check costs before starting</h2>${button('View usage', '#usage')} ${button('Spending controls', '#spending')}</div>`
 }
 export function mountPublic(host, route, id, runner) {
   const pages = {
