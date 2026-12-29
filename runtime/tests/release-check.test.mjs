@@ -46,11 +46,12 @@ test('publication rejects invalid output before switching and preserves samples 
 
 test('installed model checks are exclusive, validate the actual render and leave no deployment behind', async (t) => {
   const model = 'Z-Image Turbo'
-  let release
+  let release, observed
   const service = platform({
     verifySample,
     installed: async () => [model],
-    execute: async (engine, body) => {
+    execute: async (engine, body, signal) => {
+      observed = signal
       assert.equal(engine, 'comfyui')
       assert.equal(body.model, model)
       return new Promise((resolve) => { release = resolve })
@@ -64,6 +65,7 @@ test('installed model checks are exclusive, validate the actual render and leave
   await assert.rejects(check(model), /Wait/)
   assert.throws(() => service.call({ action: 'cancelCheck', ticket: randomUUID() }), /ended/)
   service.call({ action: 'cancelCheck', ticket })
+  assert.equal(observed.aborted, true)
   release(square)
   await assert.rejects(first, /cancelled/)
   const next = check(model)

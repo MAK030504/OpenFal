@@ -76,7 +76,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     file: env.OPENFAL_DB || ':memory:',
     available: () => !busy && !state.installing,
     installed: async () => (await deps.inventory()).models,
-    execute: async (engine, input) => {
+    execute: async (engine, input, signal) => {
       if (engine === 'landscape') {
         const [{ createCanvas }, { landscape }] = await Promise.all([
           import('@napi-rs/canvas'),
@@ -85,7 +85,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return landscape(input, createCanvas)
       }
       if (!(await deps.inventory()).models.includes(input.model)) throw Error('Checkpoint unavailable.')
-      return deps.generate(input)
+      return deps.generate(input, undefined, signal)
     },
     notify: env.OPENFAL_HOOK
       ? async (entry) => {

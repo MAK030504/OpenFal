@@ -35,7 +35,7 @@ export function releaseTools({ runner, handle, note, signal }) {
         const button = event.currentTarget
         await runner.control({ action: 'cancelCheck', ticket })
         button.disabled = true
-        note('Check cancelled. The local render will finish before the next job starts.')
+        note('Stopping this sample. Check the local queue before starting another render.')
       })}>Cancel check</button>
     </div>`, panel)
     panel.scrollIntoView({ block: 'nearest' })

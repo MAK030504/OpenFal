@@ -102,13 +102,13 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     const { prompt } = params.parse({ prompt: sample })
     const input = releaseInput(c, { prompt })
     if (active || !available()) throw Error('Wait for the current job to finish before testing this model.')
-    trial = { id: z.uuid().parse(ticket), cancelled: false }
+    trial = { id: z.uuid().parse(ticket), controller: new AbortController() }
     active = true
     const at = Date.now()
     try {
-      const image = await execute(c.engine, input)
+      const image = await execute(c.engine, input, trial.controller.signal)
       const size = await verifySample(image, input)
-      if (trial.cancelled || closed) throw Error('Check cancelled. No changes were made.')
+      if (trial.controller.signal.aborted || closed) throw Error('Check cancelled. No changes were made.')
       return { ...size, image, prompt, elapsed: Date.now() - at }
     } finally {
       trial = undefined
@@ -125,7 +125,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     },
     cancelCheck({ ticket }) {
       if (!trial || trial.id !== z.uuid().parse(ticket)) throw Error('This check has already ended.')
-      trial.cancelled = true
+      trial.controller.abort(Error('Check cancelled. No changes were made.'))
       return { cancelled: true }
     },
     releaseSample({ name, rev }) {
@@ -285,6 +285,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     },
     close() {
       closed = true
+      trial?.controller.abort()
       clearTimeout(wake)
       db.close()
     },
