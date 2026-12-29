@@ -437,3 +437,7 @@
 .ft-wan [role=status]:not(:empty) { margin: 14px 0; font-size:14px }
 .ft-wan button { border-radius:6px; padding: 10px 14px }
 .ft-wan progress { width:100% }
+
+.ft-work [hidden] { display:none !important }
+.ft-work .ft-expansion {flex:1 0 100%}
+.ft-work .ft-expansion input {font:inherit}

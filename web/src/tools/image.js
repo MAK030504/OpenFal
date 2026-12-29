@@ -1,3 +1,4 @@
+import { layout, fillOutside } from './fill.js'
 import { processImage } from '../console/edit.js'
 import { saveAsset } from '../console/store.js'
 
@@ -47,10 +48,9 @@ export async function transform(src, op, options) {
   canvas.width = w
   canvas.height = h
   const ctx = canvas.getContext('2d')
-  const fit = Math.min(w / iw, h / ih),
-    cover = Math.max(w / iw, h / ih)
+  const cover = Math.max(w / iw, h / ih)
   const extend = op === 'image-extender'
-  if (extend && options.fill === 'Blur') {
+  if (extend && ['Blur', 'Generate'].includes(options.fill)) {
     ctx.filter = 'blur(30px)'
     const scale = cover * 1.3 + 60 / Math.min(iw, ih)
     ctx.drawImage(image, (w - scale * iw) / 2, (h - scale * ih) / 2, scale * iw, scale * ih)
@@ -59,15 +59,10 @@ export async function transform(src, op, options) {
     ctx.fillStyle = options.color
     ctx.fillRect(0, 0, w, h)
   }
-  const scale = extend ? fit : cover
+  const rect = layout(w, h, iw, ih, options.x, options.y, extend)
   ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(
-    image,
-    ((w - iw * scale) * Number(options.x)) / 100,
-    ((h - ih * scale) * Number(options.y)) / 100,
-    iw * scale,
-    ih * scale,
-  )
+  ctx.drawImage(image, ...rect)
+  if (extend && options.fill === 'Generate') await fillOutside(canvas, rect, options)
   return canvas.toDataURL('image/png')
 }
 function mount(host, tool, runner) {
@@ -89,7 +84,7 @@ function mount(host, tool, runner) {
           : ''
       }
       ${op === 'background-remover' ? '<label>Subject<select name="subject"><option value="auto">People &amp; objects · 4.6 MB</option><option value="portrait">Portrait · MediaPipe</option></select></label><label>Edge trim<input type="range" name="trim" min="-40" max="40" value="0"></label>' : ''}
-      ${op === 'image-extender' ? '<label>Fill<select name="fill"><option>Blur</option><option>Color</option><option>Transparent</option></select></label><label>Background<input name="color" type="color" value="#155aed"></label>' : ''}
+      ${op === 'image-extender' ? '<label>Fill<select name="fill"><option>Blur</option><option>Color</option><option>Transparent</option><option value="Generate">Generate on my computer</option></select></label><label hidden>Background<input name="color" type="color" value="#155aed"></label><label hidden class="ft-expansion">Describe the new surroundings<input type="text" name="prompt" maxlength="2000" placeholder="Distant hills in hazy afternoon light"></label>' : ''}
       ${op === 'image-upscaler' ? '<label>Scale and engine<select name="factor"><option value="2">2× · Browser resize</option><option value="AI 3×">3× · Browser AI</option><option value="GPU 2×">2× · Real-ESRGAN on local GPU</option><option value="3">3× · Browser resize</option><option value="4">4× · Browser resize</option></select></label>' : ''}
       </div>
       <div class="ft-options"><button class="ft-go">Apply</button><button type="reset">Reset</button>
@@ -165,12 +160,23 @@ function mount(host, tool, runner) {
   form.onreset = () => {
     clear()
     if (form.elements.trim) form.elements.trim.disabled = false
+    if (form.elements.fill) {
+      form.elements.prompt.parentElement.hidden = true
+      form.elements.color.parentElement.hidden = true
+    }
     source = before.src = new URL('./portrait.jpg', location.href).href
     preview()
   }
   form.oninput = (e) => {
     if (e.target === file) return
     clear()
+    if (e.target.name === 'fill') {
+      form.elements.color.parentElement.hidden = e.target.value !== 'Color'
+      form.elements.prompt.parentElement.hidden = e.target.value !== 'Generate'
+    }
+    if (form.elements.fill?.value === 'Generate')
+      note.textContent =
+        'Apply sends this photo and description to your own computer. It can save them locally.'
     if (e.target.name === 'subject') form.elements.trim.disabled = e.target.value !== 'auto'
     if (e.target.name === 'factor')
       note.textContent =
@@ -230,7 +236,12 @@ function mount(host, tool, runner) {
     clear()
     const ticket = version
     $('.ft-go').disabled = true
-    note.textContent = op === 'background-remover' ? 'Separating your subject…' : 'Processing…'
+    note.textContent =
+      form.elements.fill?.value === 'Generate'
+        ? 'Drawing on your computer…'
+        : op === 'background-remover'
+          ? 'Separating your subject…'
+          : 'Processing…'
     try {
       const out = await transform(source, op, {
         ...Object.fromEntries(new FormData(form)),
