@@ -70,7 +70,7 @@ const releases = [
     'Browser AI and local GPU upscaling',
     'Use a tiled 3× ONNX network in the browser or send an image to a paired ComfyUI with Real-ESRGAN.',
     'tools/image-upscaler',
-    'Open Image Upscaler',
+    'Enlarge this picture',
   ],
   [
     'Models',

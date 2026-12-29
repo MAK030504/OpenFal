@@ -41,10 +41,10 @@ const nav = `<div class="fp-nav">
 ])}${menu('Resources', resources)}</div>
 <div class="fp-actions">${group([
   ['Dashboard', '#dashboard'],
-  ['Get Started', '#explore'],
+  ['Find models', '#explore'],
 ])}</div>
 </div>`
-const finish = `<div class="fp-bottom"><h2>Build your next media workflow</h2>${button('Get Started', '#explore')} ${button('Documentation', docs)}</div><div class="fp-end"><a href="#home"><img width="136" src="./logo-on-light.svg" alt="OpenFal"></a><div>${group(products)}</div><div>${group(resources)}</div></div>`
+const finish = `<div class="fp-bottom"><h2>Build your next media workflow</h2>${button('Find models', '#explore')} ${button('Documentation', docs)}</div><div class="fp-end"><a href="#home"><img width="136" src="./logo-on-light.svg" alt="OpenFal"></a><div>${group(products)}</div><div>${group(resources)}</div></div>`
 const pixels = Array.from(
   { length: 106 },
   (_, i) =>
@@ -62,7 +62,7 @@ function hero(enterprise) {
   return `<div class="fp-hero ${enterprise ? 'fp-violet' : 'fp-pink'}">
  ${enterprise ? '<div class="fp-bars"><i></i><i></i><i></i></div><div class="fp-pixels">' + pixels + '</div>' : '<div class="fp-art"></div>'}
  <div class="fp-copy"><span>${enterprise ? 'Enterprise Hub' : 'Pricing'}</span>
- <h1>${enterprise ? 'Generative media for enterprise.' : 'Fast, reliable, and cost-efficient.'}</h1>
+ <h1>${enterprise ? 'Your team, your model endpoints.' : 'What will a run cost?'}</h1>
  <p>${enterprise ? 'Connect your own infrastructure to generative media models. Manage access, track requests and review spending in one workspace.' : 'Compare GPU and model rates, then estimate the cost of your workload. Your provider bills you directly for the compute you use.'}</p>
  ${enterprise ? button('Deployments', '#deployments') + button('Documentation', docs) : ''}</div></div>${band}`
 }
@@ -98,12 +98,12 @@ const rates = {
 function pricing() {
   return (
     hero(false) +
-    `<div class="fp-block"><h2>Serverless &amp; Compute Pricing</h2><h3>Estimate your deployment costs.</h3>
+    `<div class="fp-block"><h2>Hourly GPU estimates</h2><h3>Estimate your deployment costs.</h3>
  <p><a href="https://fal.ai/pricing">fal published rates ↗</a> · December 28, 2026. Examples in USD. Verify rates and discounts with your provider.</p>
  <label>Hours <input type="number" min="0" step="0.25" value="1" id="fp-hours"></label>
  <div class="fp-scroll"><table><thead><tr><th>GPU</th><th>VRAM</th><th>List price</th><th>As low as</th><th>List total</th></tr></thead><tbody>${machines.map(([name, vram, list, low]) => `<tr><td>${name}</td><td>${vram} GB</td><td>${usd(list)}/h</td><td>${usd(low)}/h</td><td><output data-rate="${list}">${usd(list)}</output></td></tr>`).join('')}</tbody></table></div>
  ${button('Check compute', '#compute')} ${button('Open estimator', '#pricing')}</div>
- <div class="fp-block"><h2>Model APIs Pricing</h2><p>Selected example rates · December 28, 2026. <a href="https://fal.ai/pricing"><u>View full fal pricing ↗</u></a></p><label>Output units <input id="fp-units" type="number" min="0" value="1"></label>
+ <div class="fp-block"><h2>Cost per output</h2><p>Selected example rates · December 28, 2026. <a href="https://fal.ai/pricing"><u>Check rates at fal ↗</u></a></p><label>Output units <input id="fp-units" type="number" min="0" value="1"></label>
  ${Object.entries(rates)
    .map(
      ([type, rows]) =>
@@ -115,7 +115,7 @@ function pricing() {
 const cases = [
   [
     'Models',
-    'Generative media APIs',
+    'Explore request formats',
     'Explore the catalog. Inspect inputs, edit an example request and copy the API call.',
     '#explore',
   ],
@@ -137,7 +137,7 @@ function enterprise() {
   return (
     hero(true) +
     `<div class="fp-block"><div class="fp-label">Workspace highlights</div><div class="fp-tabs">${cases.map(([label], i) => `<button data-index="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
- <div class="fp-feature"></div></div><div class="fp-block"><h2>Enterprise Solutions</h2><div class="fp-cards">${cases.map(([, title, text, to]) => `<a href="${to}"><strong>${title} ↗</strong><p>${text}</p></a>`).join('')}</div></div>`
+ <div class="fp-feature"></div></div><div class="fp-block"><h2>Tools for your team</h2><div class="fp-cards">${cases.map(([, title, text, to]) => `<a href="${to}"><strong>${title} ↗</strong><p>${text}</p></a>`).join('')}</div></div>`
   )
 }
 function chart() {
@@ -163,13 +163,13 @@ function chart() {
 }
 function server() {
   return `<div class="fp-sky"><div class="fp-pixels">${pixels}</div>
- <h1>The inference platform for genmedia</h1>
+ <h1>One queue for images, sound and video</h1>
  <p>Run generative media models through the OpenFal console. Connect a provider, submit your workload and track each request from the queue to the finished result.</p>
- ${button('Explore Demo', '#serverless')}${button('Documentation', docs)}
+ ${button('Try a test run', '#serverless')}${button('Documentation', docs)}
  <div class="fp-blue"><div class="fp-demo"><div>Model catalog by task <span>${catalog.length} endpoints</span><svg viewBox="0 0 ${(catalog.length - 1) * 10} 150" preserveAspectRatio="none" aria-label="Distribution across catalog entries" role="img">${chart()}</svg><small>Video · Image · Audio · 3D · Other · Rolling 13 entries</small></div>
  ${['Video', 'Image', 'Audio'].map((title, i) => `<a href="#explore">${title} models ↗<b>${catalog.filter(([, c]) => [/video/, /image$/, /audio|speech/][i].test(c)).length}</b></a>`).join('')}</div></div></div>
- <div class="fp-block"><h2>Everything you need to run inference</h2><div class="fp-cards">${cases.map(([label, title, text, to]) => `<a href="${to}">${label} ↗<strong>${title}</strong><p>${text}</p></a>`).join('')}</div></div>
- <div class="fp-block"><h2>Pay for what runs</h2>${button('View pricing', '#rates')} ${button('Spending controls', '#spending')}</div>`
+ <div class="fp-block"><h2>From a test prompt to a live endpoint</h2><div class="fp-cards">${cases.map(([label, title, text, to]) => `<a href="${to}">${label} ↗<strong>${title}</strong><p>${text}</p></a>`).join('')}</div></div>
+ <div class="fp-block"><h2>Check costs before starting</h2>${button('View pricing', '#rates')} ${button('Spending controls', '#spending')}</div>`
 }
 export function mountPublic(host, route, id, runner) {
   const pages = {
@@ -200,7 +200,7 @@ export function mountPublic(host, route, id, runner) {
             'Your provider sets its rates. OpenFal estimates costs in the browser. Check your provider invoice for actual charges.',
           ],
           [
-            'How do I get started?',
+            'Which tool should I try first?',
             'Open the dashboard and connect your runner. Choose a model in Explore and review its inputs before submitting.',
           ],
         ]

@@ -19,7 +19,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     args = {},
     closed = false
   const title = tts
-    ? 'Kokoro TTS | Text to speech'
+    ? 'Read aloud with Kokoro'
     : mesh
       ? '3D models | Inspect and export'
       : 'Audio | Waveform editor'
@@ -178,7 +178,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       asset?.abort()
       getSelection = null
       out.innerHTML =
-        '<audio controls preload="metadata" aria-label="Speech example" src="./examples/openfal-voice.wav"></audio><small>Example · Heart · “Our train follows the river home.”</small>'
+        '<audio controls preload="metadata" aria-label="Speech example" src="./examples/openfal-voice.wav"></audio><small>Example · Heart · “The kettle is singing. Let us take a break and make some tea.”</small>'
       describe(readSpeech())
       status('Ready')
       $('[role=alert]').textContent = ''

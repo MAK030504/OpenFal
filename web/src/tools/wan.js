@@ -27,7 +27,12 @@ export async function runWan(
     )
       throw Error('Choose one PNG, JPEG or WebP reference up to 4 MiB.')
     progress('Checking this computer…')
+    const checkPicture = (info) => {
+      if (params.images?.length && info.supportsReference === false)
+        throw Error('Update ComfyUI to use a starting picture, or remove the picture and try again.')
+    }
     let info = await wanRequest(runner, 'inspect')
+    checkPicture(info)
     if (stopped()) return
     if (!info.ready) {
       const installing = runner.status?.installing && runner.status.installingModel === wanModel
@@ -49,6 +54,7 @@ export async function runWan(
       }
       if (stopped()) return
       info = await wanRequest(runner, 'inspect')
+      checkPicture(info)
       if (!info.ready) throw Error(info.reason || 'Reopen the local app and try again.')
     }
     if (stopped()) return

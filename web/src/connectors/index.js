@@ -104,7 +104,7 @@ export function mountGuide(root) {
           <div class="mc-poster" aria-hidden="true"><i></i><i></i><i></i><span></span><b></b></div>
           <div class="fp-copy">
             <span>OpenFal MCP</span>
-            <h1>Create with<br />OpenFal MCP<br />inside your chat.</h1>
+            <h1>Ask your agent<br />to run a model<br />with OpenFal.</h1>
             <p>Search the catalog from your agent. Render a first image with your own local endpoint.</p>
             <button class="fp-btn" @click=${() => choose(0, true)}>Set up OpenFal</button>
             <button class="fp-btn" @click=${() => choose(1, true)}>Hosted connections ↗</button>
@@ -112,7 +112,7 @@ export function mountGuide(root) {
           <div class="mc-rail"><span>Choose an app to connect</span>${tabs(true)}</div>
         </div>
         <section class="fp-block mc-setup">
-          <h2>Connect OpenFal to your app</h2>
+          <h2>Pick your chat client</h2>
           <p>
             Run the local server on your device or follow a provider’s setup instructions for a hosted
             connector.
@@ -184,12 +184,12 @@ export function mountGuide(root) {
             }
           </div>
           <div class="mc-links">
-            <a href="#mcp">MCP server settings ↗</a><a href=${docs}>Hosted setup guide ↗</a
+            <a href="#mcp">MCP server settings ↗</a><a href=${docs}>Provider connection steps ↗</a
             ><a href="https://github.com/imagine-art/OpenFal/issues">OpenFal support ↗</a>
           </div>
         </section>
         <section class="fp-block">
-          <h2>What your agent can do<br />with OpenFal</h2>
+          <h2>From a chat request<br />to an image</h2>
           <div class="mc-cards">
             ${cards.map(
               ([title, body, href]) =>

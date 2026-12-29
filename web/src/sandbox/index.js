@@ -34,7 +34,7 @@ export function mountSandbox(
   <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button><button type="button" id="sb-options">Model settings</button></div>
   <form id="composer">
     <div class="sb-input">
-    <textarea required aria-label="Shared prompt" placeholder="Describe what you want to make" rows="2" maxlength="2000"></textarea>
+    <textarea required aria-label="Shared prompt" placeholder="Write one prompt for both models" rows="2" maxlength="2000"></textarea>
     <div id="sb-images"></div>
     <div class="sb-line"><select aria-label="Task" id="sb-mode"></select>
     <label class="sb-attach" hidden>＋ Images<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" aria-label="Input images"></label>
@@ -549,7 +549,7 @@ export function mountSandbox(
       ids: chosen.map((x) => x.id),
       results: [],
     }
-    if (round.mode.startsWith('image-') && !images.length) return notice('Add a reference image.')
+    if (round.mode.startsWith('image-') && !images.length) return notice('Attach an input picture first.')
     const fees = paid.length * repeat
     if (
       estimate &&

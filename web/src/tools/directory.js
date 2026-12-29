@@ -81,7 +81,7 @@ export function directory(root, tools) {
         </p>
         <div class="ft-links">
           <button @click=${() => root.querySelector('#ft-all').scrollIntoView()}>Browse the tools</button
-          ><a href="#explore">APIs for developers</a>
+          ><a href="#explore">Connect from code</a>
         </div>
       </section>
       <section id="ft-all">
@@ -103,7 +103,7 @@ export function directory(root, tools) {
             keys in the paired runner.
           </p>
           <div class="ft-links">
-            <a href="#models">Browse the models</a><a href="#keys">Manage API keys</a>
+            <a href="#models">View the catalog</a><a href="#keys">Manage API keys</a>
           </div>
         </div>
       </section>

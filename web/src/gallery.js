@@ -321,7 +321,7 @@ export async function detail(encoded, tab) {
     }
     if (id === 'fal-ai/wan/v2.2-5b/image-to-video') {
       const retiring = text('div', 'Hosted Wan 2.2 5B is scheduled to close on January 4, 2027.', 'retiring')
-      const alternative = text('a', 'Compare image-to-video models →')
+      const alternative = text('a', 'Compare ways to animate a still →')
       alternative.href = '#models/collection=image-to-video-apis'
       retiring.append(alternative)
       tabs.before(retiring)

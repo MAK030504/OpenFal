@@ -1,7 +1,7 @@
 {
   "sections": [
     {
-      "label": "New and Noteworthy",
+      "label": "Studio highlights",
       "slug": "new-and-noteworthy",
       "ids": [
         "meta/muse-video-2/reference-to-video",
@@ -22,7 +22,7 @@
       ]
     },
     {
-      "label": "Flux 3 Max by fal",
+      "label": "FLUX 3 Max in motion",
       "slug": "flux-3-max-by-fal",
       "ids": [
         "blackforestlabs/flux-3-max/text-to-video",
@@ -31,7 +31,7 @@
       ]
     },
     {
-      "label": "H3 Max by fal",
+      "label": "H3 Max video tools",
       "slug": "h3-max-by-fal",
       "ids": [
         "minimax/h3-max/reference-to-video",
@@ -49,7 +49,7 @@
       ]
     },
     {
-      "label": "World Models",
+      "label": "Build a 3D world",
       "slug": "worlds",
       "ids": [
         "robbyant/lingbot-world-2",
@@ -59,7 +59,7 @@
       ]
     },
     {
-      "label": "Seedance 2.5",
+      "label": "Seedance 2.5 clips",
       "slug": "seedance-2.5",
       "ids": [
         "bytedance/seedance-2.5/us/reference-to-video",
@@ -68,7 +68,7 @@
       ]
     },
     {
-      "label": "Trending",
+      "label": "Popular picks",
       "slug": "trending",
       "ids": [
         "google/nano-banana-3/edit",
@@ -82,7 +82,7 @@
       ]
     },
     {
-      "label": "Recently Added",
+      "label": "Latest arrivals",
       "slug": "recently-added",
       "ids": [
         "mureka/v9.6/generate/instrumental",
@@ -96,7 +96,7 @@
       ]
     },
     {
-      "label": "Video models",
+      "label": "Make a clip",
       "slug": "video",
       "ids": [
         "blackforestlabs/flux-3-max/image-to-video",
@@ -146,7 +146,7 @@
       ]
     },
     {
-      "label": "Image models",
+      "label": "Create a picture",
       "slug": "image",
       "ids": [
         "microsoft/mai-image-2.7/edit",
@@ -186,7 +186,7 @@
       ]
     },
     {
-      "label": "Audio models",
+      "label": "Record and transform sound",
       "slug": "audio",
       "ids": [
         "bytedance/seed-audio-1.5/text-to-audio",
@@ -214,7 +214,7 @@
       ]
     },
     {
-      "label": "3D models",
+      "label": "Design an object",
       "slug": "3d",
       "ids": [
         "fal-ai/sam-3/3d-objects",
@@ -247,7 +247,7 @@
       ]
     },
     {
-      "label": "Grok Imagine",
+      "label": "Grok Imagine tools",
       "slug": "grok-imagine",
       "ids": [
         "xai/grok-imagine-video/v1.5/image-to-video",
@@ -266,7 +266,7 @@
       ]
     },
     {
-      "label": "Best AI Image Generators",
+      "label": "Start with a blank frame",
       "slug": "best-ai-image-generators",
       "ids": [
         "google/nano-banana-3",
@@ -281,7 +281,7 @@
       "source": "ai-image-generator-apis"
     },
     {
-      "label": "Best Image Editing Models",
+      "label": "Rework a photograph",
       "slug": "best-image-editing-models",
       "ids": [
         "microsoft/mai-image-2.7/edit",
@@ -293,7 +293,7 @@
       ]
     },
     {
-      "label": "Best of Open Source",
+      "label": "Explore open weights",
       "slug": "best-of-open-source",
       "ids": [
         "minimax/h3/reference-to-video",
@@ -307,7 +307,7 @@
       ]
     },
     {
-      "label": "Seedance 2.0",
+      "label": "Seedance 2.0 clips",
       "slug": "seedance-2.0",
       "ids": [
         "bytedance/seedance-2.0/fast/text-to-video",
@@ -316,7 +316,7 @@
       ]
     },
     {
-      "label": "Text To Speech APIs",
+      "label": "Narrate a script",
       "slug": "text-to-speech-apis",
       "ids": [
         "bytedance/seed-audio-1.5/text-to-audio",
@@ -344,7 +344,7 @@
       ]
     },
     {
-      "label": "AI Image Generator APIs",
+      "label": "Pictures by API",
       "slug": "ai-image-generator-apis",
       "ids": [
         "google/nano-banana-3",
@@ -570,7 +570,7 @@
       ]
     },
     {
-      "label": "Text to Video APIs",
+      "label": "Write a scene for video",
       "slug": "text-to-video-apis",
       "ids": [
         "meta/muse-video-2/text-to-video",
@@ -720,7 +720,7 @@
       ]
     },
     {
-      "label": "Image to Video APIs",
+      "label": "Turn a still into a shot",
       "slug": "image-to-video-apis",
       "ids": [
         "meta/muse-video-2/reference-to-video",
@@ -968,7 +968,7 @@
       ]
     },
     {
-      "label": "Best Image Models",
+      "label": "Still image picks",
       "slug": "best-image-models",
       "ids": [
         "fal-ai/nano-banana-pro",
@@ -982,7 +982,7 @@
       ]
     },
     {
-      "label": "Background Remover APIs",
+      "label": "Cut out a subject",
       "slug": "background-remover-apis",
       "ids": [
         "pixelcut/background-removal",
@@ -1001,7 +1001,7 @@
       ]
     },
     {
-      "label": "Marquee Video Models",
+      "label": "Cinematic shots",
       "slug": "marquee-video-models",
       "ids": [
         "kling/v4/image-to-video",
@@ -1016,7 +1016,7 @@
       ]
     },
     {
-      "label": "Best Avatar Models",
+      "label": "Create a presenter",
       "slug": "best-avatar-models",
       "ids": [
         "veed/fabric-1.0",
@@ -1030,7 +1030,7 @@
       ]
     },
     {
-      "label": "Audio Models",
+      "label": "Work with sound",
       "slug": "audio-models",
       "ids": [
         "sonilo/v1.1/text-to-music",
@@ -1067,7 +1067,7 @@
       ]
     },
     {
-      "label": "Text to Music APIs",
+      "label": "Compose from a prompt",
       "slug": "text-to-music-apis",
       "ids": [
         "sonilo/v1.1/text-to-music",
@@ -1088,7 +1088,7 @@
       ]
     },
     {
-      "label": "Best Lora Trainers",
+      "label": "Train a custom style",
       "slug": "best-lora-trainers",
       "ids": [
         "fal-ai/flux-lora-portrait-trainer",
@@ -1102,7 +1102,7 @@
       ]
     },
     {
-      "label": "Virtual Try On APIs",
+      "label": "Preview a new outfit",
       "slug": "virtual-try-on-apis",
       "ids": [
         "bria/fibo-edit-1.5/virtual-try-on",
@@ -1114,7 +1114,7 @@
       ]
     },
     {
-      "label": "Image to 3D Model APIs",
+      "label": "Build depth from a photo",
       "slug": "image-to-3d-model-apis",
       "ids": [
         "tripo3d/h3.5/multiview-to-3d",
@@ -1173,7 +1173,7 @@
       ]
     },
     {
-      "label": "Text to 3D Model APIs",
+      "label": "Describe a 3D object",
       "slug": "text-to-3d-model-apis",
       "ids": [
         "tripo3d/h3.1/text-to-3d",
@@ -1198,7 +1198,7 @@
       ]
     },
     {
-      "label": "Best Utility Models",
+      "label": "Finishing tools",
       "slug": "best-utility-models",
       "ids": [
         "bria/video/background-removal/v3",
@@ -1213,7 +1213,7 @@
       ]
     },
     {
-      "label": "Text To Image APIs",
+      "label": "Draw from a description",
       "slug": "text-to-image-apis",
       "ids": [
         "google/nano-banana-3",

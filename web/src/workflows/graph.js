@@ -294,7 +294,7 @@ export function readGraph(raw) {
         model &&
         !/^[a-z0-9_-]+(?:\/[a-z0-9_-][a-z0-9_.-]*)+$/i.test(model)
       )
-        throw Error('Invalid model endpoint.')
+        throw Error('Check the model address and try again.')
       ids.add(id)
       return {
         id,

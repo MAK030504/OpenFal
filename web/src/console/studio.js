@@ -315,7 +315,7 @@ export async function agent({ paint, runner, handle, note, signal, samples }) {
             name="prompt"
             required
             maxlength="1500"
-            placeholder="Describe what you want to create…"
+            placeholder="What should the first draft look like?"
           ></textarea>
           <div class="oc-actions">
             <select

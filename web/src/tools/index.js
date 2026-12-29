@@ -36,7 +36,7 @@ const images = [
   [
     'resize-image',
     'Image Resizer',
-    'Crop and resize any image',
+    'Reframe a picture to fit',
     'Fit your photo into a square, a story or a custom frame. Choose exact pixel dimensions, move the crop to keep your subject in view and save the result as PNG, JPEG or WebP. The edit stays in this browser.',
   ],
 ].map(([slug, name, title, description, model]) => ({ slug, name, title, description, model }))

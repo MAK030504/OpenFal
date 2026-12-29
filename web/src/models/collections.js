@@ -25,7 +25,7 @@ export function byLab(id, slug) {
 }
 export const shortcuts = () =>
   html`Try:
-    <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Newest image to video models</a>
+    <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Animate a photo</a>
     <a href="#detail/minimax%2Fh3-max%2Ftext-to-video">${symbol(Video)}H3 Max</a>
     <a href="#models/capability=3D">${symbol(Box)}Generate 3D model</a>
     <a href="#models/collection=text-to-music-apis">${symbol(Music)}Create music</a>

@@ -49,7 +49,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     <label tabindex="0"
       ><input type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Reference image" /><b
         >+</b
-      ><span>Choose a reference image</span></label
+      ><span>Attach a sample photo</span></label
     ><button type="button" hidden>Remove image</button>
   </div>`
   const colab = html`<a
@@ -99,7 +99,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
                   maxlength="2000"
                   required
                   aria-label=${video ? 'Video prompt' : 'Image prompt'}
-                  placeholder=${video ? 'Describe the shot, motion, camera and mood' : 'Describe your image, including the subject, style, setting and light'}
+                  placeholder=${video ? 'Describe the shot, motion, camera and mood' : 'What should appear in the frame? Add a few details about light and color.'}
                 ></textarea>
               </label>
             </div>
@@ -218,7 +218,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   }
   function syncFile() {
     remove.hidden = !inputFile
-    attach.querySelector('span').textContent = inputFile?.name || 'Choose a reference image'
+    attach.querySelector('span').textContent = inputFile?.name || 'Attach a sample photo'
     const graphic = attach.querySelector('b')
     graphic.textContent = source ? '' : '+'
     graphic.style.backgroundImage = source ? 'url("' + source + '")' : ''
@@ -321,7 +321,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       mode = (source ? 'image' : 'text') + '-to-' + (video ? 'video' : 'image'),
       dest = provider.value
     if (!text) return notice('Enter a prompt first.')
-    if (!source && tool.needsImage) return notice('Choose a starting image for this model.')
+    if (!source && tool.needsImage) return notice('Add the first frame before you run this model.')
     if (dest === 'wan') {
       $('.ft-wan').scrollIntoView({ block: 'center' })
       return startWan({ image: source, ratio: form.elements.ratio.value })

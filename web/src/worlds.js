@@ -133,7 +133,7 @@ const markup = `
  <nav class="wo-nav" aria-label="Worlds navigation">
   <a href="#home" class="wo-logo"><img src="./logo-on-light.svg" alt="OpenFal home"></a>
   <div><a href="#explore">●　Products</a><a href="https://github.com/imagine-art/OpenFal#quick-start">Docs</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise</a><a href="#workflows">●　Workflows</a></div>
-  <div><a href="#enterprise-hub">Contact Sales</a><a href="#playground">Get Started</a></div>
+  <div><a href="#enterprise-hub">Team options</a><a href="#playground">Try a model</a></div>
  </nav>
  <div class="wo-orbs">${presets.map((name, i) => `<button aria-label="Explore ${name}" data-scene="${i}"><canvas aria-hidden="true"></canvas></button>`).join('')}</div>
  <h1>Worlds</h1>

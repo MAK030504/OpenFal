@@ -142,7 +142,7 @@ function setupPreview(area, selected, signal) {
         format: 'auto',
         signal: job.signal,
         onFrame: (n) => {
-          if (active === job) status.textContent = 'Rendering in your browser · ' + n + '%'
+          if (active === job) status.textContent = 'Building frames locally · ' + n + '%'
         },
       })
       if (job.signal.aborted) return
@@ -361,7 +361,7 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
             name="prompt"
             required
             rows="1"
-            placeholder="Describe your video"
+            placeholder="What moves in this shot?"
             aria-label="Video prompt"
           ></textarea>
           <select name="model" aria-label="Video model">

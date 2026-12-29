@@ -369,7 +369,7 @@ export function exampleCode(tool, operations) {
       </button>
       <pre tabindex="0" aria-label="Example code">${snippet()}</pre>
     </div>
-    <a class="fg-doc" href=${detail(tool.endpoint) + '/api'}>Open API reference ↗</a>
+    <a class="fg-doc" href=${detail(tool.endpoint) + '/api'}>Read request details ↗</a>
   </section>`
 }
 
@@ -398,7 +398,7 @@ function endpoints(tool) {
             <p>
               ${i % 2 ? 'Add the source image and describe the change.' : 'Describe the subject, composition, surface and lighting.'}
             </p>
-            <b>Open in Playground ↗</b>
+            <b>Try these inputs ↗</b>
           </a>`,
       )}
     </div>
@@ -614,7 +614,7 @@ export function imageGuide(tool, tools, usePrompt) {
       ${mini ? promptTips(tool) : nothing} ${exampleCode(tool)} ${mini ? nothing : endpoints(tool)}
       <section class="ft-faq">
         <span>FAQ</span>
-        <h2>${main ? 'Image questions' : 'Common questions about ' + tool.name}</h2>
+        <h2>${main ? 'Image questions' : 'A quick guide to ' + tool.name}</h2>
         ${questions.map(
           ([label, body]) =>
             html`<details>

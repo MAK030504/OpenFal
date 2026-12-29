@@ -279,7 +279,7 @@ function tips(label, title, items) {
           </article>`,
       )}
     </div>
-    <a href="#workflows">Build a workflow ↗</a>
+    <a href="#workflows">Link steps together ↗</a>
   </section>`
 }
 
@@ -566,7 +566,7 @@ export function videoAnswers(tool, count) {
 }
 function moreModels() {
   return html`<section class="fg-other">
-    <h2>More video models</h2>
+    <h2>Other ways to make a clip</h2>
     <div>
       ${models.slice(0, 16).map(({ id, title }) => html`<a href=${detail(id)}>${title.replace(/ (Text|Image|Reference) to Video$/i, '')}</a>`)}
     </div>

@@ -33,19 +33,19 @@ page.innerHTML=`
       <a href="${docs}">Docs</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise</a>
       <details><summary>Resources</summary><div><a href="https://fal.ai/blog">Blog ↗</a><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#catalog-guide">Learn</a><a href="https://fal.ai/events">Events ↗</a><a href="https://fal.ai/grants">Grants ↗</a><a href="https://fal.ai/careers">Careers ↗</a><a href="#release-notes">Changelog</a><a href="https://fal.ai/gen-media-report-volume-2">GenMedia Report ↗</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
     </div>
-    <div class="fal-actions"><button type="button">Choose model</button><a href="#dashboard">Get Started</a></div>
+    <div class="fal-actions"><button type="button">Choose model</button><a href="#dashboard">Open console</a></div>
   </div>
   <section class="fal-band"><div>${[0,1].map(i=>['OpenFal','ComfyUI','fal','Replicate','ImagineArt','Hugging Face','ONNX Runtime','MediaPipe'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
     <p>Connect your own GPU or bring an API key to the open-source playground.</p></section>
   <section class="fal-inset fal-products">
-    <h2>Compare models for <br>your next project.</h2>
+    <h2>Where should <br>your model run?</h2>
     <div class="fal-switch" role="group" aria-label="How to run"></div>
     <div class="fal-panel" role="region" aria-live="polite"><h3></h3><p></p><div>Use it to</div><div class="fal-uses"></div><a></a></div>
   </section>
   <section class="fal-inset fal-discover">
     <h2>Find the right model for<br>your image or video</h2>
     <div class="fal-pick"><div class="fal-groups" role="group" aria-label="Model categories"></div><p>${selection}</p></div>
-    <div class="fal-rail-title"><a href="#explore">Explore all models　↗</a>
+    <div class="fal-rail-title"><a href="#explore">Browse the catalog　↗</a>
       <button aria-label="Previous models">←</button><button aria-label="Next models">→</button>
     </div>
     <div class="fal-window"><div class="fal-cards"></div></div>
@@ -55,14 +55,14 @@ page.innerHTML=`
     <div class="fal-benefits">
       <article><h3>Compare inference results</h3><p>Send the same prompt to connected engines and inspect their output side by side.</p><a href="#sandbox">Open Sandbox</a><div class="fal-graphic">One prompt.<br>Two engines.</div></article>
       <article><h3>On-demand inference and deployments</h3><p>Choose a custom endpoint or review available options for running your model.</p><a href="#infrastructure">Serverless</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
-      <article><h3>Built for developers</h3><p>See how to create a picture from your own app with a single request.</p><a href="${docs}">Documentation</a><div class="fal-graphic fal-example">
+      <article><h3>Call a model from code</h3><p>See how to create a picture from your own app with a single request.</p><a href="${docs}">Documentation</a><div class="fal-graphic fal-example">
         <div><strong>Z-Image Turbo</strong><br>“Morning haze above an alpine lake”</div>
         <details><summary>Advanced · View command</summary>
           <p>Start the manual runner with Z-Image Turbo ready. Set STUDIO_TOKEN to the pairing token in your terminal.</p>
           <pre></pre><button type="button">Copy request</button>
         </details>
       </div></article>
-      <article class="fal-costs"><h3>Compare GPU and API costs</h3><p>Browser previews run locally. Weigh the cost of your own GPU against hosted inference before submitting a job.</p><a href="#rates">See pricing</a><div class="fal-graphic">Per image<br>or per second?</div></article>
+      <article class="fal-costs"><h3>Compare GPU and API costs</h3><p>Browser previews run locally. Weigh the cost of your own GPU against hosted inference before submitting a job.</p><a href="#rates">Check costs</a><div class="fal-graphic">Per image<br>or per second?</div></article>
     </div>
   </section>
   <section class="fal-inset fal-business">
@@ -78,11 +78,11 @@ page.innerHTML=`
     <div class="fal-display"><span>Built</span> <span>with</span> <span>OpenFal</span></div>
     <div class="fal-cases">
       <a href="#playground/browser"><b>Landscape Studio</b><p>Start with an idea, change the seed and compare a series of landscapes directly in your browser.</p><strong>Try a preview ↗</strong></a>
-      <a href="#worlds"><b>Worlds</b><p>Explore spatial media and the tools available for building 3D scenes.</p><strong>Explore Worlds ↗</strong></a>
-      <a href="#agent"><b>Agent</b><p>Describe what you want to make and turn your idea into a request you can inspect.</p><strong>Open Agent ↗</strong></a>
+      <a href="#worlds"><b>Worlds</b><p>Explore spatial media and the tools available for building 3D scenes.</p><strong>Visit 3D scenes ↗</strong></a>
+      <a href="#agent"><b>Agent</b><p>Sketch the idea in words. Review the settings before sending a request.</p><strong>Open Agent ↗</strong></a>
     </div>
     <div class="fal-display"><span>on your terms.</span></div>
-    <div class="fal-final"><h2>Build and create with OpenFal.</h2><p>Start with a browser preview, connect a local GPU or run a hosted model with your own key.</p><a href="#explore">Get Started</a> <a href="#playground">Open playground</a></div>
+    <div class="fal-final"><h2>Give your first prompt a try.</h2><p>Start with a browser preview, connect a local GPU or run a hosted model with your own key.</p><a href="#explore">Open console</a> <a href="#playground">Open playground</a></div>
   </section>
 `
 document.querySelector('#home').after(page)
@@ -166,7 +166,7 @@ switches('.fal-groups',groups,i=>{
   const worlds=groups[i][0]==='World models'
   const explore=$('.fal-rail-title a')
   explore.href=worlds?'#worlds':'#models'
-  explore.textContent=worlds?'Explore Worlds ↗':'Explore all models ↗'
+  explore.textContent=worlds?'Visit 3D scenes ↗':'Browse the catalog ↗'
   $('.fal-pick p').textContent=worlds?'Start with a 3D asset, or open Worlds to explore a scene.':selection
   const list=models.filter(m=>groups[i][1].test(m[1]))
   if(!i)list.sort((a,b)=>rank(a)-rank(b))

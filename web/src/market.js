@@ -52,8 +52,8 @@ document.querySelector('.finder i')?.replaceWith(createElement(Search))
 const compact = matchMedia('(max-width: 730px)')
 function resizeSearch() {
   document.querySelector('#search').placeholder = compact.matches
-    ? 'Search models...'
-    : 'Search by model, task, category and more'
+    ? 'Find by name…'
+    : 'Find a tool by name or describe a task'
   document.querySelector('#all').textContent = compact.matches ? 'View all' : 'View all models'
 }
 compact.addEventListener('change', resizeSearch)
@@ -94,7 +94,7 @@ function enhanceDetail(root) {
   if (mcp) {
     const link = mcp.cloneNode()
     link.className = 'button onboard'
-    link.textContent = 'Onboard your agent'
+    link.textContent = 'Set up a chat client'
     schema.after(link)
   }
 

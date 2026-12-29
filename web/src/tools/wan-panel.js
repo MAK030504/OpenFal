@@ -9,6 +9,7 @@ export function mountWan(root, runner, signal) {
     busy = false,
     stopped = false,
     status = '',
+    pictureMode,
     percent,
     id,
     output
@@ -37,8 +38,10 @@ export function mountWan(root, runner, signal) {
               </select></label
             >
             <label
-              >Optional picture<input name="picture" type="file" accept="image/png,image/jpeg,image/webp"
-            /></label>
+              >${pictureMode === 'first-frame' ? 'First frame (optional)' : 'Optional picture'}<input
+                name="picture" type="file" accept="image/png,image/jpeg,image/webp"
+              /></label>
+            ${pictureMode === 'none' ? html`<small>Text only. Update ComfyUI to use a starting picture.</small>` : nothing}
             <button type="button" @click=${check}>Check this computer</button>
             <button type="submit" class="black">Make video</button>
           </fieldset>
@@ -80,6 +83,7 @@ export function mountWan(root, runner, signal) {
     draw()
     try {
       const info = await wanRequest(runner, 'inspect')
+      pictureMode = info.supportsReference === false ? 'none' : info.referenceMode
       const name = info.variant === 'compact' ? 'Wan 2.1 Compact' : 'Wan 2.1'
       status = info.ready
         ? name + ' is ready. Describe your scene and choose Make video.'
@@ -114,7 +118,9 @@ export function mountWan(root, runner, signal) {
     status = 'Preparing…'
     draw()
     try {
-      const photo = settings.get('picture')
+      const photo = target.querySelector('[name=picture]').files?.[0]
+      if (!id && pictureMode === 'none' && (photo || options.image))
+        throw Error('Check this computer again after updating ComfyUI, or remove the picture.')
       let image = options.image
       if (!id && !image && photo?.size) {
         if (photo.size > 4194304) throw Error('Choose a picture up to 4 MiB.')

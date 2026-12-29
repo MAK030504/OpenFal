@@ -93,3 +93,12 @@ test('Wan graph accepts a reference or text alone and rejects two frames or inva
   g.nodes.find((n) => n.type === 'wan').seconds = 2
   assert.throws(() => readGraph(g), /video settings/)
 })
+
+test('text-only mode rejects an attached picture before any download, upload or job', async () => {
+  const client = mock([{ ...offer, supportsReference: false }])
+  await assert.rejects(
+    runWan(client, { ...params, images: ['data:image/png;base64,iVBORw0KGgo='] }, { allowInstall: () => true }),
+    /remove the picture/,
+  )
+  assert.deepEqual(client.history, [{ model: wanModel, action: 'inspect' }])
+})

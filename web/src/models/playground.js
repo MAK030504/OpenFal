@@ -35,7 +35,7 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
       html`
         <div class="pg-row">
           ${['Overview', 'Inputs', 'Outputs'].map((label) => html`<button aria-pressed=${label === tab} @click=${() => show(label)}>${label}</button>`)}
-          <a href=${route(endpoint) + '/examples'}>See more examples ↗</a>
+          <a href=${route(endpoint) + '/examples'}>Browse sample runs ↗</a>
         </div>
         ${
           tab === 'Overview'
@@ -56,7 +56,7 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
                   ${model.description || 'Inspect the model parameters and result fields before running.'}
                 </p>
                 ${similar.length ? html`<p>Choose a related model above to transfer compatible settings. Check inputs before submitting.</p>` : nothing}
-                <a href=${route(endpoint) + '/api'}>API documentation ↗</a>`
+                <a href=${route(endpoint) + '/api'}>Read the API guide ↗</a>`
             : html`<dl>
                   ${Object.entries((tab === 'Inputs' ? model.input : model.output)?.properties || {}).map(
                     ([key, p]) =>
