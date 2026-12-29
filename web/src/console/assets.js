@@ -215,6 +215,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
       <div class="oc-actions">
         <a href=${item.data} download=${filename(item)}>Download</a>
         <a href=${'#editor/' + item.id}>Edit</a>
+        ${item.world?.version === 1 ? html`<a href=${'#worlds/' + item.id}>Reopen panorama</a>` : nothing}
         <button @click=${() => prefill({ provider: 'comfyui', image: item.data, prompt: item.name })}>
           Use as reference
         </button>

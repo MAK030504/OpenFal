@@ -24,7 +24,7 @@
   position: relative;
   min-height: max(100svh, 61vw);
   overflow: hidden;
-  padding: 0 10px 12px;
+  padding: 0 10px 10px;
   display: flex;
   flex-direction: column;
 }
@@ -74,7 +74,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 1.8vw 0 0 14vw;
+  margin: 1.4vw 0 0 14vw;
 }
 #worlds .wo-orbs button {
   padding: 0;
@@ -92,13 +92,13 @@
 }
 #worlds h1 {
   font:
-    600 33.8vw/0.91 Inter,
+    600 33vw/0.79 Inter,
     sans-serif;
   letter-spacing: -0.071em;
   text-align: center;
   align-self: center;
   margin: 0.2vw 0 1vw -0.055em;
-  transform: scaleX(0.951);
+  transform: scaleX(0.975);
 }
 #worlds .wo-bottom {
   margin-top: auto;
@@ -270,4 +270,26 @@
     width: 100%;
     order: 5;
   }
+}
+
+#worlds .wo-controls button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+#worlds .wo-screen[aria-busy="true"] canvas {
+  opacity: 0.55;
+}
+#worlds .wo-studio footer a {
+  min-height: 36px;
+  padding-block: 8px;
+}
+@media (max-width: 540px) {
+  #worlds .wo-nav div:last-child { gap: 2px; }
+  #worlds .wo-nav div:last-child a { padding-inline: 6px; }
+  #worlds .wo-controls button { flex: 1 1 auto; }
+  #worlds .wo-bar :is(.wo-upload, select) { width: 100%; max-width: 100%; }
+  #worlds .wo-controls input { flex: 1; }
+  #worlds .wo-controls label { margin-block: 6px; }
+  #worlds .wo-screen { height: clamp(220px, 42svh, 450px); margin: 12px 0; }
+  #worlds .wo-screen:fullscreen { height: 100%; margin: 0; }
 }
