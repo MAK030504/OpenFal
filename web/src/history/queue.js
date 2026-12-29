@@ -158,6 +158,8 @@ export function mountQueue(root, { operations, output, showModel }) {
       waiting = false,
       paused = false,
       warning = '',
+      reading = false,
+      live,
       cancelSent = false
     const display = () => {
       if (latest.get(endpoint) === key) showModel(endpoint, id, label, media, details)
@@ -191,6 +193,7 @@ export function mountQueue(root, { operations, output, showModel }) {
                   </button>`
                 : nothing
             }
+            ${operations.readLog && !endpoint.startsWith('local/') ? html`<button ?disabled=${reading} @click=${readLog}>${reading ? 'Reading live log…' : 'Read live log'}</button>` : nothing}
             ${waiting && !cancelSent ? html`<button ?disabled=${busy} @click=${cancel}>Cancel request</button>` : nothing}
             ${log ? html`<a href=${'#requests/' + log.id}>Details</a><button @click=${() => exportJSON({ endpoint, requestId: id, events: log.events }, 'request-log')}>Save log</button>` : nothing}
             <a
@@ -209,6 +212,7 @@ export function mountQueue(root, { operations, output, showModel }) {
               Close
             </button>
           </div>
+          ${live ? html`<details open><summary>Provider stream · up to 5 seconds</summary><pre>${live}</pre></details>` : nothing}
           ${log ? events(log) : nothing} ${warning ? html`<p role="alert">${warning}</p>` : nothing}
           ${
             details
@@ -232,6 +236,21 @@ export function mountQueue(root, { operations, output, showModel }) {
     const schedule = () => {
       if (!paused && waiting) timer = setTimeout(poll, 2500)
     }
+    async function readLog() {
+      if (reading) return
+      reading = true
+      draw()
+      try {
+        const { events } = await operations.readLog(endpoint, id)
+        live = events.map(({ status, logs }) => [status, ...logs.map((item) =>
+          [item.timestamp, item.level, item.message].join(' '))].join('\n')).join('\n') || 'No events in this window.'
+      } catch {
+        live = 'Stream unavailable. Check the connection and your log permissions.'
+      } finally {
+        reading = false
+        draw()
+      }
+    }
     async function cancel() {
       if (
         busy ||
@@ -248,10 +267,12 @@ export function mountQueue(root, { operations, output, showModel }) {
       busy = true
       draw()
       try {
-        await operations.cancel(endpoint, id)
+        const result = await operations.cancel(endpoint, id)
         cancelSent = true
-        label = 'Cancellation requested'
-        await save('cancel requested')
+        const removed = result?.status === 'Cancelled'
+        waiting = !removed
+        label = removed ? 'Cancelled' : 'Cancellation requested'
+        await save(removed ? 'cancelled' : 'cancel requested')
       } catch {
         warning = 'Could not confirm cancellation. Check progress before trying again.'
       } finally {
@@ -316,6 +337,7 @@ export function mountQueue(root, { operations, output, showModel }) {
   return {
     contract: 1,
     track,
+    detach(id) { latest.delete(id) },
     display(id) {
       active.get(latest.get(id))?.display()
     },

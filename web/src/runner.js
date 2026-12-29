@@ -159,7 +159,7 @@ export function setupRunner(onStatus) {
     streamFrames: (options) => streamFrames(origin, token, options),
     control: (body) => request(token, '/control', body),
     refresh,
-    inference: (body) => request(token, '/inference', body),
+    inference: (body, signal) => request(token, '/inference', body, signal),
     generate: (body) => request(token, '/generate', body),
   }
 }

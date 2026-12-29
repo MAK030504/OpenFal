@@ -173,7 +173,8 @@ export function createRecorder(client, landscape) {
       return (await job('browser', 'browser', body, () => ({ image: landscape(body) }))).image
     },
     generate: (body) => job(body.provider, body.provider, body, () => client.generate(body)),
-    async inference(body) {
+    async inference(body, signal) {
+      if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal))
       if (body.action === 'submit') return job('fal', body.endpoint, body.input, () => client.inference(body))
       const res = await client.inference(body)
       const state =

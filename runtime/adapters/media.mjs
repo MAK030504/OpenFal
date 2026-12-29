@@ -1,3 +1,5 @@
+import { createQueue } from './fal-queue.mjs'
+
 // Only these reviewed operations can be submitted. Keep endpoint IDs and provider credentials server-side.
 export const endpoints = {
   recast: 'fal-ai/kling-video/o1/video-to-video/edit',
@@ -135,7 +137,6 @@ export default {
   version: '1.0.0',
   async run(input, env) {
     if (!env.FAL_KEY) throw Error('Set FAL_KEY on your paired runner.')
-    const { createFalClient } = await import('@fal-ai/client')
-    return runMedia(input, createFalClient({ credentials: env.FAL_KEY, retry: { maxRetries: 0 } }))
+    return runMedia(input, { queue: await createQueue(env.FAL_KEY) })
   },
 }

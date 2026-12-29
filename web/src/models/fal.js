@@ -142,6 +142,8 @@ export function falOperations(runner) {
     ready: (endpoint) =>
       endpoint?.startsWith('local/') ? !!runner.status : !!runner.status?.providers?.includes('fal'),
     connect: () => runner.open(),
+    run: (endpoint, input, signal) => runner.inference({ action: 'run', endpoint, input, confirmed: true }, signal),
+    readLog: (endpoint, id) => call('stream', endpoint, id),
     async submit(endpoint, input) {
       const response = await runner.inference({ action: 'submit', endpoint, input })
       if (!response.request_id) throw Error('Missing request ID. Check your queue before retrying.')

@@ -42,6 +42,10 @@ export function requestPage(rows, active, { term = '', state = '', page = 0, lim
   return { count, pages, current, items: filtered.slice(current * limit, (current + 1) * limit) }
 }
 export function queueError(error) {
+  if (/HTTP 422/.test(error?.message || ''))
+    return { state: 'failed', label: 'The model rejected the input. Review its settings before running again.' }
+  if (/HTTP (401|403)/.test(error?.message || ''))
+    return { label: 'Check your key and model permissions, then resume checks.' }
   if (/cancelled|canceled/i.test(error?.message || ''))
     return { state: 'cancelled', label: 'Request cancelled.' }
   if (/expire|\b(404|410)\b|not found/i.test(error?.message || ''))

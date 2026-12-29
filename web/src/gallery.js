@@ -504,6 +504,18 @@ export async function detail(encoded, tab) {
     expand.className = 'pg-toggle'
     expand.setAttribute('aria-pressed', 'false')
     tabs.append(expand)
+    let directRead
+    const stop = button('Stop waiting', () => directRead?.abort())
+    stop.hidden = true
+    const delivery = text('select', '')
+    if (operations.run) {
+      delivery.setAttribute('aria-label', 'Delivery')
+      delivery.add(new Option('Queue · resumable', 'queue'))
+      delivery.add(new Option('Direct · wait here', 'direct'))
+      const label = text('label', 'Delivery')
+      label.append(delivery)
+      form.querySelector('.actions').before(label, stop)
+    }
     addEstimate({
       runner,
       endpoint: id,
@@ -524,8 +536,10 @@ export async function detail(encoded, tab) {
       try {
         const input = validateInput(schema, readInput())
         validateUpload(form, input)
+        const direct = delivery.value === 'direct'
         if (
           !confirm(
+            (direct ? 'Direct requests cannot be resumed. ' : '') +
             'Upload any attached files and send this request to ' +
               id +
               ' using your paid ' +
@@ -535,12 +549,32 @@ export async function detail(encoded, tab) {
         )
           return
         submit.disabled = true
-        queue.track(id, await operations.submit(id, input))
+        delivery.disabled = true
+        if (direct) {
+          queue.detach(id)
+          right.querySelector('#remoteOutput').replaceChildren()
+          right.querySelector('#remoteJSON').textContent = '{}'
+          const status = right.querySelector('#remoteStatus')
+          status.textContent = 'Waiting for a direct result…'
+          directRead = new AbortController()
+          stop.hidden = false
+          const result = await operations.run(id, input, directRead.signal)
+          status.textContent = 'Completed · ' + (result.requestId || 'Direct') +
+            (result.billableUnits != null ? ' · ' + result.billableUnits + ' billable units' : '')
+          right.querySelector('#remoteJSON').textContent = JSON.stringify(result.data, null, 2)
+          output(result.data, right.querySelector('#remoteOutput'))
+        } else queue.track(id, await operations.submit(id, input))
       } catch (e) {
-        error.textContent = e.message
+        if (delivery.value === 'direct') right.querySelector('#remoteStatus').textContent = 'Check request'
+        error.textContent = directRead?.signal.aborted
+          ? 'Stopped waiting. Work may still be billed. Check provider history before running again.'
+          : e.message
         error.hidden = false
       } finally {
         submit.disabled = false
+        delivery.disabled = false
+        stop.hidden = true
+        directRead = undefined
       }
     }
   } catch (e) {

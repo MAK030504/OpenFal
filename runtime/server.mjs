@@ -46,7 +46,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     hardware,
     checkpointDir,
     ...createProviders(selected, env),
-    inference: (input) => inference(input, undefined, selected['fal-queue'], env),
+    inference: (input, signal) => inference(input, undefined, selected['fal-queue'], env, signal),
     install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
     ...overrides,
   }
@@ -269,7 +269,15 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
           // remote destinations and preserves the original local request ID.
           return reply(200, await inference(input, localClient(token, port).queue))
         }
-        return reply(200, await deps.inference(input))
+        const direct = input.action === 'run' ? new AbortController() : null
+        if (direct) res.once('close', () => direct.abort())
+        try {
+          return reply(200, await deps.inference(input, direct?.signal))
+        } catch (error) {
+          if (Number.isInteger(error.status) && error.status >= 400 && error.status < 600)
+            return reply(error.status, { error: error.message })
+          throw error
+        }
       }
       if (req.url === '/install') {
         if (input.id !== 'z-image' && input.acceptLicense !== true)
