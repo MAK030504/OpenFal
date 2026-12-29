@@ -112,7 +112,7 @@ export function createDirectory(catalog, schema) {
     const sorts = ['Catalog', 'Newest', 'Name']
     if (!sorts.includes(state.sort)) state.sort = defaults.sort
     if (state.saved !== '1') state.saved = ''
-    if (state.archived !== '1') state.archived = ''
+    if (state.archived !== '1' && !(state.shelf && state.archived === '0')) state.archived = ''
     if (!options.includes(state.size)) state.size = '24'
     if (!['list', 'grid'].includes(state.view)) state.view = 'grid'
     const href = () => {
@@ -122,6 +122,11 @@ export function createDirectory(catalog, schema) {
       return '#models' + (query.size ? '/' + query : '')
     }
     const change = (k, v) => {
+      if (k === 'archived' && v !== '1') {
+        if (state.kind === 'archive') state.kind = ''
+        if (state.category === 'Archived') state.category = ''
+      }
+      if (k === 'shelf' && state.archived === '0') state.archived = ''
       if (!['page', 'view'].includes(k)) state.page = '1'
       state[k] = v
       draw()
@@ -150,6 +155,14 @@ export function createDirectory(catalog, schema) {
     }
     const providers = new Map(labs.map(([name, key]) => [key, name]))
     const shelves = new Map(sections.map((section) => [section.slug, section]))
+    if (state.team === 'all') state.team = ''
+    if ((state.team && !providers.has(state.team)) || (state.shelf && !shelves.has(state.shelf))) {
+      render(html`<div class="labs-index">
+        <h1>This list is unavailable</h1>
+        <p>The link may be out of date.</p><a href="#models">Browse all models</a>
+      </div>${footer}`, root)
+      return
+    }
     const tags = [...new Set(rows.flatMap((r) => r.tags || []))].sort()
     const filters = {
       team: [...providers.keys()].sort(),
@@ -177,7 +190,7 @@ export function createDirectory(catalog, schema) {
     const clear = (k) => state[k]
       ? html`<button class="filter-clear" aria-label=${'Clear ' + k} @click=${() => change(k, '')}>Clear</button>`
       : nothing
-    const sidebar = (counts) =>
+    const sidebar = (counts, includeArchives) =>
       html`<aside class="directory-search" id="directory-search" data-open=${expanded}
         @keydown=${(e) => { if (expanded && e.key === 'Escape') closeFilters() }}>
         <button
@@ -207,7 +220,7 @@ export function createDirectory(catalog, schema) {
         </div>
         ${filter('All providers', 'team', ['', ...filters.team], (key) => providers.get(key))}
         ${filter('All collections', 'shelf', ['', ...filters.shelf], (key) => shelves.get(key).label)}
-        ${archives.length ? html`<button class="archive-switch" aria-pressed=${!!state.archived} @click=${() => change('archived', state.archived ? '' : '1')}><i></i>Include archived listings</button>` : nothing}
+        ${archives.length ? html`<button class="archive-switch" aria-pressed=${includeArchives} @click=${() => change('archived', includeArchives ? (state.shelf ? '0' : '') : '1')}><i></i>Include archived listings</button>` : nothing}
         <details ?open=${!!(state.kind || state.category || state.license)}>
           <summary>More filters</summary>
           ${filter('All categories', 'category', ['', ...filters.category])}
@@ -264,11 +277,13 @@ export function createDirectory(catalog, schema) {
           </div>`
     const draw = () => {
       const group = shelves.get(state.shelf)
+      const includeArchives = state.archived === '1' || state.kind === 'archive' ||
+        state.category === 'Archived' || (!!group && state.archived !== '0')
       const pool = group ? collectionRows(group, rows) : data
       const { matches, counts } = queryRows(pool, {
         ...state,
         provider: state.team,
-        archived: state.archived || state.kind === 'archive' || state.category === 'Archived',
+        archived: includeArchives,
       }, saved, filters.capability)
       const page = pageOf(matches, state.page, Number(state.size))
       state.page = String(page.current)
@@ -311,7 +326,7 @@ export function createDirectory(catalog, schema) {
       </div>`
       const activeFilters = Object.keys(filters).concat('saved', 'archived').filter((k) => state[k])
       const labels = {
-        saved: 'Favorites only', archived: 'Include archived', team: providers.get(state.team),
+        saved: 'Favorites only', archived: state.archived === '0' ? 'Hide archived' : 'Include archived', team: providers.get(state.team),
         shelf: group?.label, kind: usageKind(state),
       }
       const results = html`
@@ -337,7 +352,7 @@ export function createDirectory(catalog, schema) {
             <div class="model-shortcuts">${shortcuts()}</div>
             <p class="catalog-guide">Search and compare the saved catalog for free. To run a hosted model, <a href="#keys">set up a provider key</a>. Charges may apply.</p>
             <div class="directory-grid">
-              ${sidebar(counts)}
+              ${sidebar(counts, includeArchives)}
               <div>${controls}${results}</div>
             </div>
           </div>`

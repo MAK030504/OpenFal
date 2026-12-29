@@ -1,4 +1,5 @@
 import { byLab } from './catalog-rows.js'
+import { visibleCatalog } from './listing.js'
 export { byLab }
 // Shelves lead to editable searches in the main directory.
 export const searches = {
@@ -44,9 +45,8 @@ function isCap(r, name) {
 
 export function queryRows(data, state, saved, capabilities) {
   const terms = state.q.toLowerCase().trim().split(/\s+/)
-  const filtered = data.filter(
+  const filtered = visibleCatalog(data, state.archived).filter(
     (r) =>
-      (state.archived || r.kind !== 'archive') &&
       (!state.saved || saved.has(r.id)) &&
       (!state.provider || byLab(r.id, state.provider)) &&
       (!state.tag || r.tags?.includes(state.tag)) &&
