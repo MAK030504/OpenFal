@@ -24,7 +24,7 @@ Browser exports include playable MP4 and WebM clips and a [narrated still image]
 
 The earlier manual pairing test connected to `127.0.0.1:8789` and kept the token out of local and session storage. The [phone example](screens/model-picker.png) shows a simulated status response from that earlier chooser.
 
-The desktop launcher now pairs automatically. The [automatic chooser](../web/src/model-choice.js) recommends Z-Image Turbo on compatible hardware. Users choose whether to download it. SDXL and Stable Diffusion 1.5 require manual selection and license review. **Start with provider** opens a separate prompt for a session key.
+The desktop launcher now pairs automatically. The [automatic chooser](../web/src/model-choice.js) recommends Z-Image Turbo on compatible hardware. Users choose whether to download it. SDXL and Stable Diffusion 1.5 require manual selection and license review. The [source launcher](../README.md#provider-keys) also offers a separate prompt for a session key. The `studio-2026.12.29` ZIPs predate the **Start with provider** shortcut.
 
 ## Repeat the screen check
 

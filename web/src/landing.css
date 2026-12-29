@@ -114,6 +114,11 @@ body.home main>footer{display:none}
 .fal-benefits article:nth-child(2) .fal-graphic{background:linear-gradient(50deg,#afff82,#ddd3ff,#9f87ff)}
 .fal-graphic img{width:124px}
 .fal-benefits article:nth-child(3) .fal-graphic{background:linear-gradient(115deg,#c1dac6,#ffc4d8);letter-spacing:0}
+.fal-graphic.fal-example{padding:16px;gap:18px;font:400 16px/1.45 Inter,sans-serif}
+.fal-example strong{font-size:20px;letter-spacing:-.03em}
+.fal-example details{max-width:100%;min-width:0;font-size:14px}
+.fal-example summary{cursor:pointer;font-weight:600;padding:8px}
+.fal-example details[open] pre{background:#ffffffa6;padding:12px;max-width:100%;border-radius:4px}
 .fal-benefits pre{font:14px/1.4 monospace;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;max-width:85%}
 .fal-benefits article:last-child .fal-graphic{color:white;background:linear-gradient(110deg,#713bfc,#b172af,#482787)}
 .fal-business{min-height:1260px;position:relative;background:#000;color:white;padding-top:96px}

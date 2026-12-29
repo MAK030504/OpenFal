@@ -53,7 +53,13 @@ page.innerHTML=`
     <div class="fal-benefits">
       <article><h3>Compare inference results</h3><p>Send the same prompt to connected engines and inspect their output side by side.</p><a href="#sandbox">Open Sandbox</a><div class="fal-graphic">One prompt.<br>Two engines.</div></article>
       <article><h3>On-demand inference and deployments</h3><p>Choose a custom endpoint or review available options for running your model.</p><a href="#infrastructure">Serverless</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
-      <article><h3>Built for developers</h3><p>Inspect model inputs, then try this local runner command with your own token.</p><a href="${docs}">Documentation</a><div class="fal-graphic"><pre></pre><button type="button">Copy request</button></div></article>
+      <article><h3>Built for developers</h3><p>See how to create a picture from your own app with a single request.</p><a href="${docs}">Documentation</a><div class="fal-graphic fal-example">
+        <div><strong>Z-Image Turbo</strong><br>“Morning haze above an alpine lake”</div>
+        <details><summary>Advanced · View command</summary>
+          <p>Start the local runner, then set STUDIO_TOKEN in your terminal before running this example.</p>
+          <pre></pre><button type="button">Copy request</button>
+        </details>
+      </div></article>
       <article class="fal-costs"><h3>Compare GPU and API costs</h3><p>Browser previews run locally. Weigh the cost of your own GPU against hosted inference before submitting a job.</p><a href="#rates">See pricing</a><div class="fal-graphic">Per image<br>or per second?</div></article>
     </div>
   </section>

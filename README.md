@@ -35,7 +35,7 @@
 
 **Search the screens.** Open [the offline guide](docs/screens/guide.html) from your checkout to compare desktop and phone views. On the packaged site, open `screen-guide/` to jump straight into a screen.
 
-**Try it with a single photo.** Open **Products → Free tools → Image Upscaler**. Drag the divider to compare the sample, then drop your photo, choose **3× · Browser AI** and download the PNG. The model runs on your device. You can also use a local GPU, prepare a Google Colab notebook or connect your own provider key.
+**Try it with a single photo.** Open **Products → Free tools → Image Upscaler**. Drag the divider to compare the sample. Drop a photo up to 2.2 megapixels and 2,730 pixels per side, choose **3× · Browser AI**, press **Apply** and download the PNG. The model runs on your device. You can also use a local GPU, prepare a Google Colab notebook or connect your own provider key.
 
 | Search 1,502 model entries | Compare an image before and after upscaling |
 |---|---|
@@ -43,7 +43,7 @@
 | **Connect a prompt, model and output** | **Take an endpoint into your own app** |
 | [![Workflow canvas with three connected nodes](docs/screens/preview/workflows-1440.jpg)](docs/creator-workflows.md) | [![API guide with a first request, queue and schema navigation](docs/screens/preview/detail-fal-ai-2Fflux-2Fschnell-api-1440.jpg)](docs/model-modules.md) |
 
-[Browse all 127 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
+[Browse 127 screens at desktop and phone widths](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
 
 ## A picture made on a Mac
 
@@ -54,6 +54,8 @@ OpenFal made this [768 × 768 image](docs/real-runs/zimage.png) in **71.08 secon
 **[Try the edit](docs/real-runs/README.md#extending-the-teapot)**. [Image Extender](https://imagine-art.github.io/OpenFal/#tools/image-extender) painted new margins around the teapot in 51.75 seconds. The saved picture kept the center pixel for pixel. Check the background for soft edges or bent lines before using it.
 
 ## Quick start
+
+This guide follows the `main` branch. The [29 December ZIPs](https://github.com/imagine-art/OpenFal/releases/tag/studio-2026.12.29) predate the pixel art workflow and the **Start with provider** shortcut. Use [the source build](#build-from-source) for those features.
 
 **[Use the best model for my computer](https://imagine-art.github.io/OpenFal/#setup)** checks your computer in the local app. **[Choose a model](https://imagine-art.github.io/OpenFal/#setup/manual)** opens the manual choices. Browser tools are available immediately.
 
@@ -69,7 +71,7 @@ OpenFal made this [768 × 768 image](docs/real-runs/zimage.png) in **71.08 secon
 
 ### Build from source
 
-Use Node.js 22.23 or newer on the 22.x line. If you already have a checkout of the latest release, start at `npm ci`.
+Use Node.js 22.23 or newer on the 22.x line. If you already have a checkout of `main`, start at `npm ci`.
 
 ```sh
 git clone https://github.com/imagine-art/OpenFal.git
@@ -92,7 +94,7 @@ The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editi
 
 [![A five-step workflow turns an English prompt into a golden crown](docs/real-runs/workflow.jpg)](docs/real-runs/README.md)
 
-Open **Products → Free tools** to remove a portrait background, enlarge a picture, expand a canvas or crop to a precise size. **Image Upscaler → 3× · Browser AI** runs a neural model on your device with no account or API key. For **2× · Real-ESRGAN on local GPU**, follow the [ComfyUI upscaler setup](runtime/README.md#neural-upscaling). Pica remains available for conventional resizing. Drop a JPEG, PNG or WebP. Compare your edit with the original, download a PNG or save a copy in Assets. The portrait tool downloads a MediaPipe model on first use.
+Open **Products → Free tools** to remove a portrait background, enlarge a picture, expand a canvas or crop to a precise size. **Image Upscaler → 3× · Browser AI** runs a neural model on your device with no account or API key. For **2× · Real-ESRGAN on local GPU**, follow the [ComfyUI upscaler setup](runtime/README.md#neural-upscaling). Pica remains available for conventional resizing. Drop a JPEG, PNG or WebP. Compare your edit with the original, download a PNG or save a copy in Assets. Background Remover uses the 4.6 MB U²-NetP model by default. Choose **Portrait** to use MediaPipe. The browser loads the selected model on first use.
 
 **[Turn a workflow into a reusable form](docs/workflow-versions.md).** Open **Versions** and save a version in this browser. Each prompt gets its own field. Run it with new text, edit a copy or withdraw a version. The local app also supports private image workflow endpoints.
 
@@ -113,7 +115,7 @@ Open **Products → Free tools** to remove a portrait background, enlarge a pict
   <a href="https://imagine-art.github.io/OpenFal/#workflows/postcard"><img src="docs/examples/postcard-tall.jpg" width="20%" alt="Second caption in the portrait export"></a>
 </p>
 
-**Use your computer for a short AI video.** In [Text to Video](https://imagine-art.github.io/OpenFal/#tools/text-to-video), describe the scene and choose **Make video**. Add a picture or leave it blank. **Check this computer** shows whether the model fits before you download anything. The [Wan 2.1 VACE model](runtime/workflows/README.md) uses 4.5 GB with the compact loaders or 11.3 GB with a standard installation. You can also connect a picture and prompt in [Animate locally](https://imagine-art.github.io/OpenFal/#workflows/wan). Setup and cancellation have automated coverage. A complete render on the test Mac is still pending.
+**Use your computer for a short AI video.** In [Text to Video](https://imagine-art.github.io/OpenFal/#tools/text-to-video), describe the scene and scroll to **Make a video on this computer**. Choose **Check this computer** to see whether the model fits. Add an optional picture, then choose **Make video**. The [Wan 2.1 VACE model](runtime/workflows/README.md) uses 4.5 GB with the compact loaders or 11.3 GB with a standard installation. You can also connect a picture and prompt in [Animate locally](https://imagine-art.github.io/OpenFal/#workflows/wan). Setup and cancellation have automated coverage. A complete render on the test Mac is still pending.
 
 **Try the photo tools in a tab.** [Remove a background](https://imagine-art.github.io/OpenFal/#tools/background-remover) from an object or person, [resize](https://imagine-art.github.io/OpenFal/#tools/resize-image) by dragging the crop, or [extend a picture](https://imagine-art.github.io/OpenFal/#tools/image-extender). Pick **Use this photo** under a comparison to load the example. For resizing, choose PNG, JPEG or WebP and check the actual file size. [See all four tools on desktop and mobile](docs/review/photo-editors.md).
 
@@ -129,13 +131,13 @@ Use **Products → Worlds** to upload a panorama, rotate the camera and save a v
 
 ## Explore and run hosted models
 
-**Explore** has 32 collections and 22 model labs. **View all models** searches 1,502 active entries from the [public fal catalog](https://api.fal.ai/v1/models?limit=100) captured on 28 December 2026. Filter by capability, category, tag, license or type. Save favorites locally and compare up to four published schemas. The site loads thumbnails and schemas from the provider. The bundled index supports local search. The explicit online search button sends your query to fal. [Refresh or replace the index](docs/model-modules.md#search-and-collections).
+**Explore** has 32 collections and 22 model labs. **View all models** searches 1,502 active entries from the [public fal catalog](https://api.fal.ai/v1/models?limit=100) captured on 28 December 2026. Filter by capability, category, tag, license or type. Save favorites locally and compare up to four published schemas. The bundled index supports local search. Online search sends your query to fal. Both use [local illustrations](docs/studio-art.md). [Refresh or replace the index](docs/model-modules.md#search-and-collections).
 
-- **Playground** reads the live OpenAPI schema. Focus the result, inspect inputs and outputs, transfer compatible fields to a related model or choose **Estimate cost** before submission. The first image is a labeled catalog preview. Enter required fields, attach files or use JSON for nested objects. Supported URL fields accept up to 10 MiB of files combined. Files are uploaded on confirmed submission. Start the runner with `FAL_KEY` to submit paid work. Review endpoint pricing and each request before submitting.
+- **Playground** requests the live OpenAPI schema for the selected endpoint. Three endpoints also have [saved field definitions](web/src/models/bundled-fields.json) for temporary outages. Focus the result, inspect inputs and outputs, transfer compatible fields to a related model or choose **Estimate cost** before submission. The first image is a labeled catalog preview. Enter required fields, attach files or use JSON for nested objects. Supported URL fields accept up to 10 MiB of files combined. Files are uploaded on confirmed submission. Start the runner with `FAL_KEY` to submit paid work. Review endpoint pricing and each request before submitting.
 - **API** shows first requests, queue steps and nested schema types in JavaScript, Python and cURL. Download the input and output definitions as JSON or use **llms.txt** to share a public endpoint summary without your draft. **Examples** shows sample inputs where available. **MCP** links to hosted setup instructions.
 - **Queue** polls submitted fal requests, retrieves results and requests cancellation. After reload, pair again and pick a recent request to recover it without another submission. You can also enter the endpoint and ID. Cancellation may arrive after processing starts and cannot guarantee a refund.
 - **Sandbox** runs up to four compatible models on one prompt, with up to four repeats each. Compare image or video results, inspect metadata and reuse settings. Confirm a fal estimate separately from generation. The last twelve comparisons, including references, stay in this browser until removed or displaced.
-- **Resources → MCP** prepares a local client configuration. Search the bundled catalog from your agent without a provider key, then pair the runner to use local deployments. See the [connection guide](docs/creator-workflows.md#use-a-local-agent).
+- **[MCP](https://imagine-art.github.io/OpenFal/#connectors)** prepares a local client configuration. Search the bundled catalog from your agent without a provider key, then pair the runner to use local deployments. See the [connection guide](docs/creator-workflows.md#use-a-local-agent).
 
 The hosted catalog covers multiple media types. Custom widgets, file arrays, special output formats and model-specific defaults vary. Validate the exact schema before running. No paid endpoint was called during browser verification.
 
@@ -182,7 +184,16 @@ Open **Products → Google Colab** or follow the link from Sandbox. Keep **Z-Ima
 
 ## Provider keys
 
-For fal, Replicate or ImagineArt, open **Start with provider** in the desktop ZIP. Choose a service with the arrow keys and press Enter. Paste your key into the masked launcher prompt. OpenFal highlights that provider in **Choose a model**. No image runs until you choose Run. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
+If your desktop download includes **Start with provider**, open it and choose fal, Replicate or ImagineArt with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Generation starts when you choose Run. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
+
+To open the same prompt from a checkout of `main`, run these commands at the repository root.
+
+```sh
+npm ci
+npm ci --prefix runtime --ignore-scripts
+npm run build
+node runtime/launch.mjs --with-provider
+```
 
 Cloud text-to-image works without ComfyUI. For manual setup set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
 
@@ -206,7 +217,7 @@ For generation, inspect **Request** and POST the JSON to `http://127.0.0.1:8789/
 
 ## GitHub Pages and tests
 
-`npm run build` creates the static site in `dist/`. Preview it with `npm run preview`. To publish your own copy, choose **GitHub Actions** under **Settings → Pages** and use the [Pages workflow](.github/workflows/pages.yml) on `main`. Pages serves the browser UI. GPU execution, downloads and provider requests use the local runner. For a fork, set `STUDIO_ORIGIN` to your trusted Pages origin without its path. If the browser blocks local access, use `npm start` locally.
+`npm run build` creates the static site in `dist/`. Preview it with `npm run preview`. To publish your own copy, choose **GitHub Actions** under **Settings → Pages** and use the [Pages workflow](.github/workflows/pages.yml) on `main`. Pages serves the browser UI. The browser can fetch public schemas and on-device model files directly. Local GPU jobs, ComfyUI model installation and authenticated provider requests use the local runner. For a fork, set `STUDIO_ORIGIN` to your trusted Pages origin without its path. If the browser blocks local access, use `npm start` locally.
 
 ```sh
 npm ci --prefix runtime
@@ -224,7 +235,7 @@ Browser tests cover local rendering and real runner pairing. They simulate check
 
 The [model catalog, schemas, request operations and API reference](docs/model-modules.md) use separate contracts. The [homepage](web/src/landing.js) accepts an injected carousel, model list and runner callback. [Embla](https://github.com/davidjerleke/embla-carousel) handles horizontal browsing.
 
-Open **Products → Workflows** to connect 22 interchangeable node types. Try **Campaign sizes** to make two formats from one render. Change a crop or color grade and choose **Run changes** to reuse unchanged upstream results in this session. [See controls, costs, storage and module boundaries](docs/creator-workflows.md). [Drawflow](https://github.com/jerosoler/Drawflow) handles graph editing. The [workflow planner](web/src/workflows/graph.js) checks inputs and connections before running. Graphs use the local OpenFal format.
+Open **Products → Workflows** to connect [32 node types](web/src/workflows/graph.js). Try **Campaign sizes** to make two formats from one render. Change a crop or color grade and choose **Run changes** to reuse unchanged upstream results in this session. [See controls, costs, storage and module boundaries](docs/creator-workflows.md). [Drawflow](https://github.com/jerosoler/Drawflow) handles graph editing. The [workflow planner](web/src/workflows/graph.js) checks inputs and connections before running. Graphs use the local OpenFal format.
 
 See [desktop and mobile verification](docs/verification.md).
 
