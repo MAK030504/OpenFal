@@ -28,7 +28,7 @@ export function requests(ctx) {
   const dashboard = view === 'dashboard'
   const plot = view === 'usage' || dashboard ? charts(ctx) : null
   const video = videoReview(ctx, show)
-  const filters = { period: '', query: '', provider: '', status: '' }
+  const filters = { period: '', query: '', provider: '', status: '', endpoint: '' }
   let selected = ctx.id,
     rows = [],
     page = 0,
@@ -151,6 +151,7 @@ export function requests(ctx) {
       (row) =>
         row.at >= from &&
         (!filters.provider || filters.provider === row.provider) &&
+        (!filters.endpoint || filters.endpoint === row.endpoint) &&
         (!filters.status || filters.status === row.state) &&
         [row.id, row.external, row.endpoint, row.provider, row.input?.model, row.input?.prompt]
           .join(' ')
@@ -186,6 +187,10 @@ export function requests(ctx) {
       html`<section class="or-history" aria-label="Request history">
         <div class="oc-title">
           <h1>${dashboard ? 'Dashboard' : view === 'usage' ? 'Usage & analytics' : 'Requests'}</h1>
+          ${plot ? html`<button @click=${() => { location.hash = view + '/fleet' }}>Fleet analytics</button>
+            <select aria-label="Endpoint" .value=${filters.endpoint} @change=${choose('endpoint')}>
+              <option value="">All endpoints</option>${options('endpoint', 'endpoint')}
+            </select>` : nothing}
           <select aria-label="Period" .value=${filters.period} @change=${choose('period')}>
             <option value="">All time</option>
             <option value="1">Last 24 hours</option>

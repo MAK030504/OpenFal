@@ -19,15 +19,17 @@ import {
 } from 'lucide'
 import { spending } from './activity'
 import { requests } from './requests.js'
+import { fleetAnalytics } from './fleet.js'
 import { operator } from './operator'
 import { assets } from './assets.js'
 import { agent, editor, training } from './studio'
 import './console.css'
 
+const overview = ctx => ctx.id === 'fleet' ? fleetAnalytics(ctx) : requests(ctx)
 const groups = [
   [
     'Workspace',
-    ['dashboard', 'Dashboard', Blocks, requests],
+    ['dashboard', 'Dashboard', Blocks, overview],
     ['requests', 'Requests', Clock, requests],
     ['assets', 'Assets', Images, assets],
     ['agent', 'Agent', Sparkles, agent],
@@ -43,7 +45,7 @@ const groups = [
   ],
   [
     'Manage',
-    ['usage', 'Usage & analytics', ChartNoAxesCombined, requests],
+    ['usage', 'Usage & analytics', ChartNoAxesCombined, overview],
     ['spending', 'Spending controls', Gauge, spending],
     ['keys', 'API keys', KeyRound, operator],
     ['hooks', 'Webhooks', Webhook, operator],

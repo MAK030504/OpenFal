@@ -1,5 +1,6 @@
 // Queue times are observed intervals, never inferred from end-to-end latency.
 export function waiting(row) {
+  if (Number.isFinite(row.waitMs)) return row.waitMs / 1000
   let start, total = 0, measured = false
   for (const { at, state } of row.events || []) {
     if (['queued', 'in_queue'].includes(state)) start ??= at
@@ -17,7 +18,7 @@ export const metrics = {
   duration: ['Mean completion time (s)', r => r.state === 'completed' && r.ended >= r.at ? (r.ended - r.at) / 1000 : null, 'mean'],
   waiting: ['Mean queue wait (s)', waiting, 'mean'],
   failed: ['Failed requests', r => Number(r.state === 'failed')],
-  estimate: ['Estimated spend (USD)', r => r.billable && r.estimate > 0 ? r.estimate : null],
+  estimate: ['Estimated spend (USD)', r => (r.billable && r.estimate > 0 || r.executionMs != null && r.estimate != null) ? r.estimate : null],
 }
 
 export function series(rows, metric, group) {
