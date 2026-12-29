@@ -1,0 +1,22 @@
+#console .cog-fields,
+#console .cog-output {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 16px 0;
+}
+#console .cog-output :is(img, video, audio) {
+  max-width: 100%;
+  max-height: 50vh;
+}
+#console .cog-panel .attachment {
+  margin: 0;
+  border-color: var(--line);
+  background: var(--wash);
+}
+#console .cog-panel .attachment-bar,
+#console .cog-panel .attachment-assets,
+#console .cog-panel .attachment-previews {
+  color: #dedee7;
+}
+#console .cog-panel .attachment [role="alert"] { color: #ff9999; }

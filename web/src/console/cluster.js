@@ -6,6 +6,18 @@ const modes = {
   queue: 'Queue workers',
   batch: 'Parallel batch',
 }
+const predictors = html`<details><summary>Advanced · Connect a custom model</summary>
+  <p>Use an existing Cog prediction service. For a local example, open vendor/cog/examples/blur
+    on the paired computer with Docker and Cog installed. Run <code>cog serve -p 5001</code>
+    there to build and start the image. The example applies a blur to your own picture.</p>
+  <p>Set OPENFAL_COG_SERVICES on the runner to a list like this, then restart and reconnect.</p>
+  <pre>[{"id":"blur","url":"http://127.0.0.1:5001"}]</pre>
+  <p>For a remote worker, use its trusted HTTPS address. To authenticate with a bearer token,
+    add "tokenEnv":"OPENFAL_COG_TOKEN_BLUR" to the entry and set that variable privately on
+    the paired computer. Keep credentials out of the address. Use a dedicated token per service.</p>
+  <p>For a worker you deployed here, use an approved private gateway to its service.
+    Keep its internal address private. Review network and storage access first.</p>
+</details>`
 const setup = html`<details><summary>Advanced · Connect your Kubernetes cluster</summary>
   <p>On the paired computer, install kubectl and authenticate with a trusted context.
     Grant only the necessary permissions in a dedicated namespace. Use a separate context for each target region.
@@ -35,9 +47,9 @@ const setup = html`<details><summary>Advanced · Connect your Kubernetes cluster
 export async function clusterPanel({ paint, runner, note, handle, signal }) {
   const heading = html`<h1>Cluster workloads</h1>
     <p>Run approved model containers in your own region, scale workers and inspect startup problems.</p>`
-  if (!runner.status) return paint(html`${heading}<button class="oc-main" @click=${runner.open}>Connect runner</button>${setup}`)
+  if (!runner.status) return paint(html`${heading}<button class="oc-main" @click=${runner.open}>Connect runner</button>${predictors}${setup}`)
   const call = (task, body) => runner.control({ action: 'cluster', task, ...body })
-  let profiles, writable, profile, state, logs, busy = ''
+  let profiles, writable, profile, state, logs, predictor, busy = ''
   const work = (title, run) => handle(async event => {
     if (busy || signal.aborted) return
     busy = title
@@ -125,7 +137,13 @@ export async function clusterPanel({ paint, runner, note, handle, signal }) {
     </div>`
   }
   function draw() {
-    paint(html`${heading}${setup}
+    paint(html`${heading}
+      ${predictor || html`<button ?disabled=${!!busy} @click=${work('Opening custom models…', async () => {
+        const { cogPanel } = await import('./cog.js')
+        predictor = await cogPanel({ call, handle, signal })
+      })}>Run a custom model</button>`}
+      ${predictors}
+      ${setup}
       ${!profiles?.length ? html`<p>Configure an approved workload under Advanced to begin.</p>` :
         html`<div class="oc-actions">
           <label>Workload and region<select ?disabled=${!!busy} @change=${event => {

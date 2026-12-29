@@ -135,9 +135,17 @@ function kubectl(env, profile, args, input, text) {
 
 export function cluster(env, invoke = kubectl) {
   const queue = new PQueue({ concurrency: 1 })
+  let predictors
   const { OPENFAL_CLUSTER_PROFILES: raw, OPENFAL_CLUSTER_WRITE: write } = env
   const writable = write === '1'
   return async function call(request) {
+    if (request.task === 'predictor') {
+      if (!predictors) {
+        const { cogServices } = await import('./cog.mjs')
+        predictors ??= cogServices(env)
+      }
+      return predictors(request)
+    }
     const profiles = settings(raw)
     if (request.task === 'profiles') return {
       writable, profiles: profiles.map(({ id, kind, region, gpu, limit, volume, secret, image }) =>
