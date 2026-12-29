@@ -1,0 +1,63 @@
+@font-face {
+  font-family: Inter;
+  src: url('./inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+body, input, select, button, textarea {
+  font-family: Inter, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+body.theme-dark {
+  --background: #19191c;
+  --text-color: #f5f5f6;
+  --text-color-muted: #aaaab4;
+  --link-color: #c8aeff;
+  --section-background-color: #1e1e21;
+  --area-background-color: #222225;
+  --block-background-color: #222225;
+  --header-background-color: #2c2c30;
+  --button-background-color: #27272a;
+  --button-background-color-hover: #39393e;
+  --button-background-color-active: #433456;
+  --button-text-color-active: #e9daff;
+  --button-border-radius: 6px;
+  --input-background-color: #27272a;
+  --input-background-color-hover: #39393e;
+  --input-border-color: #424247;
+  --input-border-color-active: #c8aeff;
+  --input-group-border-color: #39393c;
+  --input-border-radius: 6px;
+  --menu-background-color: #1e1e21;
+  --menu-dropdown-background-color: #27272a;
+  --menu-dropdown-border-color: #424247;
+  --menu-dropdown-divider-color: #39393c;
+  --menu-dropdown-hover-background-color: #65479a;
+  --background-color-active: #65479a;
+  --background-color-hover: #39393e;
+  --border-color: #343437;
+  --scrollbar-track-color: #222225;
+  --ruler-background-color: #1e1e21;
+}
+
+.submenu .attributes {
+  width: 100%;
+  margin-inline: 5px;
+}
+
+.toastify {
+  max-width: min(420px, calc(100% - 30px));
+  background: #29292d;
+  color: #f7f7f8;
+  cursor: default;
+  border: 1px solid #54545a;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px #0005;
+  overflow-wrap: anywhere;
+}
+
+.toastify.editor-error { border-color: #f28b82; }
+.toastify.editor-warning { border-color: #efbd5e; }
+.toastify.editor-success { border-color: #81c995; }
