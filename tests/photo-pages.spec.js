@@ -119,7 +119,7 @@ for (const [slug, [desktop, mobile, count, color]] of Object.entries(layouts))
       const file = await root
         .locator('.ft-example img')
         .first()
-        .evaluate((img) => img.src.split('/').pop())
+        .evaluate((img) => img.src.split('/').pop().replace('.avif', '.jpg'))
       await root.locator('.ft-compare button').first().click()
       await expect(root.locator('.ft-work [role=status]')).toContainText(file)
       await expect(root.locator('.ft-settings')).toBeVisible()
