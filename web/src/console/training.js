@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit-html'
+import { keyed } from 'lit-html/directives/keyed.js'
 import { localTraining } from './training-local.js'
 import { archive } from './image-archive.js'
 import { list, saveAsset, usd, when } from './store.js'
@@ -18,7 +19,7 @@ export async function training({ paint, note, runner, handle, signal, samples, i
   // Some existing drafts stored the training provider in the mode field.
   if (draft.mode === 'local') draft.base = 'local'
   if (draft.mode !== 'subject') draft.mode = 'style'
-  if (id || draft.base !== 'local') draft.base = 'fal'
+  if (id || !['local', 'ai-toolkit'].includes(draft.base)) draft.base = 'fal'
   let images = await list('assets')
   if (signal.aborted) return
   const previousCount = draft.selected.length
@@ -161,10 +162,22 @@ export async function training({ paint, note, runner, handle, signal, samples, i
     const { openModel } = await import('../gallery.js')
     if (!signal.aborted) openModel(flux, input)
   })
-  const local = localTraining({ runner, signal, note, handle, root, show, selected, edit })
-  let previousBase
+  const trainers = new Map()
+  let previousBase, local
   function show() {
     if (signal.aborted) return
+    const changed = previousBase !== draft.base
+    if (changed) {
+      previousBase = draft.base
+      local?.clear()
+      local = undefined
+      if (draft.base !== 'fal') {
+        stopPolling()
+        if (!trainers.has(draft.base)) trainers.set(draft.base,
+          localTraining({ runner, signal, note, handle, root, show, selected, edit, engine: draft.base }))
+        local = trainers.get(draft.base)
+      } else if (['IN_QUEUE', 'IN_PROGRESS', 'Accepted', 'Cancellation requested'].includes(job.status)) poll()
+    }
     const chosen = new Map(draft.selected)
     paint(html`<div class="oc-title"><h1>Train a style or subject</h1><a href="#assets">Manage pictures →</a></div>
       <p>Teach an image model your look with pictures and short descriptions, then use it for new scenes.</p>
@@ -199,12 +212,13 @@ export async function training({ paint, note, runner, handle, signal, samples, i
       </div>
       <div class="oc-actions">
         <label>Base model<select ?disabled=${busy} @change=${(e) => edit({base:e.target.value})}>
+          <option value="ai-toolkit" ?selected=${draft.base === 'ai-toolkit'}>Z-Image · AI Toolkit on Linux</option>
           <option value="fal" ?selected=${draft.base === 'fal'}>FLUX · fal key and payment</option>
           <option value="local" ?selected=${draft.base === 'local'}>Z-Image · This Mac</option>
         </select></label>
         <label>Trigger word<input name="trigger" ?disabled=${busy} .value=${draft.trigger} maxlength="32" @input=${(e) => edit({trigger:e.target.value})}></label>
       </div>
-      ${draft.base === 'local' ? local.controls(draft) : html`<form class="oc-panel oc-form" @submit=${perform}>
+      ${local ? keyed(draft.base, local.controls(draft)) : html`<form class="oc-panel oc-form" @submit=${perform}>
         <h3>FLUX · Paid training on fal</h3>
         <p>Use <a href="https://github.com/imagine-art/OpenFal#provider-keys" target="_blank" rel="noreferrer">your own fal key ↗</a> to upload 3–30 pictures and captions, up to 10 MB total. The cost depends on the training steps.</p>
         <small>${draft.mode === 'style' ? 'Style training uses the trigger word. Choose Subject to use the individual captions during training.' :
@@ -247,15 +261,12 @@ export async function training({ paint, note, runner, handle, signal, samples, i
           <button type="button" @click=${useWeights}>Use style in FLUX Playground</button>
         </div>` : nothing}
       </form>`}`)
-    if (previousBase !== draft.base) {
-      previousBase = draft.base
-      if (draft.base === 'local') {
-        stopPolling()
-        if (runner.status) local.inspect()
-      } else local.clear()
-    }
-    if (draft.base === 'local') local.plot().catch(() => note('Could not draw the loss chart. Refresh this job.'))
+    if (changed && runner.status) local?.inspect()
+    local?.plot().catch(() => note('Could not draw the loss chart. Refresh this job.'))
   }
-  document.querySelector('body > dialog')?.addEventListener('close', show, {signal})
+  document.querySelector('body > dialog')?.addEventListener('close', () => {
+    show()
+    if (runner.status) local?.inspect()
+  }, {signal})
   show()
 }
