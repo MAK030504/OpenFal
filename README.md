@@ -43,7 +43,7 @@
 | **Connect a prompt, model and output** | **Take an endpoint into your own app** |
 | [![Workflow canvas with three connected nodes](docs/screens/preview/workflows-1440.jpg)](docs/creator-workflows.md) | [![API guide with a first request, queue and schema navigation](docs/screens/preview/detail-fal-ai-2Fflux-2Fschnell-api-1440.jpg)](docs/model-modules.md) |
 
-[Browse all 120 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
+[Browse all 121 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
 
 ## Quick start
 
@@ -71,6 +71,13 @@ Open **Products → Free tools** to remove a portrait background, enlarge a pict
 **Run a film workflow without a key.** Open [Caption film](https://imagine-art.github.io/OpenFal/#workflows/clip) and select **Run workflow**. The first prompt paints the backdrop in your browser. The second supplies a caption for each scene. Change the text, choose **Run changes** and download the result. On a phone, edit full-size steps and select each input without dragging tiny ports.
 
 [![A landscape renderer and a script feed the caption video encoder and video output](docs/screens/preview/workflows-clip-1440.jpg)](docs/creator-workflows.md#build-a-video-workflow)
+
+**Make a still and two video sizes with one GPU job.** [Alpine postcard](https://imagine-art.github.io/OpenFal/#workflows/postcard) draws a seeded landscape in the browser, sharpens it with the local [Real-ESRGAN model](runtime/README.md) and returns a downloadable photo and caption video. Change **Shape** to 9:16 and press **Run changes**. The upscaled image is reused. No GPU available? Change **Upscale** from **GPU 2×** to **2×** for browser resizing.
+
+<p align="center">
+  <a href="https://imagine-art.github.io/OpenFal/#workflows/postcard"><img src="docs/examples/postcard-wide.jpg" width="64%" alt="Landscape frame of the exported postcard"></a>
+  <a href="https://imagine-art.github.io/OpenFal/#workflows/postcard"><img src="docs/examples/postcard-tall.jpg" width="20%" alt="Second caption in the portrait export"></a>
+</p>
 
 **Turn a script into a clip on your device.** Open **Free tools → Text to Video**, write one line per scene, then choose **Make a caption video in your browser**. Add photos or use a graphic backdrop. Export a silent MP4 or WebM with no key or model download. For generated video, [choose local LTX, an interactive Google Colab notebook or a hosted model](docs/creator-workflows.md#make-a-video). The local path checks your ComfyUI installation before sending any frames.
 

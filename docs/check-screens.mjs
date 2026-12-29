@@ -78,6 +78,7 @@ try {
             .catch(() => issues.push([route, 'Missing ' + selector]))
         if (route.startsWith('#workflows/')) {
           const expected = {
+            postcard: 'upscale',
             clip: 'clip',
             remix: 'falEdit',
             localEdit: 'localEdit',

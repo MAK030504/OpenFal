@@ -2,7 +2,7 @@
 
 ## Workflow views
 
-Open `#workflows` for the canvas or full-size phone steps. [Video workflows](creator-workflows.md#build-a-video-workflow) covers `#workflows/clip` (local caption encoding), `#workflows/movie` (hosted animation), `#workflows/ltx` (local video), `#workflows/remix` (hosted editing) and `#workflows/localEdit` (local editing). The toolbar saves, imports and exports the graph. Output nodes show the rendered file. The execution log reports failed, skipped and reused nodes.
+Open `#workflows` for the canvas or full-size phone steps. [Video workflows](creator-workflows.md#build-a-video-workflow) covers `#workflows/postcard` (shared photo and video output), `#workflows/clip` (local caption encoding), `#workflows/movie` (hosted animation), `#workflows/ltx` (local video), `#workflows/remix` (hosted editing) and `#workflows/localEdit` (local editing). The toolbar saves, imports and exports the graph. Output nodes show the rendered file. The execution log reports failed, skipped and reused nodes.
 
 
 [Public layout measurements, controls and outstanding routes](public-screen-inventory.md)

@@ -4,7 +4,8 @@ import { plan, readGraph, template, mediaTemplates } from '../web/src/workflows/
 import { schedule, execute } from '../web/src/workflows/execute.js'
 
 test('typed video and image graphs reject malformed ports and invalid duration', () => {
-  for (const key of Object.keys(mediaTemplates)) assert.equal(plan(readGraph(template(key))).length, 5)
+  for (const key of Object.keys(mediaTemplates))
+    assert.equal(plan(readGraph(template(key))).length, key === 'postcard' ? 7 : 5)
   const g = template('ltx')
   g.edges.push([1, 4, 3])
   assert.throws(() => plan(readGraph(g)), /Incompatible/)

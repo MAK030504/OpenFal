@@ -2,7 +2,7 @@
 
 ## 29 December 2026
 
-The [static build review](local-screen-check.md) now covers 120 routes and filter states. The current build passed 45 Playwright cases, 17 module tests and 36 runner tests. See [creator workflows](creator-workflows.md) for setup and data retention. The older measurements below remain as the baseline.
+The [static build review](local-screen-check.md) now covers 121 routes and filter states. The current build passed 46 Playwright cases, 17 module tests and 36 runner tests. See [creator workflows](creator-workflows.md) for setup and data retention. The older measurements below remain as the baseline.
 
 | Area | Verified | Limit |
 |---|---|---|
@@ -13,6 +13,7 @@ The [static build review](local-screen-check.md) now covers 120 routes and filte
 | [Image Upscaler](https://fal.ai/tools/image-upscaler) | Real inference from the browser UI with one 256 × 164 test image. ONNX returned 768 × 492. The paired local ComfyUI on Apple MPS loaded Real-ESRGAN and returned 512 × 328. A direct portrait check returned 288 × 360 from 144 × 180. | The browser model processes luminance tiles. The local model enlarges RGB. These runs do not test text-to-image diffusion. |
 | [Model](https://fal.ai/models/fal-ai/flux/schnell) | Overview, inputs and outputs, related model handoff, result focus and accurate queued result schema. | The initial media is a labeled catalog thumbnail. Paid delivery and pricing responses were simulated. |
 | [Sandbox](https://fal.ai/sandbox) | Model directory and Playground handoffs, seed changes, saved comparisons, export, deletion, fal estimate and independent paid confirmation. | The API test intercepted queue and cost responses. Hosted model coverage varies by schema. |
+| [Alpine postcard](https://imagine-art.github.io/OpenFal/#workflows/postcard) | A 390 px touch session in Chrome used the local paired runner on Apple Silicon. One Real-ESRGAN request returned a 1536 × 1024 still. The browser encoded a six-second [landscape](examples/postcard-wide.jpg) MP4. Changing the shape and running changes reused five nodes and returned a [portrait](examples/postcard-tall.jpg) clip without another GPU request. | Landscape Studio draws a procedural image. Only the 2× enhancement runs on the GPU. |
 | [Video workflows](creator-workflows.md#build-a-video-workflow) | Encoded a six-second 1280 × 720 MP4, switched to a four-second 720 × 1280 WebM and reused three upstream nodes. Rewired a phone step, switched orientation and replayed all five cached nodes. Checked three default endpoints against published input schemas. | Hosted execution and missing weights used intercepted responses. No provider charges or LTX rendering. |
 | Workflows | Two output formats from one branch, import validation, editing a result and reuse of a paid step when only its downstream grade changed. | Local graph format. No signed-in comparison. |
 | Compute | Real ComfyUI on Apple Silicon completed a 128 × 96 PNG test in 0.26 seconds through the browser and runner. The direct CLI check also passed. | The fixed graph uses built-in image nodes. No diffusion checkpoint was present. |

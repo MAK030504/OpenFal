@@ -67,6 +67,7 @@ On narrow screens, steps open at full size. Select a source under **Text from**,
 
 | Starting point | Inputs and execution |
 |---|---|
+| [Alpine postcard](https://imagine-art.github.io/OpenFal/#workflows/postcard) | Pair ComfyUI with Real-ESRGAN installed, or select the browser **2×** preset. This [seven-node example](../web/src/workflows/alpine-postcard.json) uses one enhanced landscape in both a still image and a caption video. Change the shape on **Caption clip** and run changes to reuse the image. |
 | [Local edit](https://imagine-art.github.io/OpenFal/#workflows/localEdit) | Choose an installed ComfyUI checkpoint and pair the runner. Supply a prompt and one image up to 8 MiB. |
 | [Local video](https://imagine-art.github.io/OpenFal/#workflows/ltx) | Pair a ComfyUI installation with the [LTX files](#make-a-video). Supply text alone or one or two frames up to 4 MiB each. Connect the first frame before the last one. The runner checks the model inventory before any frame upload. |
 | [Hosted image edit](https://imagine-art.github.io/OpenFal/#workflows/remix) and [image to video](https://imagine-art.github.io/OpenFal/#workflows/movie) | Set the fal key on the runner. Review the selected model, prompt and connected image. The confirmation covers the listed requests. Each reference has a 10 MiB limit. Endpoint schemas vary. Use Playground for additional required parameters. |

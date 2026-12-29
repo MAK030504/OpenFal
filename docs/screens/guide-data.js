@@ -469,6 +469,12 @@ globalThis.screenGuide = [
   ],
   [
     "OpenFal",
+    "#workflows/postcard",
+    "preview/workflows-postcard-1440.jpg",
+    "preview/workflows-postcard-390.jpg"
+  ],
+  [
+    "OpenFal",
     "#workflows/remix",
     "preview/workflows-remix-1440.jpg",
     "preview/workflows-remix-390.jpg"

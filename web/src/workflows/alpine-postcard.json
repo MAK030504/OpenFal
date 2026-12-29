@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "name": "Alpine postcard",
+  "nodes": [
+    {
+      "id": 1,
+      "type": "prompt",
+      "x": 20,
+      "y": 260,
+      "prompt": "A mountain lake at sunrise, soft pink skies"
+    },
+    {
+      "id": 2,
+      "type": "browser",
+      "x": 315,
+      "y": 260,
+      "seed": 500
+    },
+    {
+      "id": 3,
+      "type": "prompt",
+      "x": 610,
+      "y": 36,
+      "prompt": "A day above the clouds\nFirst light on the lake"
+    },
+    {
+      "id": 6,
+      "type": "upscale",
+      "model": "GPU 2×",
+      "x": 610,
+      "y": 260
+    },
+    {
+      "id": 4,
+      "type": "clip",
+      "x": 905,
+      "y": 128,
+      "model": ""
+    },
+    {
+      "id": 7,
+      "type": "output",
+      "x": 905,
+      "y": 518
+    },
+    {
+      "id": 5,
+      "type": "videoOutput",
+      "x": 1200,
+      "y": 128
+    }
+  ],
+  "edges": [
+    [
+      1,
+      2
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      2,
+      6
+    ],
+    [
+      6,
+      4,
+      2
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      4,
+      5
+    ]
+  ]
+}

@@ -1,3 +1,4 @@
+import postcard from './alpine-postcard.json' with { type: 'json' }
 // Persist only typed data. Never hydrate Drawflow's HTML from a file.
 export const kinds = {
   prompt: { title: 'Prompt', out: 'text' },
@@ -59,6 +60,7 @@ export const presets = {
 }
 
 export const mediaTemplates = {
+  postcard: [postcard.name],
   clip: ['Caption film', 'clip', 'A ridge in the morning light\nOne quiet moment'],
   movie: ['Image to video · fal', 'falAnimate', 'A slow move forward. Mist rises from the lake.'],
   ltx: ['Animate locally · LTX', 'ltx', 'A slow move forward. Mist rises from the lake.'],
@@ -87,6 +89,7 @@ function storyboard(key) {
   }
 }
 export function template(key) {
+  if (key === 'postcard') return structuredClone(postcard)
   if (Object.hasOwn(mediaTemplates, key)) return storyboard(key)
   if (key === 'variants')
     return {

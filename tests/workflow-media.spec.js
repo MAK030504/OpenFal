@@ -168,3 +168,18 @@ test('leaving the graph while a schema loads prevents a later paid submission', 
   await expect(root.getByRole('status', { includeHidden: true })).toContainText('Stopped')
   expect(calls).toHaveLength(0)
 })
+test('Alpine postcard needs a paired GPU and can switch to browser resizing', async ({ page }) => {
+  await page.goto('/#workflows/postcard')
+  const root = page.locator('#workflows')
+  await root.locator('[data-run]').click()
+  await expect(page.locator('#token')).toBeVisible()
+  await page.locator('#close').click()
+  await root.getByLabel('Upscale preset').selectOption('2')
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('Completed · 2 outputs', { timeout: 15000 })
+  await expect.poll(() => root.locator('video').evaluate((v) => Math.round(v.duration))).toBe(6)
+  const still = root.locator('.output img')
+  await expect
+    .poll(() => still.evaluate((img) => [img.naturalWidth, img.naturalHeight]))
+    .toEqual([1536, 1024])
+})
