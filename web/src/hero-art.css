@@ -400,7 +400,13 @@ body.home #home .collage .fal-image:nth-child(1) { background-image: url('/studi
 body.home #home .collage .fal-image:nth-child(2) { background-image: url('/studio-art/night-crossing.jpg'); }
 body.home #home .collage .fal-image:nth-child(3) { background-image: url('/studio-art/cover.jpg'); }
 @media (min-width: 681px) {
-  body.home #home .welcome { transform: translateY(-5px); }
+  /* A fallback serif can wrap the description onto another line. Anchor the
+     heading independently of the height of the text and controls below it. */
+  body.home #home .welcome {
+    align-self: flex-start;
+    top: calc(50% - 150px);
+    transform: none;
+  }
 }
 @media (max-width: 680px) {
   body.home #home { min-height: 700px; }

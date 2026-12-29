@@ -35,7 +35,7 @@
   height: 404px;
   background:
     center/cover
-      url(https://cdn.prod.website-files.com/6a72ef21c470312422dea9b3/6b19a736f8f79640f89e0dda_mcp-hero-peony-bloom-poster.jpg),
+      url('/studio-art/violet-gate.jpg'),
     linear-gradient(#244679, #c5d4dd);
 }
 .mc-poster i {
@@ -68,7 +68,7 @@
   left: -31%;
   background:
     center/cover
-      url(https://cdn.prod.website-files.com/6a72ef21c470312422dea9b3/6b12042c2b3ffb3bb7c6dec3_fal-mcp-final-heroInset.png),
+      url('/studio-art/retro-3d.jpg'),
     linear-gradient(#de957e, #f98081);
 }
 .mc-poster b {
