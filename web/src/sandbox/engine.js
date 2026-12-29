@@ -1,3 +1,5 @@
+import { modelOptions } from './controls.js'
+import { displayName } from '../model-choice.js'
 import { compatibleFields, fieldSpec, validateInput } from '../models/schema.js'
 
 export const modes = {
@@ -36,7 +38,7 @@ export function choicesFor(category, status, catalog) {
       ...checkpoints.map((model) => ({
         id: 'comfyui:' + model,
         provider: 'comfyui',
-        title: model || 'Connect a checkpoint',
+        title: model ? displayName(model) : 'Best for this computer',
         category,
         model,
       })),
@@ -47,13 +49,13 @@ export function choicesFor(category, status, catalog) {
   return choices
 }
 export function isPaid(item) {
-  return !['browser', 'comfyui'].includes(item.provider)
+  return !['browser', 'comfyui', 'deployment'].includes(item.provider)
 }
-export function parameters(schema, { prompt, ratio, seed, images, mode }) {
+export function parameters(schema, { prompt, ratio, seed, images, mode, options }) {
   const props = schema.properties || {}
   if (!Object.hasOwn(props, 'prompt')) throw Error('This endpoint has a custom input. Open its Playground.')
   const [width, height] = ratios[ratio]
-  const input = { prompt }
+  const input = { prompt, ...modelOptions(schema, options) }
   if (props.seed) Object.assign(input, compatibleFields(schema, { seed }))
   const warnings = []
   if (props.aspect_ratio && compatibleFields(schema, { aspect_ratio: ratio }).aspect_ratio)
@@ -139,7 +141,7 @@ export function comparisonEngine({
     if (item.category !== mode) throw Error('Select a model for this task.')
     if (item.provider === 'fal') {
       const { input: s } = await schema.load(item.id)
-      return { ...parameters(s, config), item }
+      return { ...parameters(s, { ...config, options: config.settings?.[item.id] }), item }
     }
     if (['replicate', 'imagineart'].includes(item.provider))
       return {
@@ -147,6 +149,12 @@ export function comparisonEngine({
         input: { provider: item.provider, prompt },
         warnings: ['Provider default size and seed'],
       }
+    if (item.provider === 'deployment') {
+      if (!runner.status || !/^[a-z][a-z0-9-]{0,47}$/.test(item.model) || mode !== 'text-to-image')
+        throw Error('Reconnect your computer and choose the endpoint again.')
+      if (prompt.length > 1500) throw Error('Use at most 1,500 characters with a local endpoint.')
+      return { item, input: { prompt, seed }, warnings: ['Uses the endpoint’s image size'] }
+    }
     if (!['browser', 'comfyui'].includes(item.provider)) throw Error('Unknown provider.')
     const [width, height] = ratios[ratio]
     const input = { provider: item.provider, prompt, width, height, seed }
@@ -157,13 +165,33 @@ export function comparisonEngine({
       if (mode === 'image-to-image') {
         if (images.length !== 1) throw Error('ComfyUI uses one image at a time.')
         input.image = images[0]
-        input.strength = 0.65
+        const amount = config.settings?.[item.id]?.strength ?? 0.65
+        if (!Number.isFinite(amount) || amount < 0.05 || amount > 1)
+          throw Error('Set redraw strength between 0.05 and 1.')
+        input.strength = amount
       }
     }
     return { item, input, warnings: [] }
   }
   async function execute({ item, input }, onUpdate, stopped) {
     if (item.provider === 'browser') return runner.render(input)
+    if (item.provider === 'deployment') {
+      if (stopped()) throw Error('Stopped before submission.')
+      const { id } = await runner.control({ action: 'submit', name: item.model, input })
+      onUpdate({ state: 'Waiting on this computer', localId: id })
+      for (let n = 0; n < 1800; n++) {
+        const job = await runner.control({ action: 'result', id })
+        if (job.status === 'completed') return mediaUrl({ image: job.image })
+        if (!['queued', 'running'].includes(job.status)) throw Error(job.error || job.status)
+        if (stopped()) {
+          if (job.status === 'queued') await runner.control({ action: 'cancel', id }).catch(() => {})
+          throw Error('Tracking stopped. Check your local queue.')
+        }
+        onUpdate({ state: job.status === 'running' ? 'Rendering on this computer' : 'Queued locally' })
+        await sleep()
+      }
+      throw Error('Check your local queue before starting another run.')
+    }
     if (item.provider !== 'fal') return (await runner.generate(input)).image
     const id = await operations.submit(item.id, input)
     onUpdate({ requestId: id, state: 'Queued' })

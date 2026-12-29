@@ -50,7 +50,7 @@
     transform: translateX(12px);
   }
   .sb-notice {
-    min-height: 38px;
+    min-height: 36px;
     justify-content: center;
     padding: 6px 12px;
     background: #f4f4f4;
@@ -65,7 +65,7 @@
   #comparison {
     display: block;
     min-height: 55vh;
-    padding: 16px 0 32px;
+    padding: 14px 0 32px;
   }
   .sb-round {
     display: grid;
@@ -278,14 +278,14 @@
     min-height: 32px;
   }
   #composer summary {
-    min-width: 132px;
+    min-width: 140px;
     display: flex;
     align-items: center;
     justify-content: center;
   }
   #sb-ratio,
   .sb-picks label,
-  .sb-submit button {
+  #sb-count {
     margin-left: auto !important;
   }
   .sb-picks {
@@ -448,6 +448,249 @@
     margin-inline: -12px;
   }
 }
-#sandbox {
+main > #sandbox {
   margin-top: 0;
+  padding-top: 0;
+}
+#sandbox .sb-notice[hidden] {
+  display: none;
+}
+#sandbox .sb-notice {
+  position: relative;
+  padding-inline: 34px;
+}
+#sandbox .sb-notice button {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  font-size: 16px;
+  padding: 4px 8px;
+}
+#sandbox .sb-collapse {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+}
+#sandbox .sb-panel.folded #sb-options {
+  display: none;
+}
+#sandbox .sb-frame .sb-quick {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#sandbox .sb-tile:is(:hover, :focus-within) .sb-quick {
+  opacity: 1;
+}
+#sandbox #comparison .sb-quick button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: white;
+  color: #191919;
+  border: 1px solid #cfcfcf;
+  border-radius: 5px;
+  font-size: 17px;
+  padding: 0;
+}
+#sandbox #comparison .sb-quick button:hover {
+  background: #eee7ff;
+}
+#sandbox .sb-panel #sb-options {
+  font-size: 12px;
+  color: #555;
+  padding: 2px 8px;
+  background: transparent;
+}
+#sandbox .sb-config {
+  border: 1px solid #ddd;
+  width: min(480px, 94vw);
+  padding: 22px;
+  max-height: 82dvh;
+  overflow: auto;
+  margin: auto;
+  color: #222;
+  background: #fff;
+  border-radius: 14px;
+}
+#sandbox .sb-config::backdrop {
+  background: #10101766;
+}
+#sandbox .sb-config form {
+  display: block;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+}
+#sandbox .sb-config h2 {
+  font-size: 20px;
+  margin-bottom: 6px;
+}
+#sandbox .sb-config p {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #494949;
+}
+#sandbox .sb-config p[role='alert'] {
+  color: #921f21;
+}
+#sandbox .sb-config fieldset {
+  margin: 14px 0;
+  border: 1px solid #e0e0e4;
+  border-radius: 8px;
+  padding: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#sandbox .sb-config legend {
+  font-weight: 600;
+  max-width: 100%;
+}
+#sandbox .sb-config label {
+  display: block;
+  margin: 10px 0;
+  font-size: 13px;
+}
+#sandbox .sb-config form > div {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+#sandbox .sb-config :is(select, input) {
+  display: block;
+  padding: 9px;
+  width: 100%;
+  margin-top: 4px;
+}
+#sandbox .sb-actions,
+.sb-feedback {
+  flex-wrap: wrap;
+}
+@media (min-width: 961px) {
+  #sandbox .sb-details {
+    min-height: 24px;
+    padding-block: 0;
+  }
+  #sandbox .sb-details button {
+    height: 22px;
+    padding: 1px 8px;
+  }
+  #sandbox .sb-notice button {
+    width: 32px;
+    height: 32px;
+  }
+  #sandbox .sb-frame .sb-quick {
+    top: 4px;
+    right: 4px;
+  }
+  #sandbox #comparison .sb-quick button {
+    width: 20px;
+    height: 20px;
+    font-size: 14px;
+  }
+  #sandbox #composer .sb-submit button {
+    width: 112px;
+  }
+  #sandbox #composer #sb-ratio {
+    width: 81px;
+  }
+  #sandbox #composer #sb-mode {
+    width: 135px;
+  }
+
+  body:has(#sandbox:not([hidden])) #market-links > a[href^='#']:not(.catalog-nav) {
+    display: none;
+  }
+  body:has(#sandbox:not([hidden])) #market-links > .catalog-nav {
+    display: flex;
+  }
+  body:has(#sandbox:not([hidden])) header #market-links {
+    margin-right: auto;
+  }
+}
+@media (hover: none), (max-width: 700px) {
+  #sandbox .sb-frame .sb-quick {
+    opacity: 1;
+  }
+  #sandbox #comparison .sb-quick button {
+    min-height: 32px;
+    min-width: 32px;
+  }
+}
+
+#sandbox #composer .sb-submit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px 112px;
+  gap: 8px;
+}
+#sandbox #composer #sb-count {
+  width: 64px;
+}
+#sandbox #composer .sb-submit button {
+  width: 100%;
+  padding-inline: 4px;
+}
+#sandbox .sb-frame .sb-quick {
+  top: 6px;
+  right: 3px;
+}
+#sandbox .sb-notice button {
+  margin: 0;
+}
+@media (max-width: 730px) {
+  main > #sandbox {
+    padding-inline: 4px;
+  }
+  #sandbox .sb-notice {
+    margin-inline: -16px;
+    min-height: 81px;
+    align-content: center;
+  }
+  #sandbox .sb-notice a {
+    font-size: 12px;
+  }
+  #sandbox #comparison {
+    padding-top: 16px;
+  }
+  #sandbox .sb-panel {
+    bottom: 16px;
+  }
+  #sandbox .sb-collapse button {
+    height: 28px;
+  }
+  #sandbox #composer .sb-submit {
+    grid-template-columns: minmax(0, 1fr) 64px 96px;
+  }
+  #sandbox #charges {
+    font-size: 11px;
+    line-height: 15px;
+    overflow-wrap: anywhere;
+  }
+  #sandbox .sb-round aside {
+    order: 2;
+  }
+  #sandbox #composer #sb-mode {
+    width: min(131px, 45%);
+  }
+  #sandbox #composer #sb-ratio {
+    width: 81px;
+  }
+  #sandbox #composer summary {
+    min-width: min(140px, 36vw);
+  }
+  #sandbox #composer textarea {
+    min-height: 48px;
+  }
+  #sandbox .sb-picks {
+    padding: 10px 0;
+  }
 }

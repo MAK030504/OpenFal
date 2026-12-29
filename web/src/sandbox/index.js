@@ -1,3 +1,5 @@
+import { settings } from './controls.js'
+import { download } from '../console/store.js'
 import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
 import { comparisonEngine, choicesFor, isPaid, modes, ratios } from './engine.js'
@@ -26,10 +28,10 @@ export function mountSandbox(
 ) {
   root.innerHTML = `
   <div class="sb-top"><h1>Sandbox</h1><label>Show Metadata <input id="meta" type="checkbox" checked></label></div>
-  <div class="sb-notice"><span>Browser previews run on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a></div>
+  <div class="sb-notice"><span>Browser previews run on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a><button aria-label="Dismiss breakdown" type="button">×</button></div>
   <div id="comparison"></div>
   <div class="sb-panel">
-  <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button></div>
+  <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button><button type="button" id="sb-options">Model settings</button></div>
   <form id="composer">
     <div class="sb-input">
     <textarea required aria-label="Shared prompt" placeholder="Describe what you want to make" rows="2" maxlength="2000"></textarea>
@@ -39,13 +41,13 @@ export function mountSandbox(
     <select id="sb-ratio" aria-label="Aspect ratio"></select></div></div>
     <div class="sb-line sb-picks"><details><summary>Models</summary><div class="sb-menu"><input aria-label="Find model" type="search" placeholder="Search models and providers"><div id="compareModels"></div></div></details>
     <label>Seed<input type="number" aria-label="Seed" min="0" max="2147483644" value="42" required></label>
-    <select aria-label="Runs per model" id="sb-count"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select>
     </div>
-    <div class="sb-line sb-submit"><span id="charges"></span><button class="primary">Run　⌘ ↵</button></div>
+    <div class="sb-line sb-submit"><span id="charges"></span><select aria-label="Runs per model" id="sb-count"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select><button class="primary">Run　⌘ ↵</button></div>
   </form>
   <div class="sb-feedback"><button type="button" id="sb-price" hidden>Estimate cost</button><button type="button" id="sb-stop" hidden>Stop remaining runs</button><span role="status"></span></div>
   </div>`
   const $ = (s) => root.querySelector(s)
+  $('.sb-notice button').onclick = () => ($('.sb-notice').hidden = true)
   const mode = $('#sb-mode'),
     ratio = $('#sb-ratio'),
     count = $('#sb-count'),
@@ -76,6 +78,8 @@ export function mountSandbox(
     })),
   }
   let catalog = [],
+    endpoints = [],
+    adjustments = {},
     selected = new Set(['browser']),
     images = [],
     rounds = [],
@@ -83,7 +87,34 @@ export function mountSandbox(
     stopped = false,
     reading = false,
     quote
-  const all = () => choicesFor(mode.value, runner.status, catalog)
+  const all = () => [
+    ...choicesFor(mode.value, runner.status, catalog),
+    ...(runner.status && mode.value === 'text-to-image' ? endpoints : []),
+  ]
+  let lookup = 0
+  async function localOptions() {
+    const ticket = ++lookup
+    if (!runner.status || !runner.control || mode.value !== 'text-to-image') return
+    try {
+      const { apps } = await runner.control({ action: 'summary' })
+      if (ticket !== lookup || !runner.status) return
+      endpoints = apps
+        .filter((app) => !app.paused)
+        .map((app) => ({
+          id: 'deployment:' + app.name,
+          title: app.name + ' · v' + app.rev,
+          provider: 'deployment',
+          model: app.name,
+          category: 'text-to-image',
+        }))
+      showChoices()
+    } catch {
+      if (ticket === lookup) {
+        endpoints = []
+        showChoices()
+      }
+    }
+  }
   const picks = () => all().filter((x) => selected.has(x.id))
   const clearPrice = () => {
     quote = undefined
@@ -91,24 +122,28 @@ export function mountSandbox(
   }
   function update() {
     const chosen = picks(),
-      q = chosen.length,
+      q = selected.size,
+      missing = q - chosen.length,
       n = q * Number(count.value)
     $('summary').textContent = q + ' model' + (q === 1 ? '' : 's') + '　⌄'
     const paid = chosen.filter(isPaid).length * Number(count.value)
     $('summary').title = chosen.map(modelName).join(', ')
-    $('#sb-price').hidden = !chosen.some((x) => x.provider === 'fal') || busy
-    $('#charges').textContent = q
-      ? count.value +
-        '× on ' +
-        q +
-        ' model' +
-        (q === 1 ? '' : 's') +
-        ' · ' +
-        (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
-      : 'Choose models'
-    $('#composer button').disabled = busy || reading || !q || n > 16
+    $('#sb-price').hidden = !!missing || !chosen.some((x) => x.provider === 'fal') || busy
+    $('#charges').textContent = missing
+      ? 'Reconnect or remove ' + missing + ' unavailable choice' + (missing === 1 ? '' : 's')
+      : q
+        ? count.value +
+          '× on ' +
+          q +
+          ' model' +
+          (q === 1 ? '' : 's') +
+          ' · ' +
+          (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
+        : 'Choose models'
+    $('#composer button').disabled = busy || reading || !q || !!missing || n > 16
     $('.sb-attach').hidden = !mode.value.startsWith('image-')
-    $('.sb-picks label').hidden = !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
+    $('#sb-options').disabled = busy || !q || !!missing
+    $('.sb-picks > label').hidden = !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
     $('#sb-stop').hidden = !busy
     for (const input of $('#composer').querySelectorAll('textarea,input,select')) input.disabled = busy
   }
@@ -119,7 +154,13 @@ export function mountSandbox(
       if (model) selected.add('comfyui:' + model)
     }
     const q = find.value.trim().toLowerCase()
-    const items = all().filter((x) => [x.title, x.id, x.provider].join(' ').toLowerCase().includes(q))
+    const options = all()
+    for (const id of selected) {
+      if (!options.some((x) => x.id === id)) {
+        options.push({ id, title: id.replace(/^deployment:|^comfyui:/, ''), provider: 'unavailable' })
+      }
+    }
+    const items = options.filter((x) => [x.title, x.id, x.provider].join(' ').toLowerCase().includes(q))
     items.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
     if (!$('details').open) {
       update()
@@ -143,11 +184,18 @@ export function mountSandbox(
                       }
                       e.target.checked ? selected.add(x.id) : selected.delete(x.id)
                       clearPrice()
-                      update()
+                      if (x.provider === 'unavailable') showChoices()
+                      else update()
                     }}
                   />
-                  <span>${x.title}<small>${x.provider === 'fal' ? x.id : x.provider}</small></span>
-                  <small>${isPaid(x) ? 'Paid' : x.provider === 'browser' ? 'Browser' : 'GPU'}</small></label
+                  <span
+                    >${x.title}<small
+                      >${x.provider === 'fal' ? x.id : x.provider === 'deployment' ? 'On this computer' : x.provider}</small
+                    ></span
+                  >
+                  <small
+                    >${x.provider === 'unavailable' ? 'Remove' : isPaid(x) ? 'Paid' : x.provider === 'browser' ? 'Browser' : x.provider === 'deployment' ? 'My endpoint' : 'GPU'}</small
+                  ></label
                 >`,
             )
           : 'No matching models.'
@@ -192,6 +240,7 @@ export function mountSandbox(
     find.value = ''
     images = []
     showImages()
+    adjustments = {}
     selected = new Set(
       all()
         .filter((x) => x.provider === 'browser' || x.provider === 'fal')
@@ -204,6 +253,7 @@ export function mountSandbox(
   find.oninput = showChoices
   $('details').ontoggle = () => {
     if ($('details').open) {
+      void localOptions()
       showChoices()
       find.focus()
     }
@@ -218,6 +268,21 @@ export function mountSandbox(
     }
   })
   $('#meta').onchange = () => root.classList.toggle('sb-clean', !$('#meta').checked)
+  $('#sb-options').onclick = () => {
+    const items = picks()
+    if (busy || !items.length) return
+    settings(root, {
+      items,
+      schema: modules.schema,
+      mode: mode.value,
+      values: adjustments,
+      apply: (next) => {
+        adjustments = next
+        clearPrice()
+        notice('Model settings updated.')
+      },
+    }).catch(() => notice('Could not open settings. Reopen Sandbox.'))
+  }
   $('#sb-stop').onclick = () => {
     stopped = true
     notice('Stopping. Already submitted work may finish and incur charges. Check Queue.')
@@ -257,13 +322,62 @@ export function mountSandbox(
     seed.value = round.seed
     images = [...(round.images || [])]
     count.value = String(round.repeat || 1)
+    adjustments = structuredClone(round.settings || {})
     selected = new Set(round.ids || ['browser'])
+    if ([...selected].some((id) => id.startsWith('deployment:'))) void localOptions()
     find.value = ''
     clearPrice()
     showImages()
     showChoices()
     toggle(true)
     prompt.focus()
+  }
+  async function useInput(tile) {
+    if (reading || busy) return
+    reading = true
+    update()
+    try {
+      const { readResult } = await import('./gallery.js')
+      const blob = await readResult(tile.url, 8 * 1024 * 1024)
+      if (!blob.type.startsWith('image/')) throw Error('Choose a picture for image editing.')
+      const src = await readImage(blob)
+      mode.value = 'image-to-image'
+      images = [src]
+      adjustments = {}
+      find.value = ''
+      const local = readyName(runner.status)
+      selected = new Set(local ? ['comfyui:' + local] : [])
+      clearPrice()
+      showImages()
+      showChoices()
+      toggle(true)
+      prompt.focus()
+      notice(
+        local
+          ? 'Describe the change and run the image edit.'
+          : 'Choose an editing model and describe your change.',
+      )
+    } catch (e) {
+      notice(e.message)
+    } finally {
+      reading = false
+      update()
+    }
+  }
+  async function gallery(round) {
+    if (
+      !confirm(
+        'Save finished media, prompts and model settings to a ZIP on this device? Review these files before sharing.',
+      )
+    )
+      return
+    try {
+      const { packageGallery } = await import('./gallery.js')
+      download(await packageGallery(round), 'openfal-comparison.zip')
+      notice('Extract the ZIP and open index.html to view your comparison.')
+    } catch (e) {
+      notice(e.message)
+    }
   }
   async function edit(tile) {
     try {
@@ -287,6 +401,27 @@ export function mountSandbox(
         <div class="sb-frame" style=${'aspect-ratio:' + round.ratio.replace(':', '/')}>
           ${tile.url ? (round.mode.endsWith('video') ? html`<video controls preload="metadata" src=${tile.url}></video>` : html`<img alt=${tile.label} src=${tile.url} />`) : html`<p>${tile.state}</p>`}
           <b>${tile.label}</b>
+          ${
+            tile.url
+              ? html`<div class="sb-quick">
+                  ${!round.mode.endsWith('video') ? html`<button title="Use as input" aria-label="Use as input" ?disabled=${busy} @click=${() => useInput(tile)}>↙</button>` : nothing}
+                  <button
+                    aria-label="Download original"
+                    title="Download original"
+                    @click=${async () => {
+                      try {
+                        const { saveResult } = await import('./gallery.js')
+                        await saveResult(tile)
+                      } catch (e) {
+                        notice(e.message)
+                      }
+                    }}
+                  >
+                    ↓
+                  </button>
+                </div>`
+              : nothing
+          }
         </div>
         <div class="sb-details">
           <span
@@ -302,7 +437,7 @@ export function mountSandbox(
                     href=${tile.url}
                     target="_blank"
                     rel="noreferrer"
-                    download=${tile.url.startsWith('data:') ? 'result.png' : nothing}
+                    download=${tile.url.startsWith('data:') ? 'result.' + tile.url.slice(5, tile.url.indexOf(';')).split('/').pop().replace('jpeg', 'jpg') : nothing}
                     >${tile.url.startsWith('data:') ? 'Download' : 'Open ↗'}</a
                   >
                   ${!round.mode.endsWith('video') ? html`<button @click=${() => edit(tile)}>Edit</button>` : nothing}`
@@ -336,8 +471,11 @@ export function mountSandbox(
               </p>
               <div class="sb-actions">
                 <button @click=${() => reuse(round)}>Reuse</button>
+                <button ?disabled=${busy || !round.results.some((x) => x.url)} @click=${() => gallery(round)}>
+                  Save gallery
+                </button>
                 <button
-                  @click=${() => exportJSON({ prompt: round.prompt, mode: round.mode, ratio: round.ratio, seed: round.seed, models: round.ids || ['browser'], results: round.results.map(({ url, ...entry }) => entry) }, 'comparison')}
+                  @click=${() => exportJSON({ prompt: round.prompt, mode: round.mode, ratio: round.ratio, seed: round.seed, repeat: round.repeat || 1, settings: round.settings || {}, models: round.ids || ['browser'], results: round.results.map(({ url, ...entry }) => entry) }, 'comparison')}
                 >
                   Export JSON
                 </button>
@@ -391,7 +529,7 @@ export function mountSandbox(
           (isPaid(x) && !runner.status?.providers.includes(x.provider)),
       )
     ) {
-      notice('Pair the runner with the selected checkpoint or provider key.')
+      notice('Connect your computer or choose a service before running.')
       return runner.open()
     }
     const round = {
@@ -403,6 +541,11 @@ export function mountSandbox(
       ratio: ratio.value,
       repeat,
       images: [...images],
+      settings: Object.fromEntries(
+        chosen
+          .filter((item) => adjustments[item.id])
+          .map((item) => [item.id, structuredClone(adjustments[item.id])]),
+      ),
       ids: chosen.map((x) => x.id),
       results: [],
     }
@@ -551,7 +694,15 @@ export function mountSandbox(
   return {
     contract: 1,
     version: '1.0.0',
-    refresh: showChoices,
+    refresh: () => {
+      if (!runner.status) {
+        endpoints = []
+        lookup++
+      }
+      showChoices()
+      if (!root.hidden && ($('details').open || [...selected].some((id) => id.startsWith('deployment:'))))
+        void localOptions()
+    },
     async open(handoff) {
       const ticket = ++opening
       if (!catalog.length)
@@ -561,7 +712,9 @@ export function mountSandbox(
           notice('Using built-in models.')
         }
       if (ticket !== opening || busy) return
+      if ([...selected].some((id) => id.startsWith('deployment:'))) void localOptions()
       if (handoff) {
+        adjustments = {}
         if (typeof handoff.prompt === 'string') prompt.value = handoff.prompt
         if (Object.hasOwn(modes, handoff.category)) {
           selected = new Set(handoff.ids || [handoff.id])
