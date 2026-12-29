@@ -1,3 +1,4 @@
+import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
@@ -43,6 +44,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
     ...overrides,
   }
+  const video = createWan(overrides.wan)
   const state = { installing: false, progress: 0 }
   let busy = false
   async function status() {
@@ -148,6 +150,19 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       )
         return reply(404, { error: 'Unknown route.' })
       const input = await body(req)
+      if (req.url === '/local-video' && input.model === 'wan-t2v') {
+        const locked = () => busy || state.installing || control.active
+        const submit = input.action === 'submit'
+        if ((submit || input.action === 'install') && locked())
+          return reply(409, { error: 'Wait for the current job to finish.' })
+        if (submit) busy = true
+        try {
+          const result = await video(input, { status, install: deps.install, state, locked })
+          return reply(input.action === 'install' ? 202 : 200, result)
+        } finally {
+          if (submit) busy = false
+        }
+      }
       if (req.url === '/local-video') {
         if (input.action === 'submit' && (busy || state.installing || control.active))
           return reply(409, { error: 'Wait for the current job to finish.' })
