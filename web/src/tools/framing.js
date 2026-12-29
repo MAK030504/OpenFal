@@ -52,6 +52,8 @@ export function framing(photo, fields, signal) {
     e.preventDefault()
     place()
   })
+  // Commit once per drag, not once per pointer move.
+  area.addEventListener('actionend', () => fields.x.dispatchEvent(new Event('change', { bubbles: true })))
   const observer = new ResizeObserver(place)
   observer.observe(host)
   signal?.addEventListener(

@@ -1,3 +1,5 @@
+import { editSession } from './edit-session.js'
+import { readyName } from '../model-choice.js'
 import { framing, encoded, fileInfo } from './framing.js'
 import { layout, fillOutside } from './fill.js'
 import { processImage } from '../console/edit.js'
@@ -33,7 +35,32 @@ export async function transform(src, op, options) {
           canvas.getContext('2d').drawImage(image, 0, 0)
           return canvas.toDataURL('image/jpeg', 0.97)
         })()
-    return (await options.runner.upscale(data)).image
+    const { signal, runner } = options
+    const info = await runner.setupUpscaler('inspect', signal)
+    if (!info.ready) {
+      if (info.bytes !== 67061725) throw Error('Update the local app, then try again.')
+      if (!confirm('Download and verify Real-ESRGAN (67 MB) on this computer before upscaling?'))
+        throw Error('Download skipped. Choose a browser option or press Apply to try again.')
+      options.status?.('Downloading and checking Real-ESRGAN…')
+      await runner.setupUpscaler('install', signal)
+    }
+    signal?.throwIfAborted()
+    options.status?.('Enhancing on this computer…')
+    const result = (await runner.upscale(data, signal)).image
+    if (data.startsWith('data:image/jpeg;')) return result
+    // Most upscalers return RGB. Restore the source opacity at the new size.
+    const output = new Image()
+    output.src = result
+    await output.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = output.naturalWidth
+    canvas.height = output.naturalHeight
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(output, 0, 0)
+    ctx.globalCompositeOperation = 'destination-in'
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/png')
   }
   if (op === 'background-remover' || op === 'image-upscaler') {
     const scale = op === 'image-upscaler' ? Number(options.factor) : 1
@@ -91,7 +118,7 @@ function mount(host, tool, runner, signal) {
       ${op === 'image-extender' ? '<label>Fill<select name="fill"><option>Blur</option><option>Color</option><option>Transparent</option><option value="Generate">Generate on my computer</option></select></label><label hidden>Background<input name="color" type="color" value="#155aed"></label><label hidden class="ft-expansion">Describe the new surroundings<input type="text" name="prompt" maxlength="2000" placeholder="Distant hills in hazy afternoon light"></label>' : ''}
       ${op === 'image-upscaler' ? '<label>Scale and engine<select name="factor"><option value="2">2× · Browser resize</option><option value="AI 3×">3× · Browser AI</option><option value="GPU 2×">2× · Real-ESRGAN on local GPU</option><option value="3">3× · Browser resize</option><option value="4">4× · Browser resize</option></select></label>' : ''}
       </div>
-      <div class="ft-options"><button class="ft-go">${trial}</button><button type="button" class="ft-adjust">Adjust</button><button type="reset" hidden>Reset</button>
+      <div class="ft-options"><button class="ft-go">${trial}</button><button type="button" class="ft-stop" hidden>Cancel</button><button type="button" class="ft-adjust">Adjust</button><button type="reset" hidden>Reset</button>
       <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button><button type="button" class="ft-again" hidden>Back to editing</button></div>
       <p role="status">Use the sample or choose an image. Processing stays in your browser.</p>
     </form></div>`
@@ -110,6 +137,7 @@ function mount(host, tool, runner, signal) {
     settings = $('.ft-settings'),
     adjust = $('.ft-adjust'),
     reset = $('button[type=reset]'),
+    stop = $('.ft-stop'),
     play = $('.ft-pause'),
     label = $('.ft-photo span')
   const frame = op === 'resize-image' ? framing(photo, form.elements, signal) : null
@@ -132,17 +160,71 @@ function mount(host, tool, runner, signal) {
   }
   again.onclick = () => {
     clear()
+    session.capture()
     displayFrame()
   }
   let source = before.src,
-    version = 0
+    version = 0,
+    current,
+    output,
+    opening = false
+  const controlsFor = () => Object.fromEntries([...settings.querySelectorAll('[name]')].map((el) => [el.name, el.value]))
+  const session = editSession({
+    key: op, host: form, form,
+    notice: (message) => { note.textContent = message },
+    busy: () => !!current || opening,
+    changed: (bar, saved) => {
+      const [undo, redo, save] = bar.children
+      bar.hidden = settings.hidden && !saved && undo.disabled && redo.disabled
+      save.hidden = settings.hidden
+    },
+    read: () => ({
+      ...controlsFor(), source, output, position: output ? wipe.value : '', editing: !settings.hidden,
+    }),
+    restore: (data) => {
+      source = data.source
+      clear()
+      for (const key of Object.keys(controlsFor())) form.elements[key].value = data[key]
+      controls(data.editing)
+      visibility()
+      if (data.output) present(data.output, data.position)
+      else if (data.editing) displayFrame()
+      else preview()
+    },
+  })
+  form.addEventListener('change', (e) => {
+    if (settings.contains(e.target)) session.capture()
+  })
+  signal?.addEventListener('abort', () => {
+    version++
+    current?.abort()
+  }, { once: true })
+  stop.onclick = () => {
+    const local = form.elements.factor?.value === 'GPU 2×' || form.elements.fill?.value === 'Generate'
+    clear()
+    displayFrame()
+    note.textContent = local
+      ? 'Stop requested. Check the local queue before starting again.'
+      : 'Edit cancelled.'
+  }
+  function visibility() {
+    if (form.elements.trim) form.elements.trim.disabled = form.elements.subject.value !== 'auto'
+    if (form.elements.fill) {
+      form.elements.color.parentElement.hidden = form.elements.fill.value !== 'Color'
+      form.elements.prompt.parentElement.hidden = form.elements.fill.value !== 'Generate'
+    }
+    if (size) form.elements.quality.parentElement.hidden = form.elements.format.value === 'png'
+  }
   function controls(enabled) {
     settings.hidden = reset.hidden = !enabled
     adjust.hidden = enabled
+    session.refresh()
     $('.ft-go').textContent = enabled ? 'Apply' : trial
   }
   adjust.onclick = () => {
+    clear()
     controls(true)
+    session.capture()
     displayFrame()
     settings.querySelector('input,select')?.focus()
   }
@@ -152,6 +234,11 @@ function mount(host, tool, runner, signal) {
   }
   play.onclick = () => animate(!photo.classList.contains('ft-animating'))
   function clear() {
+    current?.abort()
+    current = undefined
+    output = undefined
+    stop.hidden = true
+    opening = false
     frame?.hide()
     again.hidden = true
     play.hidden = true
@@ -170,6 +257,8 @@ function mount(host, tool, runner, signal) {
     if (!f) return
     clear()
     const ticket = version
+    opening = true
+    $('.ft-go').disabled = true
     try {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 30000000)
         throw Error('Choose a PNG, JPEG or WebP under 30 MB.')
@@ -187,10 +276,16 @@ function mount(host, tool, runner, signal) {
       controls(true)
       source = data
       before.src = source
+      session.capture()
       displayFrame()
       note.textContent = f.name + ' · ' + image.width + ' × ' + image.height
     } catch (e) {
       if (ticket === version) note.textContent = e.message
+    } finally {
+      if (ticket === version) {
+        opening = false
+        $('.ft-go').disabled = false
+      }
     }
   }
   file.onchange = () => {
@@ -217,23 +312,27 @@ function mount(host, tool, runner, signal) {
       form.elements.color.parentElement.hidden = true
     }
     source = before.src = new URL('./portrait.jpg', location.href).href
-    preview()
+    queueMicrotask(() => {
+      visibility()
+      session.capture()
+      preview()
+    })
   }
   form.oninput = (e) => {
     if (e.target === file) return
     clear()
-    if (e.target.name === 'fill') {
-      form.elements.color.parentElement.hidden = e.target.value !== 'Color'
-      form.elements.prompt.parentElement.hidden = e.target.value !== 'Generate'
-    }
+    visibility()
     if (form.elements.fill?.value === 'Generate')
       note.textContent =
-        'Apply sends this photo and description to your own computer. It can save them locally.'
-    if (e.target.name === 'subject') form.elements.trim.disabled = e.target.value !== 'auto'
+        readyName(runner?.status)
+          ? 'Apply sends this photo and description to your own computer. It can save them locally.'
+          : 'This needs the local picture model. Press Apply to open setup.'
     if (e.target.name === 'factor')
       note.textContent =
         e.target.value === 'GPU 2×'
-          ? 'The image goes to your paired ComfyUI and may be retained there. Up to 8 MiB.'
+          ? runner?.status?.comfy
+            ? 'Apply checks Real-ESRGAN (67 MB) first. Your computer may keep this photo. Up to 8 MiB.'
+            : 'Connect the local app to use Real-ESRGAN (67 MB). Press Apply to open setup.'
           : e.target.value === 'AI 3×'
             ? 'Uses ONNX in this browser. Up to 2.2 MP.'
             : 'Press Apply to preview.'
@@ -296,11 +395,32 @@ function mount(host, tool, runner, signal) {
       if (!cancelled()) note.textContent = 'Choose an image or press Apply to use the full portrait.'
     }
   }
+  function present(out, position = size ? 0 : 50) {
+    output = out
+    const { ext, bytes } = fileInfo(out)
+    download.download = 'openfal.' + ext
+    download.textContent = 'Download ' + ext.toUpperCase()
+    if (size)
+      $('.ft-readout').textContent =
+        form.elements.width.value +
+        ' × ' +
+        form.elements.height.value +
+        ' px · ' +
+        bytes.toLocaleString('en-US') +
+        ' bytes'
+    again.hidden = false
+    download.href = out
+    save.hidden = download.hidden = false
+    compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', position)
+  }
   preview()
   form.onsubmit = async (e) => {
     e.preventDefault()
     controls(true)
+    session.capture()
     clear()
+    current = new AbortController()
+    stop.hidden = false
     const ticket = version
     $('.ft-go').disabled = true
     note.textContent =
@@ -313,34 +433,29 @@ function mount(host, tool, runner, signal) {
       const out = await transform(source, op, {
         ...Object.fromEntries(new FormData(form)),
         runner,
+        signal: current.signal,
+        status: (s) => { if (ticket === version) note.textContent = s },
         cancelled: () => ticket !== version || !host.isConnected,
         progress: (n, total, stage) => {
           if (ticket === version)
-            note.textContent = stage ? stage + ' · ' + n + '%' : 'Enhancing · ' + n + ' / ' + total
+            note.textContent = stage
+              ? /^(Downloading|Reading)/.test(stage) ? stage + ' · ' + n + '%' : stage
+              : 'Enhancing · ' + n + ' / ' + total
         },
       })
       if (!host.isConnected) return
       if (ticket !== version) return
-      const { ext, bytes } = fileInfo(out)
-      download.download = 'openfal.' + ext
-      download.textContent = 'Download ' + ext.toUpperCase()
-      if (size)
-        $('.ft-readout').textContent =
-          form.elements.width.value +
-          ' × ' +
-          form.elements.height.value +
-          ' px · ' +
-          bytes.toLocaleString('en-US') +
-          ' bytes'
-      again.hidden = false
-      download.href = out
-      save.hidden = download.hidden = false
-      compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', size ? 0 : 50)
+      present(out)
+      session.capture()
       note.textContent = 'Ready. Move the slider to compare.'
     } catch (e) {
       if (ticket === version) note.textContent = e.message
     } finally {
-      if (ticket === version) $('.ft-go').disabled = false
+      if (ticket === version) {
+        $('.ft-go').disabled = false
+        stop.hidden = true
+        current = undefined
+      }
     }
   }
   save.onclick = async () => {
