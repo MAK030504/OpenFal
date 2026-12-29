@@ -27,7 +27,10 @@ test('paired hosted API console validates, retries, downloads and confirms accou
         expect(url.searchParams.get('source')).toBe('invoice')
         return new Response('month,cost\n2026-10,2.5\n')
       }
-      if (url.pathname === '/v1/keys') return Response.json({ key: 'one-time-secret' }, { status: 201 })
+      if (url.pathname === '/v1/storage/settings') return Response.json({
+        expiration_duration_seconds: 3600, initial_acl: { default: 'forbid', rules: [] },
+      })
+      if (url.pathname === '/v1/serverless/files/file/local/log.txt') return Response.json(false)
       return new Response('private error', { status: 403 })
     },
   })
@@ -75,13 +78,19 @@ test('paired hosted API console validates, retries, downloads and confirms accou
     await host.getByRole('button', { name: 'Save CSV' }).click()
     expect((await pending).suggestedFilename()).toBe('getFocusReport.csv')
     await choose('createApiKey')
+    await expect(host.getByRole('link', { name: 'Open key dashboard' })).toHaveAttribute('href', 'https://fal.ai/dashboard/keys')
+    await expect(submit).toHaveCount(0)
+    expect(calls).not.toContain('/v1/keys')
+    await expect(host).not.toContainText('transport-only')
+    await choose('updateStorageSettings')
+    await host.getByText('Load current settings').click()
+    await expect(body).toHaveValue(/forbid/)
+    await choose('serverlessUploadLocalFile')
+    await host.locator('[name=target_path]').fill('log.txt')
+    await host.locator('[name=upload]').setInputFiles({ name: 'log.txt', mimeType: 'text/plain', buffer: Buffer.from('text') })
     page.once('dialog', dialog => dialog.accept())
     await submit.click()
-    await expect(response.getByText('Copy new key')).toBeVisible()
-    await expect(host).not.toContainText('one-time-secret')
-    await expect(host).not.toContainText('transport-only')
-    await response.getByText('Clear key').click()
-    await expect(response.getByText('Copy new key')).toHaveCount(0)
+    await expect(host.locator('.oc-message')).toContainText('Upload failed')
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 })
       for (const id of ['serverlessUploadLocalFile', 'getOrganizationUsage', 'deleteComputeInstance', 'createWorkflow', 'updateStorageSettings', 'getMeta']) {

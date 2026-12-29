@@ -79,6 +79,8 @@ export function platformClient({ key, transport = fetch } = {}) {
     } catch {
       throw Error('Connection interrupted. Check the hosted resource before retrying. Nothing was resent.')
     }
+    if (op.id === 'createApiKey' && response.status === 403)
+      return Response.json({ error: 'Use the provider dashboard to create a key. An API key cannot issue another key.' }, { status: 403 })
     if (!response.ok) {
       const wait = response.headers.get('retry-after')
       const hint = hints[response.status] || (response.status >= 500

@@ -11,7 +11,17 @@ const names = {
 const actions = {
   getMeta: 'Show webhook addresses', getModels: 'Search models', serverlessLogsStream: 'Watch logs',
   serverlessFlushAppQueue: 'Clear the queue', deleteComputeInstance: 'Terminate instance',
-  createApiKey: 'Create access key', deleteApiKey: 'Delete key (deprecated)', revokeApiKey: 'Revoke key',
+  createApiKey: 'Create access key', deleteApiKey: 'Revoke key (legacy)', revokeApiKey: 'Revoke key',
+}
+const warnings = {
+  deleteRequestPayloads: 'This permanently removes the saved request and its output files.',
+  updateStorageSettings: 'This replaces both settings. Clearing file access makes new uploads public.',
+  setStorageFileAcl: 'This replaces all access rules. Allowing everyone makes the file public.',
+  signStorageFileUrl: 'Anyone with the new link can open this file until the link expires.',
+  serverlessFlushAppQueue: 'This removes all waiting requests for this app.',
+  deleteComputeInstance: 'This permanently removes this instance.',
+  deleteApiKey: 'This legacy action revokes the key immediately and keeps its audit record.',
+  revokeApiKey: 'Applications using this key will immediately lose access.',
 }
 const title = op => actions[op.id] || label(op.id)
 const json = data => JSON.stringify(data, null, 2)
@@ -53,6 +63,11 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
   const requiresKey = op.auth && !runner.status?.providers?.includes('fal')
   const change = op.method !== 'GET' && !['serverlessLogsStream', 'serverlessLogsHistory', 'estimatePricing', 'signStorageFileUrl'].includes(op.id)
   const hasFile = op.input === 'multipart/form-data'
+  const dashboard = op.id === 'createApiKey'
+  const readBeforeEdit = { updateStorageSettings: 'getStorageSettings', setStorageFileAcl: 'getStorageFileAcl' }[op.id]
+  const availability = group === 'compute' ? 'Your account needs compute access.' :
+    group === 'organization' && op.id !== 'listOrganizationAuditEvents' ? 'Use a key from the root team of an enabled organization.' :
+    op.type === 'text/csv' ? 'Your account needs this enterprise report enabled.' : ''
   const go = event => { location.hash = 'platform/' + event.target.value }
   let pending
 
@@ -90,18 +105,13 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
     const ext = binary ? 'bin' : op.type === 'text/csv' ? 'csv' : op.type === 'application/json' ? 'json' : 'txt'
     const text = binary ? '' : await blob.text()
     const result = text && ext === 'json' ? JSON.parse(text) : undefined
-    if (op.id === 'createApiKey') {
-      // Only a newly issued credential may be copied. Never render it in history or a downloadable log.
-      if (!result?.key) throw Error('No new key returned. Check the key list before retrying.')
-      return show(html`${status}<p>Copy your new key now. Leaving this screen clears it.</p>
-        <button @click=${handle(async () => {
-          await navigator.clipboard.writeText(result.key)
-          note('Key copied. Store it privately.')
-        })}>Copy new key</button> <button @click=${clear}>Clear key</button>`)
-    }
+    if (op.id.startsWith('serverlessUpload') && result !== true)
+      throw Error('Upload failed. Check the file and destination.')
+    const failed = result?.cdn_delete_results?.filter?.(item => item.exception)?.length
+    if (failed) note(failed + ' output files could not be deleted. Review the errors below.')
     const filename = binary ? form.elements.namedItem('file').value.split('/').pop() : op.id + '.' + ext
     const cursor = form.elements.namedItem('cursor')
-    show(html`<div class="oc-actions">${status}
+    show(html`<div class="oc-actions">${failed ? html`<span class="oc-pill" data-state="failed">Partial deletion</span>` : status}
       <button @click=${() => download(blob, filename)}>Save ${binary ? 'file' : ext.toUpperCase()}</button>
       ${result?.next_cursor && cursor ? html`<button @click=${() => {
         cursor.value = result.next_cursor
@@ -112,8 +122,31 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
         html`<pre>${result ? json(result) : text}</pre>`}`)
   }
 
+  async function currentSettings(event) {
+    const form = event.currentTarget.form
+    const params = parseFields(fields, new FormData(form))
+    if (op.id === 'setStorageFileAcl' && !params.url) throw Error('Enter a file URL first.')
+    const controls = form.querySelector('fieldset')
+    controls.disabled = true
+    try {
+      const response = await runner.platform({ operation: readBeforeEdit, params }, signal)
+      const settings = await response.json()
+      if (!response.ok) throw Error(settings.error || 'Could not read the current settings.')
+      form.elements.namedItem('payload').value = json(settings)
+      note('Current settings loaded. Review both access and expiry before replacing them.')
+    } finally {
+      controls.disabled = false
+    }
+  }
+
+  function edited(event) {
+    const key = event.currentTarget.elements.namedItem('Idempotency-Key')
+    if (key && key !== event.target) key.value = crypto.randomUUID()
+  }
+
   async function submit(event) {
-    if (pending) return
+    if (dashboard || pending) return
+    if (!runner.status || requiresKey) return runner.open(true)
     const form = event.currentTarget
     const values = new FormData(form)
     const params = parseFields(op.params, values)
@@ -124,8 +157,12 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
       catch { throw Error('Check the JSON for missing quotes, commas or brackets.') }
     }
     if (pending || signal.aborted) return
-    if (change && !confirm(title(op) + ' on your hosted account?\n' + json(params) +
-      '\nThis changes live data and may be irreversible.')) return
+    if (op.id === 'updateStorageSettings' &&
+        (!request.body || !['initial_acl', 'expiration_duration_seconds'].every(k => Object.hasOwn(request.body, k))))
+      throw Error('Supply both settings. Use null only to reset a setting.')
+    const summary = hasFile ? request.body.name : request.body ? json(request.body) : ''
+    if (change && !confirm(title(op) + ' on your hosted account?\n' + json(params) + '\n' +
+        summary.slice(0, 1500) + '\n' + (warnings[op.id] || 'This changes live data and may be irreversible.'))) return
     if (op.method !== 'GET') request.confirm = true
     pending = new AbortController()
     const stop = root.querySelector('.pa-stop')
@@ -158,14 +195,23 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
         html`<option value=${item.id} ?selected=${op === item}>${title(item)}</option>`)}</select></label>
     </div>
     <div class="pa-layout">
-      <form class="oc-form" autocomplete="off" @submit=${handle(submit)}>
+      ${dashboard ? html`<div class="oc-panel">
+        <h2>Create a hosted key</h2>
+        <p>Sign in to the provider to create a key and choose its permissions. Existing API keys cannot create other keys.</p>
+        <a class="oc-main" href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">Open key dashboard</a>
+        <p>Keep the new key private. Open <b>Start with provider</b> and select fal to use it on this computer.</p>
+        <a href="#platform/listApiKeys">Check your keys</a>
+      </div>` : html`<form class="oc-form" autocomplete="off" @input=${edited} @submit=${handle(submit)}>
         <fieldset>
           <h2>${title(op)}</h2>
+          ${availability && html`<small>${availability}</small>`}
+          ${warnings[op.id] && html`<p role="note">${warnings[op.id]}</p>`}
           ${requiresKey ? html`<p>Requires your own fal key. Close the local app, open <b>Start with provider</b>,
             choose fal and enter the key in the private prompt. Reconnect here.</p>` :
             html`<p>${op.auth ? 'Uses your connected account.' : 'Public data. No provider key needed.'}
             ${change ? 'You’ll review the change before it is sent.' : ''}</p>`}
           ${fields.length ? html`<div class="pa-fields">${fields.map(p => field(p, op))}</div>` : nothing}
+          ${readBeforeEdit && !requiresKey ? html`<button type="button" @click=${handle(currentSettings)}>Load current settings</button>` : nothing}
           ${hasFile ? html`<label>File up to 11 MiB<input type="file" name="upload" required /></label>`
             : op.body ? html`<label>Request body (JSON)<textarea name="payload" spellcheck="false"
               rows="9" required .value=${json(initialBody(op))}></textarea></label>` : nothing}
@@ -183,8 +229,8 @@ export function platform({ id, runner, paint, root, handle, signal, note }) {
             @click=${() => runner.open(true)}>Connect runner</button>` :
             html`<button class="oc-main" type="submit">${change ? 'Review change' : title(op)}</button>`}
         </fieldset>
-      </form>
-      <section class="oc-panel"><div class="oc-title"><h2>Response</h2><button class="pa-stop"
+      </form>`}
+      <section class="oc-panel" ?hidden=${dashboard}><div class="oc-title"><h2>Response</h2><button class="pa-stop"
         hidden @click=${() => pending?.abort()}>Stop waiting</button></div>
         <div class="pa-response"></div>
       </section>

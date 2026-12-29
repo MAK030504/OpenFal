@@ -18,6 +18,8 @@ for (const [path, methods] of Object.entries(schema.paths)) {
     const type = Object.keys(route.responses[status].content ?? {})[0]
     const [content] = Object.entries(route.requestBody?.content ?? {})
     const {requires_auth, all_of = []} = route['x-fal-permissions']
+    if (route.operationId === 'createApiKey')
+      assert.match(route.description, /API keys cannot create keys/i, 'Review key creation permissions')
     operations.push({
       id: route.operationId, method: method.toUpperCase(), path, auth: requires_auth, scopes: all_of,
       deprecated: route.deprecated || undefined,

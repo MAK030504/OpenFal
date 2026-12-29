@@ -39,7 +39,8 @@ export function initialBody(op) {
   const starters = {
     estimatePricing: { items: [{ endpoint_id: 'fal-ai/flux/schnell', input: { prompt: 'A green reading room' } }] },
     createAssetCollection: { name: 'Light studies' },
-    createApiKey: { alias: 'Read project activity', preset: 'READONLY' },
+    setStorageFileAcl: { default: '', rules: [] },
+    updateStorageSettings: { expiration_duration_seconds: '', initial_acl: { default: '', rules: [] } },
     moveAssetCollection: { parent_collection_id: null },
     createWorkflow: {
       name: 'reading-room', title: 'Reading room', is_public: false,

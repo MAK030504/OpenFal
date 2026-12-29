@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { Writable } from 'node:stream'
 import test from 'node:test'
 import operations from '../control/platform-api.json' with { type: 'json' }
@@ -68,19 +67,6 @@ const payloads = {
   'text/plain': 'requests_total 2\n',
   'application/octet-stream': Buffer.from([0, 255, 128]),
 }
-test('the client covers every platform method and path in the operation checklist', async () => {
-  const doc = await readFile(new URL('../../docs/reuse-sources.md', import.meta.url), 'utf8')
-  const section = doc.split('### api.fal.ai/v1')[1].split('\n## ')[0]
-  const pairs = [...section.matchAll(/^\| `([^`]+)` \| (.+?) \|$/gm)].flatMap(([, path, methods]) =>
-    methods.replace(' (deprecated)', '').split(', ').map(method => method + ' ' + path),
-  )
-  assert.equal(pairs.length, 90)
-  assert.deepEqual(operations.map(o => o.method + ' ' + o.path).sort(), pairs.sort())
-  assert.equal(new Set(operations.map(o => o.id)).size, pairs.length)
-  assert.deepEqual(operations.filter(o => !o.auth).map(o => o.id).sort(), ['getMeta', 'getModels'])
-  assert.equal(operations.find(o => o.id === 'deleteApiKey').deprecated, true)
-})
-
 for (const op of operations) {
   test(op.method + ' ' + op.path + ' validates before sending and recovers after denial', async () => {
     const params = { ...filters[op.id] }
@@ -95,7 +81,7 @@ for (const op of operations) {
     const payload = op.status === 204 ? null : payloads[op.type] ?? JSON.stringify({ id: op.id })
     const transport = async request => {
       sent.push(request)
-      if (sent.length === 1) return new Response(sentinel, { status: denied, headers: { 'Retry-After': '8' } })
+      if (op.id === 'createApiKey' || sent.length === 1) return new Response(sentinel, { status: denied, headers: { 'Retry-After': '8' } })
       return new Response(payload, { status: op.status, headers: { 'Set-Cookie': 'discard', 'X-Private': sentinel } })
     }
     const send = platformClient({ key: sentinel, transport })
@@ -110,6 +96,16 @@ for (const op of operations) {
     const refusal = await send(input)
     assert.equal(refusal.status, denied)
     const { error } = await refusal.json()
+    if (op.id === 'createApiKey') {
+      assert.match(error, /dashboard/)
+      assert.equal(sent.length, 1)
+      assert.equal(sent[0].method, 'POST')
+      assert.equal(sent[0].url, 'https://api.fal.ai/v1/keys')
+      assert.deepEqual(await sent[0].json(), input.body)
+      assert.equal(sent[0].headers.get('authorization'), 'Key ' + sentinel)
+      assert.equal((await send(input)).status, 403)
+      return
+    }
     assert.match(error, op.auth ? /permissions/ : /8 seconds/)
     assert.ok(!error.includes(sentinel))
     assert.equal(sent.length, 1)

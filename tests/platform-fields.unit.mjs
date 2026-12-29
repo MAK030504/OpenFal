@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+import operations from '../runtime/control/platform-api.json' with { type: 'json' }
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { groups, selection, label, initialBody, parseFields } from '../web/src/console/platform-fields.js'
@@ -20,7 +22,8 @@ test('all operations have a reachable action and request editor', () => {
       }
     }
   }
-  assert.equal(initialBody(selection('createApiKey')).preset, 'READONLY')
+  assert.equal(initialBody(selection('setStorageFileAcl')).default, '')
+  assert.equal(initialBody(selection('updateStorageSettings')).initial_acl.default, '')
   assert.equal(initialBody(selection('createWorkflow')).is_public, false)
 })
 
@@ -33,4 +36,17 @@ test('keep numbers, filters, multi-value fields and optional fields distinct', (
   assert.deepEqual(parse('listAssets', { media_type: 'image' }), { media_type: ['image'] })
   assert.deepEqual(parse('deleteAssetCollection', { 'Idempotency-Key': 'reuse-1', collection_id: 'archive' }),
     { 'Idempotency-Key': 'reuse-1', collection_id: 'archive' })
+})
+
+test('the client covers every platform method and path in the operation checklist', async () => {
+  const doc = await readFile(new URL('../docs/reuse-sources.md', import.meta.url), 'utf8')
+  const section = doc.split('### api.fal.ai/v1')[1].split('\n## ')[0]
+  const pairs = [...section.matchAll(/^\| `([^`]+)` \| (.+?) \|$/gm)].flatMap(([, path, methods]) =>
+    methods.replace(' (deprecated)', '').split(', ').map(method => method + ' ' + path),
+  )
+  assert.equal(pairs.length, 90)
+  assert.deepEqual(operations.map(o => o.method + ' ' + o.path).sort(), pairs.sort())
+  assert.equal(new Set(operations.map(o => o.id)).size, pairs.length)
+  assert.deepEqual(operations.filter(o => !o.auth).map(o => o.id).sort(), ['getMeta', 'getModels'])
+  assert.equal(operations.find(o => o.id === 'deleteApiKey').deprecated, true)
 })
