@@ -104,5 +104,6 @@ export function mountSteps({ root, editor, getNodes, element, fit, onMode }) {
   toggle.onclick = () => setMode(!inSteps())
   small.addEventListener('change', () => setMode(small.matches))
   setMode(small.matches)
+  inSteps.setMode = setMode
   return inSteps
 }

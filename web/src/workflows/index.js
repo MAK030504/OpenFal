@@ -1,5 +1,8 @@
 import { boardControls } from './board.js'
 import { createRunView } from './run-view.js'
+import { editorHistory } from './edits.js'
+import { readRun, saveWorkflow } from './sessions.js'
+import { copies as savedWorkflows } from './template-directory.js'
 import { displayName, readyName } from '../model-choice'
 import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
@@ -33,7 +36,7 @@ function upstreamAssets(graph, output) {
 export function mountWorkflows(root, { runner, modules, overrides }) {
   const registry = createNodes({ runner, modules, overrides })
   const cache = new Map()
-  let completed
+  let completed, revision = 0, pendingView
   const identity = (graph) => JSON.stringify([graph.nodes.map(({ x, y, ...n }) => n), graph.edges])
   const previews = new Map()
   function release(id) {
@@ -44,8 +47,9 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   <div class="wf-toolbar"><h2><a href="#templates" title="Browse workflow templates">Workflows ↗</a></h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
+    <button data-undo title="Undo (Ctrl or ⌘ Z)">Undo</button><button data-redo title="Redo (Ctrl or ⌘ Shift Z)">Redo</button>
     <button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
-    <button data-export title="Workflow settings only">Export</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
+    <button data-export title="Workflow settings only">Export JSON</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-feedback">
   <div class="wf-meter" hidden><progress aria-label="Workflow progress"></progress><b></b></div>
@@ -62,7 +66,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     saved = $('select')
   const note = (message) => ($('.wf-note').textContent = message)
   const help =
-    'Drag between ports to connect. Select a wire and press Delete to disconnect. Drag the canvas to pan.'
+    'Connect steps to make pictures, sound or video. Drag between dots to connect, or select a line and press Delete.'
   editor.start()
   editor.on('nodeRemoved', (id) => {
     release(Number(id))
@@ -72,8 +76,6 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   editor.zoom_min = 0.3
   const getNodes = () => Object.values(editor.export().drawflow.Home.data)
   const element = (id) => $('#node-' + id)
-  const storageKey = 'openfal.workflows.v1'
-  const savedWorkflows = () => JSON.parse(localStorage.getItem(storageKey) || '[]')
   function refresh() {
     saved.replaceChildren(
       new Option('Open workflow', ''),
@@ -104,6 +106,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     ratio = '16:9',
     seconds = 3,
     format = 'mp4',
+    preserveModel = false,
   }) {
     const kind = kinds[type]
     const label = kind.title
@@ -125,7 +128,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (['clip', 'narrate', 'ltx', 'wan'].includes(type))
       fields = ['clip', 'narrate'].includes(type)
         ? '<small>Browser · One caption per line</small>'
-        : '<small>Local GPU · ComfyUI</small>' + seedControl
+        : '<small>Needs a local video model</small> <button data-setup>Set up</button>' + seedControl
     else if (type === 'dub') fields = '<small>Video + speech · Replaces original sound</small>'
     else if (presets[type])
       fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
@@ -139,21 +142,21 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         '<button data-upload>Choose a picture</button><a href="#assets">Open Assets ↗</a>'
     else if (type === 'fal' || kind.provider === 'fal')
       fields =
-        '<small>Paid · ' +
+        '<small>Paid key · ' +
         (kind.category || 'text-to-image') +
-        '</small>' +
+        '</small> <button data-setup>Set up</button>' +
         selector('fal endpoint') +
         seedControl
     else if (type === 'deployment')
       fields = selector('Local endpoint') + '<a href="#deployments">Deployments ↗</a>' + seedControl
     else if (type === 'comfyui' || type === 'localEdit')
       fields =
-        '<small>On this computer</small>' +
+        '<small>Needs a local model</small> <button data-setup>Set up</button>' +
         selector('Local image model') +
         '<select data-size aria-label="Image size"></select>' +
         seedControl
     else if (kind.paid)
-      fields = '<small>Paid · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small>'
+      fields = '<small>Paid key · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small> <button data-setup>Set up</button>'
     else fields = '<small>Browser · Procedural</small>' + seedControl
     if (kind.out === 'video') {
       if (type !== 'dub')
@@ -196,6 +199,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields,
     )
     const node = element(id)
+    const setup = node.querySelector('[data-setup]')
+    if (setup) setup.onclick = () => runner.open()
     if (kind.frames || kind.narration) {
       const labels = [
         'Prompt',
@@ -262,7 +267,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       const select = node.querySelector('select')
       const fallback = type === 'fal' ? 'fal-ai/flux/schnell' : kind.initial || ''
       const update = (rows) => {
-        const current = select.value || model || fallback
+        const current = select.length ? select.value : preserveModel ? model : model || fallback
         const byID = new Map(rows)
         if (current && !byID.has(current)) byID.set(current, current)
         select.replaceChildren(new Option('Choose ' + kind.title.toLowerCase(), ''))
@@ -309,8 +314,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
               const data = await fileData(file)
               if (!node.isConnected || run.disabled) return
               const key = await saveAsset(data, file.name, 'Uploads')
+              if (!node.isConnected || run.disabled) return
               select.add(new Option(file.name, key, true, true))
               select.value = key
+              edits.record()
               note('Added to Assets on this device.')
             } catch (e) {
               note(e.message)
@@ -335,7 +342,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         }
         select.value = current
       }
-      options(model || readyName(runner.status))
+      options(preserveModel ? model : model || readyName(runner.status))
       select.onfocus = () => options(select.value)
     }
     return id
@@ -383,7 +390,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     scale: $('.wf-scale'),
   })
   const { fit } = board
-  const stepHelp = 'Choose the source for each step, or switch to the graph to move nodes.'
+  const stepHelp = 'Join steps to make pictures, sound or video. Choose a source for each step, then run the workflow.'
   const inSteps = mountSteps({
     root,
     editor,
@@ -395,22 +402,94 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     },
   })
   const runView = createRunView({ root, element, inSteps, focus: board.focus })
-  function load(raw) {
+  const edits = editorHistory(root, {
+    read: snapshot,
+    apply: (graph) => load(graph, true),
+    changed(graph) {
+      revision++
+      if (!completed) return
+      if (graph && identity(graph) === identity(completed.graph)) {
+        if (completed.results.some(({ node }) => element(node.id)?.querySelector('a')?.hidden))
+          showResults(completed.results)
+        return
+      }
+      clearResults()
+      runView.clear()
+      note('Run changes to preview the updated workflow.')
+    },
+  })
+  const view = () => ({
+    steps: inSteps(), x: editor.canvas_x, y: editor.canvas_y, zoom: editor.zoom,
+    width: canvas.clientWidth, height: canvas.clientHeight,
+  })
+  function restoreView(savedView) {
+    if (!savedView || inSteps()) return fit()
+    const { x, y, zoom, width, height } = savedView
+    if (width !== canvas.clientWidth || height !== canvas.clientHeight ||
+        ![x, y, zoom].every(Number.isFinite) || zoom <= 0 || zoom > editor.zoom_max) return fit()
+    editor.canvas_x = x
+    editor.canvas_y = y
+    editor.zoom = editor.zoom_last_value = zoom
+    editor.zoom_min = Math.min(0.3, zoom)
+    editor.precanvas.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + zoom + ')'
+    for (const { id } of getNodes()) editor.updateConnectionNodes('node-' + id)
+  }
+  function load(raw, undo = false) {
     const graph = readGraph(raw)
+    revision++
+    const savedView = undo ? view() : raw.view
     for (const id of previews.keys()) release(id)
-    cache.clear()
-    completed = undefined
+    if (!undo) {
+      cache.clear()
+      completed = undefined
+    }
     $('[data-replay]').textContent = 'Run changes'
     board.clear()
     runView.clear()
     editor.clear()
+    editor.connection_selected = editor.node_selected = editor.ele_selected = null
     title.value = graph.name
-    const ids = new Map(graph.nodes.map((n) => [n.id, add(n)]))
+    // Keep IDs stable across restore so unchanged, paid steps can be reused.
+    const ids = new Map(graph.nodes.map((n) => {
+      editor.nodeId = n.id
+      return [n.id, add({ ...n, preserveModel: Boolean(savedView) })]
+    }))
+    editor.nodeId = Math.max(0, ...ids.keys()) + 1
+    if (!Number.isSafeInteger(editor.nodeId + 32)) {
+      editor.nodeId = 1
+      while (ids.has(editor.nodeId)) editor.nodeId++
+    }
     for (const [a, b, port = 1] of graph.edges)
       editor.addConnection(ids.get(a), ids.get(b), 'output_1', 'input_' + port)
-    fit()
+    if (savedView && Boolean(savedView.steps) !== inSteps()) inSteps.setMode(Boolean(savedView.steps))
+    if (completed && identity(completed.graph) === identity(graph)) showResults(completed.results)
+    if (!canvas.clientWidth) pendingView = savedView
+    restoreView(savedView)
+    if (!undo) edits.reset()
     note(inSteps() ? stepHelp : help)
   }
+  async function openSaved(raw) {
+    load(raw)
+    if (!raw.session) return
+    const ticket = revision
+    const run = await readRun(raw.session)
+    if (ticket !== revision) return
+    if (!run) return note('This copy has no saved results. Run it to make new ones.')
+    for (const [id, entry] of run.cache) cache.set(id, entry)
+    if (run.results.length) {
+      completed = { graph: snapshot(), results: run.results }
+      showResults(run.results)
+    }
+    note('Opened your copy · ' + raw.name)
+  }
+  // Drawflow emits one event per removed wire, before deleting the node.
+  // Record the final graph once, after the entire edit finishes.
+  for (const event of ['nodeCreated', 'nodeRemoved', 'nodeMoved', 'connectionCreated', 'connectionRemoved'])
+    editor.on(event, () => queueMicrotask(() => edits.record()))
+  root.addEventListener('input', ({ target }) => {
+    if (target === title || (canvas.contains(target) && !target.hasAttribute('data-wire')))
+      edits.record(target.matches('input, textarea') ? target : undefined)
+  })
   const extra = $('.wf-tools select')
   const addToCanvas = (type) => {
     const count = getNodes().length
@@ -450,22 +529,40 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   }
   $('[data-arrange]').onclick = guard(() => {
     board.arrange()
+    edits.record()
     note('Arranged by connection. Undo layout restores the previous positions.')
   })
-  saved.onchange = guard(() => {
+  $('[data-undo-layout]').addEventListener('click', () => edits.record())
+  saved.onchange = guard(async () => {
     const value = saved.value
     saved.value = ''
     if (value) {
-      load(/^\d+$/.test(value) ? savedWorkflows()[Number(value)] : template(value))
-      history.replaceState(null, '', '#workflows' + (Object.hasOwn(mediaTemplates, value) ? '/' + value : ''))
+      if (/^\d+$/.test(value)) {
+        const raw = savedWorkflows()[Number(value)]
+        history.replaceState(null, '', '#workflows/saved-' + encodeURIComponent(raw.name))
+        await openSaved(raw)
+      } else {
+        load(template(value))
+        history.replaceState(null, '', '#workflows' + (Object.hasOwn(mediaTemplates, value) ? '/' + value : ''))
+      }
     }
   })
-  $('[data-save]').onclick = guard(() => {
+  $('[data-save]').onclick = guard(async () => {
     const graph = snapshot()
-    const all = savedWorkflows().filter((g) => g.name !== graph.name)
-    localStorage.setItem(storageKey, JSON.stringify([graph, ...all]))
-    refresh()
-    note('Saved in this browser · ' + graph.name)
+    const ticket = revision
+    const results = completed && identity(completed.graph) === identity(graph) ? completed.results : []
+    $('[data-save]').disabled = true
+    try {
+      await saveWorkflow(graph, view(), cache.size ? { cache: [...cache], results } : null)
+      refresh()
+      if (ticket !== revision || root.hidden) return
+      history.replaceState(null, '', '#workflows/saved-' + encodeURIComponent(graph.name))
+      note('Saved in this browser · ' + graph.name)
+    } catch {
+      note('Could not save this workflow. Free up browser storage or use Save ZIP.')
+    } finally {
+      $('[data-save]').disabled = run.disabled
+    }
   })
   const file = $('[type=file]')
   $('[data-import]').onclick = () => file.click()
@@ -548,6 +645,58 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     controller?.abort()
     note('Stopping after the current operation. Check Queue for submitted work.')
   }
+  function clearResults() {
+    for (const { id, name: type } of getNodes()) {
+      if (type === 'videoOutput' || type === 'audioOutput') {
+        const row = element(id)
+        const video = row.querySelector('video, audio')
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+        video.hidden = row.querySelector('a').hidden = true
+        row.querySelector('a').removeAttribute('href')
+        row.querySelector('span').hidden = false
+        release(id)
+      }
+      if (type === 'output') {
+        const row = element(id)
+        const keep = row.querySelector('[data-keep]')
+        delete keep.dataset.asset
+        keep.textContent = 'Keep in Assets'
+        keep.hidden = row.querySelector('a').hidden = row.querySelector('[data-edit]').hidden = true
+        row.querySelector('span').hidden = false
+        row.querySelector('img').removeAttribute('src')
+        row.querySelector('a').removeAttribute('href')
+      }
+    }
+  }
+  function showResults(results) {
+    for (const { node, image, video, audio } of results) {
+      const row = element(node.id)
+      if (video || audio) {
+        const url = URL.createObjectURL(video || audio)
+        previews.set(node.id, url)
+        const link = row.querySelector('a'),
+          player = row.querySelector('video, audio')
+        link.href = player.src = url
+        link.download = audio ? 'workflow.wav' : 'workflow.' + video.type.slice(6)
+        player.hidden = link.hidden = false
+        row.querySelector('span').hidden = true
+        editor.updateConnectionNodes('node-' + node.id)
+        continue
+      }
+      row.querySelector('a').href = row.querySelector('img').src = image
+      row.querySelector('a').download =
+        'workflow.' +
+        (image.startsWith('data:image/jpeg') ? 'jpg' : image.startsWith('data:image/webp') ? 'webp' : 'png')
+      row.querySelector('[data-keep]').hidden =
+        row.querySelector('a').hidden =
+        row.querySelector('[data-edit]').hidden =
+          false
+      row.querySelector('span').hidden = true
+      editor.updateConnectionNodes('node-' + node.id)
+    }
+  }
   async function start(changes) {
     const graph = snapshot()
     for (const node of graph.nodes)
@@ -607,6 +756,9 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     )
       return
     completed = undefined
+    edits.record()
+    edits.lock(true)
+    revision++
     stopped = false
     controller = new AbortController()
     stop.hidden = false
@@ -622,28 +774,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         true
     $('.wf-board').inert = true
     runView.start(steps)
-    for (const { node } of steps) {
-      if (node.type === 'videoOutput' || node.type === 'audioOutput') {
-        const row = element(node.id)
-        const video = row.querySelector('video, audio')
-        video.pause()
-        video.removeAttribute('src')
-        video.load()
-        video.hidden = row.querySelector('a').hidden = true
-        row.querySelector('a').removeAttribute('href')
-        row.querySelector('span').hidden = false
-        release(node.id)
-      }
-      if (node.type === 'output') {
-        const row = element(node.id)
-        const keep = row.querySelector('[data-keep]')
-        delete keep.dataset.asset
-        keep.textContent = 'Keep in Assets'
-        keep.hidden = row.querySelector('a').hidden = row.querySelector('[data-edit]').hidden = true
-        row.querySelector('span').hidden = false
-        row.querySelector('img').removeAttribute('src')
-      }
-    }
+    clearResults()
     try {
       const { results, errors } = await execute(steps, cache, registry, {
         stopped: () => stopped,
@@ -655,31 +786,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       })
       completed = { graph, results }
       replay.textContent = errors.length ? 'Retry failed steps' : stopped ? 'Resume' : 'Run changes'
-      for (const { node, image, video, audio } of results) {
-        const row = element(node.id)
-        if (video || audio) {
-          const url = URL.createObjectURL(video || audio)
-          previews.set(node.id, url)
-          const link = row.querySelector('a'),
-            player = row.querySelector('video, audio')
-          link.href = player.src = url
-          link.download = audio ? 'workflow.wav' : 'workflow.' + video.type.slice(6)
-          player.hidden = link.hidden = false
-          row.querySelector('span').hidden = true
-          editor.updateConnectionNodes('node-' + node.id)
-          continue
-        }
-        row.querySelector('a').href = row.querySelector('img').src = image
-        row.querySelector('a').download =
-          'workflow.' +
-          (image.startsWith('data:image/jpeg') ? 'jpg' : image.startsWith('data:image/webp') ? 'webp' : 'png')
-        row.querySelector('[data-keep]').hidden =
-          row.querySelector('a').hidden =
-          row.querySelector('[data-edit]').hidden =
-            false
-        row.querySelector('span').hidden = true
-        editor.updateConnectionNodes('node-' + node.id)
-      }
+      showResults(results)
       if (inSteps() && results.length && !stopped)
         element(results[0].node.id).scrollIntoView({ block: 'center' })
       const count = results.length
@@ -707,6 +814,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         $('[data-pack]').disabled =
         $('[data-export]').disabled =
           false
+      edits.lock(false)
       $('.wf-board').inert = false
     }
   }
@@ -719,8 +827,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   replay.onclick = guard(() => start(true))
   load(starter())
   refresh()
-  new ResizeObserver(fit).observe(canvas)
-  return (id) => {
+  new ResizeObserver(() => {
+    if (!canvas.clientWidth) return
+    restoreView(pendingView)
+    pendingView = undefined
+  }).observe(canvas)
+  return async (id) => {
     root.querySelector('.wf-versions')?.close()
     if (run.disabled) {
       stop.onclick()
@@ -731,9 +843,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         const name = decodeURIComponent(id.slice(6))
         const copy = savedWorkflows().find((item) => item.name === name)
         if (!copy) return note('This workflow is missing in this browser. Open a template to get started.')
-        load(copy)
         refresh()
-        note('Opened your copy · ' + name)
+        await openSaved(copy)
       } catch {
         note('Cannot open this copy. Choose another workflow.')
       }

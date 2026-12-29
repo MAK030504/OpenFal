@@ -191,7 +191,7 @@ function details(root, item) {
               <h3>Models and tools</h3>
               ${item.models.map((model) => html`<div>${model}</div>`)}
               ${item.models.includes('Wan 2.1') ? html`<a href="#tools/ai-video-generator">Check local video setup ↗</a>` : nothing}
-              ${item.paid ? html`<a href="#rates">Review pricing ↗</a>` : nothing}
+              ${item.paid ? html`<a href="#spending">Review spending ↗</a>` : nothing}
             </div>
           </aside>
         </div>
