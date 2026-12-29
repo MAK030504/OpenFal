@@ -87,7 +87,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
         video
           ? html`<div class="fg-heading">
               <h1>${name} <em>video generator</em></h1>
-              <p>${tool.description} Target · ${tool.seconds}s at ${tool.resolution}. Provider fees apply.</p>
+              <p>${tool.description} ${tool.seconds}s at ${tool.resolution}. Paid runs need your key.</p>
             </div>`
           : imageHeader(tool)
       }
@@ -154,6 +154,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
           <p role="status" aria-live="polite"></p>
           <div class="fg-job" hidden>
             <code></code><a href="#jobs">Open Queue</a><button type="button">Stop tracking</button>
+            <button data-cancel-request type="button" hidden>Cancel request</button>
           </div>
         </form>
         ${variants ? gallery() : nothing}
@@ -318,10 +319,29 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       if (child !== heading && child !== extraField) extraField.append(child)
   }
   refresh()
-  job.querySelector('button').onclick = () => {
+  const trackButton = job.querySelector('button')
+  const cancelButton = job.querySelector('[data-cancel-request]')
+  function stopTracking() {
     stop = true
+    trackButton.hidden = cancelButton.hidden = true
+  }
+  trackButton.onclick = () => {
+    stopTracking()
     notice('Tracking stopped. Your provider can still finish this job.')
   }
+  cancelButton.onclick = async () => {
+    if (!requestId || stop || !confirm('Ask fal to cancel this request? A job already running may still finish and incur charges.')) return
+    const id = requestId
+    stopTracking()
+    notice('Requesting cancellation…')
+    try {
+      await ops.cancel(itemEndpoint, id)
+      if (requestId === id) notice('Cancellation requested. Check Queue for the final status.')
+    } catch {
+      if (requestId === id) notice('The cancellation could not be confirmed. Check Queue before retrying.')
+    }
+  }
+  let itemEndpoint
   async function run(action) {
     if (working) return
     if (loading) return notice('Please wait for the picture to load.')
@@ -404,11 +424,13 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       const url = await service.execute(
         config,
         (update) => {
+          if (signal.aborted || stop) return
           if (update.requestId) {
+            itemEndpoint = item.id
             requestId = update.requestId
             job.hidden = false
             job.querySelector('code').textContent = requestId
-            job.querySelector('button').hidden = false
+            trackButton.hidden = cancelButton.hidden = false
           }
           notice(update.state)
         },
@@ -427,11 +449,11 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       current.replaceChildren(media, resultActions(url, video ? 'video' : 'img'))
       notice('Ready. ' + warnings)
     } catch (e) {
-      notice(e.message + (requestId ? ' Check the request in Queue before trying again.' : ''))
+      if (!stop) notice(e.message + (requestId ? ' Check the request in Queue before trying again.' : ''))
     } finally {
       working = false
       form.querySelectorAll('fieldset').forEach((f) => (f.disabled = false))
-      job.querySelector('button').hidden = true
+      trackButton.hidden = cancelButton.hidden = true
     }
   }
   form.onsubmit = (e) => {

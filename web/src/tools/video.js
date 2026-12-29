@@ -1,13 +1,12 @@
 import { html, render, nothing } from 'lit-html'
-const read = (file) =>
-  new Promise((resolve, reject) => {
-    if (file.size > 4 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(file.type))
-      return reject(Error('Choose PNG, JPEG or WebP frames up to 4 MiB each.'))
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(Error('Could not read the frame.'))
-    reader.readAsDataURL(file)
+import { readReference } from './image-reference.js'
+
+async function read(file) {
+  if (file.size > 4 * 1024 * 1024) throw Error('Choose PNG, JPEG or WebP frames up to 4 MiB each.')
+  return readReference(file).catch(() => {
+    throw Error('Choose a readable PNG, JPEG or WebP up to 24 megapixels.')
   })
+}
 
 export function mountVideo(root, runner, signal) {
   const host = root.querySelector('.ft-local-video')
@@ -82,11 +81,15 @@ export function mountVideo(root, runner, signal) {
         const result = await runner.localVideo({ action: 'status', id: job })
         if (session !== revision || !tracking || !host.isConnected) return
         if (result.state === 'completed') {
+          if (!/^data:video\/mp4;base64,[A-Za-z0-9+/]+=*$/.test(result.video))
+            throw Error('This video could not be read. Check the saved file on your computer.')
           video = result.video
           message = 'Ready. Your MP4 is also in ComfyUI output.'
           remember()
           return
         }
+        if (result.state !== 'pending')
+          throw Error(result.reason || 'Check the local queue before submitting another request.')
         message = 'Waiting for the video in ComfyUI…'
         draw()
         await new Promise((r) => setTimeout(r, 2000))
@@ -241,7 +244,11 @@ export function mountVideo(root, runner, signal) {
             remember()
             draw()
           }}>Forget request</button>` : nothing}` : nothing}
-        ${video ? html`<video controls src=${video}></video><a class="button" href=${video} download="openfal-ltx.mp4">Download MP4</a>` : nothing}
+        ${video ? html`<video controls playsinline src=${video}
+          @error=${() => {
+            message = 'This browser cannot play the clip. Download the MP4 and try another player.'
+            draw()
+          }}></video><a class="button" href=${video} download="openfal-ltx.mp4">Download MP4</a>` : nothing}
       </details>`,
       host,
     )
