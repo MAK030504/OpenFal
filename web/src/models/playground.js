@@ -10,6 +10,22 @@ const image = (url) =>
     ? html`<img src=${url} loading="lazy" alt="" @error=${(e) => (e.target.hidden = true)} />`
     : nothing
 
+function fieldsOf(schema) {
+  if (!schema) return html`<p>The provider has not published these fields.</p>`
+  const children = Object.entries(schema.properties || {})
+  if (schema.items) children.push(['List item', schema.items])
+  for (const branch of schema.oneOf || schema.anyOf || schema.allOf || [])
+    children.push([branch.title || 'Alternative', branch])
+  if (schema.additionalProperties && typeof schema.additionalProperties === 'object')
+    children.push(['Other values', schema.additionalProperties])
+  return html`${schema.enum ? html`<span>${schema.enum.join(' · ')}</span>` : nothing}
+    ${schema.$ref || nothing}
+    ${Object.hasOwn(schema, 'default') ? html`<small>Default · ${JSON.stringify(schema.default)}</small>` : nothing}
+    ${children.length ? html`<dl>${children.map(([key, field]) => html`
+      <dt>${key}${schema.required?.includes(key) ? ' *' : ''}　<small>${field.type || 'JSON'}</small></dt>
+      <dd>${field.description || field.title || ''} ${fieldsOf(field)}</dd>`)}
+    </dl>` : nothing}`
+}
 export function addOverview({ endpoint, model, all, right, fields, draft, open }) {
   const same = all.find((m) => m.id === endpoint)
   const similar = all
@@ -57,13 +73,7 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
                 </p>
                 ${similar.length ? html`<p>Choose a related model above to transfer compatible settings. Check inputs before submitting.</p>` : nothing}
                 <a href=${route(endpoint) + '/api'}>Read the API guide ↗</a>`
-            : html`<dl>
-                  ${Object.entries((tab === 'Inputs' ? model.input : model.output)?.properties || {}).map(
-                    ([key, p]) =>
-                      html` <dt>${key}　<small>${p.type || 'JSON'}</small></dt>
-                        <dd>${p.description || p.title || key}</dd>`,
-                  )}
-                </dl>
+            : html`${fieldsOf(tab === 'Inputs' ? model.input : model.output)}
                 <a href=${route(endpoint) + '/api'}>View complete schema ↗</a>`
         }
       `,

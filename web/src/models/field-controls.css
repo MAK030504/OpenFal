@@ -1,0 +1,30 @@
+.nested-fields {
+  width: min(94vw, 560px);
+  max-height: 84dvh;
+  padding: 18px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.nested-fields::backdrop { background: #10101870; }
+.nested-fields :is(input, select, textarea) { max-width: 100%; }
+.nested-fields input[type=checkbox] { width: auto; }
+.nested-fields button { margin: 3px; white-space: normal; padding: 6px 9px; }
+.nested-fields footer { display: flex; justify-content: flex-end; position: sticky; bottom: 0; background: white; }
+.nested-fields [role=alert] { color: #912125; }
+#detail .nested-edit { margin: -8px 0 12px; padding: 5px 9px; font-size: 12px; }
+#detail #fields input[type=range] { width: 100%; accent-color: #6739de; padding: 0; margin: 0; }
+#detail #fields input[type=color] { width: 50px; padding: 2px; }
+#detail .input-project {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 9px 0;
+}
+#detail .input-project button { padding: 4px 8px; font-size: 12px; }
+#detail .input-project small { width: 100%; color: #52525b; font-size: 12px; }
+@media (max-width: 730px) {
+  #detail #remoteBody:not(.inputs-open) :is(.input-project, .nested-edit, .delivery-options, .pg-media) { display: none; }
+}

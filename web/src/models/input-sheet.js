@@ -13,6 +13,7 @@ export function inputSheet(workspace, sandbox, compact) {
   const editor = form.querySelector(':scope > textarea')
   const tool = form.querySelector('.pg-media')
   content.append(line, fields, editor)
+  for (const child of form.querySelectorAll('.input-project, .delivery-options')) content.append(child)
   if (tool) content.append(tool)
   form.prepend(grip, content)
   if (sandbox) {

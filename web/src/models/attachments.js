@@ -1,3 +1,4 @@
+import { mediaType } from './field-controls.js'
 import { list, saveAsset, download } from '../console/store.js'
 import { html, render, nothing } from 'lit-html'
 import './attachments.css'
@@ -17,13 +18,9 @@ const types = {
 const warning = 'Use up to 10 MiB of files in a request, or use a hosted URL.'
 export function attachField({ el, k, spec }, label) {
   const many = spec.type === 'array'
-  if (
-    !/(_|^)urls?$/i.test(k) ||
-    spec.enum ||
-    !(spec.type === 'string' || (many && spec.items?.type === 'string'))
-  )
-    return
-  const kind = Object.keys(types).find((kind) => k.includes(kind))
+  const type = mediaType(k, spec)
+  if (!type) return
+  const kind = type === 'file' ? '' : type
   const accept = types[kind] || Object.values(types).join(',') + ',application/pdf,application/zip'
   const host = document.createElement('section')
   host.className = 'attachment'
@@ -115,6 +112,11 @@ export function attachField({ el, k, spec }, label) {
     }
     draw()
   }
+  function move(from, to) {
+    const items = values()
+    items.splice(to, 0, ...items.splice(from, 1))
+    set(items)
+  }
   function draw() {
     let items = []
     try {
@@ -171,6 +173,8 @@ export function attachField({ el, k, spec }, label) {
                             ? v.slice(0, 45)
                             : nothing
                 }
+                ${many && i > 0 ? html`<button type="button" aria-label="Move input ${i + 1} earlier" @click=${() => move(i, i - 1)}>↑</button>` : nothing}
+                ${many && i < items.length - 1 ? html`<button type="button" aria-label="Move input ${i + 1} later" @click=${() => move(i, i + 1)}>↓</button>` : nothing}
                 ${many ? html`<button type="button" aria-label="Remove input ${i + 1}" @click=${() => set(items.filter((_, j) => j !== i))}>×</button>` : nothing}
               </div>`,
           )}

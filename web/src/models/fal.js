@@ -99,7 +99,8 @@ export function falSchema(fetcher = fetch) {
     }
     const model = data.models.find((m) => m.endpoint_id === id)
     if (!model) throw Error('Unknown endpoint ' + id)
-    const { metadata: m, openapi } = model
+    const { metadata: m = {}, openapi } = model
+    if (m?.status && m.status !== 'active') throw Object.assign(Error('Inactive endpoint ' + id), { status: 410 })
     const { input, output } = readOperation(openapi, schemaPath(openapi, id))
     return {
       url,
