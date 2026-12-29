@@ -130,7 +130,9 @@ function official(catalog, model) {
   return resolutions.flatMap(resolution => scales.map(scale => {
     const settings = { ...input, ...(resolution && { resolution }), ...(scale && { scale }) }
     const price = quote(catalog, model, settings, measures)
-    const mode = scale ? scale + '×' : factors.reference_video_urls ? 'Output + reference seconds'
+    const draft = catalog.models.some(m => m.inputs.some(i => i.kind === 'draft' &&
+      i.from?.models?.includes(model.id) && i.from.input?.resolution === resolution))
+    const mode = draft ? 'draft' : scale ? scale + '×' : factors.reference_video_urls ? 'Output + reference seconds'
       : timed === 'audio_url' ? 'Audio length' : timed === 'video_url' ? 'Input length'
       : timed === 'draft_length' ? 'Draft length' : ''
     return {
@@ -144,6 +146,16 @@ export function withRates(catalog, comparisons) {
   const models = catalog.models.map(model => {
     const prices = official(catalog, model)
     const others = comparisons.filter(row => row.model === model.id).sort((a,b) => a.usd - b.usd)
+    // Scope a flat rate to the comparable settings only when the catalogue
+    // explicitly offers those settings and the formula charges the same.
+    for (const p of prices) {
+      if (p.mode) continue
+      const terms = others.filter(q => q.unit === p.unit && q.resolution.toLowerCase() === p.resolution.toLowerCase())
+      if (terms.some(q => q.mode === 'silent') && model.inputs.some(i => i.name === 'generate_audio' && i.kind === 'bool')) p.mode = 'silent'
+      if (terms.some(q => q.mode === '16:9, no video input') &&
+        model.inputs.some(i => i.name === 'aspect_ratio' && i.values?.includes('16:9')) &&
+        !model.inputs.some(i => i.name.includes('video_url'))) p.mode = '16:9, no video input'
+    }
     return { ...model, unit: prices[0]?.unit ?? null, providers: [...prices, ...others] }
   })
   return { ...catalog, models }
