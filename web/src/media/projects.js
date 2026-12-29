@@ -131,7 +131,7 @@ export function projectShelf(host, kind, { snapshot, restore, action, status, on
   open.disabled = remove.disabled = true
   save.onclick = () => action(async (signal) => {
     const title = name.value.trim() || kind + ' project'
-    const content = await snapshot()
+    const content = await snapshot(signal)
     signal.throwIfAborted()
     const id = await projects.transaction('rw', projects.entries, projects.sources, async () => {
       const key = await projects.entries.add({ kind, name: title, time: Date.now() })
