@@ -27,7 +27,9 @@ export function inputSheet(workspace, sandbox, compact) {
     if (!open) content.scrollTop = 0
   }
   grip.onclick = () => adjust(!workspace.classList.contains('inputs-open'))
-  adjust(false)
+  // A draft may contain private audio or a reference image. Let the user
+  // inspect all inputs immediately, including JSON, before any submission.
+  adjust(compact.matches && form.dataset.reviewDraft === 'true')
   const status = workspace.querySelector('#remoteStatus')
   const result = workspace.querySelector('.remoteResult')
   if (status)

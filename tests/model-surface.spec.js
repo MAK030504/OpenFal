@@ -134,6 +134,10 @@ for (const width of [1440, 390]) {
       const text = await sample.locator('span').innerText()
       await sample.click()
       await expect(root.locator('[data-field=prompt] textarea')).toHaveValue(text)
+      if (width === 390) {
+        await expect(root.locator('.model-grip')).toHaveAttribute('aria-expanded', 'true')
+        await expect(root.locator('#mode')).toBeVisible()
+      }
       await root.locator('.model-compare').click()
       await expect(page.locator('#composer textarea')).toHaveValue(text)
       expect(events).toEqual({ foreign: [], posts: [], loads: [id], errors: [] })

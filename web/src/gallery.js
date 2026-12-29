@@ -335,6 +335,7 @@ export async function detail(encoded, tab) {
     const fields = []
     const form = document.createElement('form')
     form.className = 'remoteForm'
+    if (Object.keys(draft).length) form.dataset.reviewDraft = 'true'
     form.innerHTML =
       '<div class="line"><h2>Input</h2><select id="mode"><option>Form</option><option>JSON</option></select></div><div id="fields"><details><summary>Additional Settings <span>More ⌄</span></summary></details></div><textarea hidden rows="15" aria-label="Model input JSON"></textarea><div class="actions"><button type="reset">Reset</button><button class="primary">Run</button></div><small></small><p role="alert" hidden></p>'
     form.querySelector('small').textContent =

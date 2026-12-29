@@ -120,6 +120,13 @@
   width: 33%;
 }
 @media (min-width: 851px) {
+  /* Keep the MiniMax example and API link aligned when fallback serif metrics wrap differently. */
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-api pre {
+    min-height: 428px;
+  }
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-api {
+    min-height: 1296px;
+  }
   .fg-guide .fg-techniques .ft-example + .ft-example {
     margin-top: 142px;
   }
