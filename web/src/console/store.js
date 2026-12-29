@@ -1,4 +1,5 @@
 import { periodStart } from '../../../runtime/control/period.mjs'
+import { checkBudget, oldest, reservation } from './reservations.js'
 import Dexie from 'dexie'
 import { validPrice } from '../sandbox/engine.js'
 import { outputCount } from '../models/charges.js'
@@ -13,6 +14,12 @@ db.version(1).stores({
   projects: 'id,at',
 })
 db.version(2).stores({ flowVersions: '[name+revision],name,created' })
+// Keep only the amount, provider, time and local ID for active periods. A
+// deleted request log must not silently lift a spending lock.
+db.version(3).stores({ reservations: 'id,at,provider' }).upgrade(async tx => {
+  const rows = await tx.table('runs').where('at').aboveOrEqual(oldest(Date.now())).toArray()
+  await tx.table('reservations').bulkAdd(rows.filter(r => r.billable).map(reservation).filter(r => r.amount))
+})
 export const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -23,29 +30,34 @@ export const when = (ms) => (ms ? new Date(ms).toLocaleString() : '—')
 export const list = (table) => db[table].orderBy('at').reverse().toArray()
 export const day = 86400000
 export { periodStart }
-export function usage(p, rows) {
-  const start = periodStart(p.period)
-  return rows.reduce(
-    (sum, r) => (r.at >= start && r.provider === p.provider && r.billable ? sum + r.estimate : sum),
-    0,
-  )
-}
 async function record(row) {
-  return db.transaction('rw', db.runs, db.policies, async () => {
-    const policies = (await db.policies.toArray()).filter((p) => row.provider === p.provider)
-    if (row.billable) {
+  if (!row.billable) return db.runs.add(row)
+  const approved = []
+  for (;;) {
+    const warnings = await db.transaction('rw', db.runs, db.policies, db.reservations, async () => {
       const all = await db.runs.where('provider').equals(row.provider).toArray()
       admit(row, all)
-      for (const p of policies) {
-        if (p.lock && usage(p, all) + row.estimate > p.limit)
-          throw Error('Local spending lock would be exceeded. Review Spending controls.')
-      }
+      const policies = await db.policies.toArray()
+      const ledger = await db.reservations.where('provider').equals(row.provider).toArray()
+      row.at = row.events[0].at = Date.now()
+      const budget = checkBudget(policies, ledger, row, approved)
+      if (budget.ask.length) return budget.ask
+      if (budget.warnings.length) await db.policies.bulkPut(budget.warnings)
+      await db.reservations.where('at').below(oldest(row.at)).delete()
+      if (budget.entry.amount) await db.reservations.add(budget.entry)
+      await db.runs.add(row)
+    })
+    if (!warnings) return
+    for (const p of warnings) {
+      if (!confirm('Estimated ' + p.provider + ' usage will reach the ' + p.period + ' alert of ' +
+        usd.format(p.limit) + '. Continue and silence this alert until the next period?'))
+        throw Error('Cancelled before submission.')
+      approved.push(p)
     }
-    await db.runs.add(row)
-  })
+  }
 }
 export async function reconcileSubmission(id, external) {
-  return db.transaction('rw', db.runs, async () => {
+  return db.transaction('rw', db.runs, db.reservations, async () => {
     const row = await db.runs.get(id)
     if (!row) throw Error('This request has been removed.')
     const next = recoveryState(row, external)
@@ -60,7 +72,10 @@ export async function reconcileSubmission(id, external) {
         await db.runs.delete(linked.id)
       }
       row.external = external
-    } else if (next === 'not submitted') row.billable = false
+    } else if (next === 'not submitted') {
+      row.billable = false
+      await db.reservations.delete(id)
+    }
     delete row.error
     addEvent(row, next)
     await db.runs.put(row)
@@ -79,15 +94,13 @@ export function createRecorder(client, landscape) {
     const id = crypto.randomUUID(),
       at = Date.now()
     const billable = !['browser', 'comfyui', 'editor'].includes(provider)
-    const policies = billable ? (await db.policies.toArray()).filter((p) => p.provider === provider) : []
-    const estimate = policies[0]?.reserve || 0
     const row = {
       id,
       at,
       provider,
       endpoint,
       billable,
-      estimate,
+      estimate: 0,
       state: 'running',
       events: [{ at, state: 'running' }],
     }
@@ -111,17 +124,6 @@ export function createRecorder(client, landscape) {
         strength: input.strength,
         usedReference: !!input.image,
       }
-    if (policies.length) {
-      const all = await list('runs')
-      for (const p of policies) {
-        if (
-          !p.lock &&
-          usage(p, all) + estimate >= p.limit &&
-          !confirm('Estimated ' + provider + ' usage will reach the ' + p.period + ' alert. Continue?')
-        )
-          throw Error('Cancelled before submission.')
-      }
-    }
     await record(row)
     let result
     try {

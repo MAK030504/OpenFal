@@ -4,7 +4,8 @@ import { unresolved } from '../history/submissions.js'
 import { liveQuery } from 'dexie'
 import { html } from 'lit-html'
 import { fleetRows, metrics } from './fleet-metrics.js'
-import { db, list, when, periodStart, usage, day, usd, exportJSON } from './store'
+import { balance, validAmount } from './reservations.js'
+import { db, list, when, periodStart, day, usd, exportJSON } from './store'
 const seconds = (ms) => ms == null ? '—' : (ms / 1000).toFixed(3) + 's'
 const latency = (r) => seconds(r.ended == null ? null : r.ended - r.at)
 export const tile = (title, value, detail = '') =>
@@ -261,13 +262,24 @@ export async function activity(ctx) {
   })
 }
 
-export async function spending({ paint, handle }) {
-  let policies = await db.policies.toArray(),
-    rows = await list('runs'),
-    open = false
+export function spending({ paint, handle, signal, note }) {
+  let policies = [], rows = [], open = false, timer
+  const change = (p, state, resume) => handle(async () => {
+    if (resume && !confirm('Allow new requests under this rule until the period resets? Other locks still apply.')) return
+    await db.transaction('rw', db.policies, async () => {
+      const now = await db.policies.get(p.id)
+      if (!now || JSON.stringify(now) !== JSON.stringify(p) || periodStart(p.period) !== state.start)
+        throw Error('The rule or period changed. Check the latest totals.')
+      await db.policies.update(p.id, { acknowledged: null, released: resume ? state.start : null })
+    })
+  })
   function show() {
-    const triggered = policies.filter((p) => usage(p, rows) >= p.limit)
-    const locked = policies.filter((p) => p.lock && usage(p, rows) + p.reserve > p.limit)
+    const now = Date.now()
+    const totals = policies.map(p => ({ p, state: balance(p, rows, now) }))
+    const triggered = totals.filter(t => t.state.triggered)
+    const locked = totals.filter(t => t.state.blocked)
+    clearTimeout(timer)
+    timer = setTimeout(show, periodStart('Daily', now) + day - now + 50)
     paint(
       html`<div class="oc-title">
           <h1>Spending controls</h1>
@@ -282,15 +294,24 @@ export async function spending({ paint, handle }) {
           </button>
         </div>
         <p>
-          Local estimates only. Set a reserve per submission, including failed attempts. A lock checks this
-          browser’s recorded requests before submitting. Clearing logs resets the count. Provider billing and
-          other clients are independent.
+          Set a spending warning or stop new model requests in this browser before they exceed your limit.
+          For example, reserve $0.10 per request and block requests over $1 a day.
+        </p>
+        <p>
+          Each recorded submission uses your reserve or the saved provider estimate, whichever is higher.
+          Failed attempts count. Deleting a log keeps the reserve. Actual charges may differ.
+          <a href="#usage">Compare with billing →</a>
+        </p>
+        <p>
+          <a href="#teams/alerts">Team, member and key limits</a> count local app requests.
+          <a href="#agent">Agent approvals</a> control when a plan needs your permission.
+          These browser rules cannot change agent caps or limit requests from other clients.
         </p>
         <div class="oc-stats">
           ${tile('Active', policies.length)}${tile('Triggered', triggered.length)}${tile('Locks', locked.length)}
         </div>
         <p class="oc-note">
-          ${locked.length ? 'New submissions blocked for ' + locked.map((p) => p.provider).join(', ') : 'No active locks'}
+          ${locked.length ? 'New submissions blocked for ' + [...new Set(locked.map(t => t.p.provider))].join(', ') : 'No active locks'}
         </p>
         ${
           open
@@ -299,23 +320,15 @@ export async function spending({ paint, handle }) {
                 @submit=${handle(async (e) => {
                   const f = Object.fromEntries(new FormData(e.target))
                   const id = f.provider + '/' + f.period
-                  if (policies.some((p) => p.id === id))
-                    throw Error('There is already a rule for this period.')
-                  const reserve = Number(f.reserve),
-                    limit = Number(f.limit)
-                  if (![reserve, limit].every((x) => x > 0 && Number.isFinite(x)))
-                    throw Error('Enter two positive amounts.')
-                  if (policies.some((p) => p.provider === f.provider && p.reserve !== reserve))
-                    throw Error('Use the same reserve for all periods on one provider.')
-                  await db.policies.add({
-                    id,
-                    provider: f.provider,
-                    period: f.period,
-                    limit,
-                    reserve,
-                    lock: !!f.lock,
+                  const reserve = Number(f.reserve), limit = Number(f.limit)
+                  if (![reserve, limit].every(validAmount)) throw Error('Enter positive amounts with up to six decimal places.')
+                  await db.transaction('rw', db.policies, async () => {
+                    const saved = await db.policies.toArray()
+                    if (saved.some(p => p.id === id)) throw Error('There is already a rule for this period.')
+                    if (saved.some(p => p.provider === f.provider && p.reserve !== reserve))
+                      throw Error('Use the same reserve for all periods on one provider.')
+                    await db.policies.add({ id, provider: f.provider, period: f.period, limit, reserve, lock: !!f.lock })
                   })
-                  policies = await db.policies.toArray()
                   open = false
                   show()
                 })}
@@ -329,7 +342,7 @@ export async function spending({ paint, handle }) {
                   </select></label
                 >
                 <label
-                  >Period · resets at midnight UTC<select name="period">
+                  >Period · resets at midnight UTC, weeks begin Monday<select name="period">
                     <option>Daily</option>
                     <option>Weekly</option>
                     <option>Monthly</option>
@@ -362,26 +375,31 @@ export async function spending({ paint, handle }) {
               </form>`
             : ''
         }
-        ${policies.map(
-          (p) =>
-            html`<div class="oc-entry">
-              <b>${p.provider}</b
-              ><span
-                >${p.period} · ${usd.format(p.reserve)} per request ·
-                ${p.lock ? 'Auto-lock' : 'Alert only'}</span
-              ><span>${usd.format(usage(p, rows))} / ${usd.format(p.limit)}</span
-              ><button
-                @click=${handle(async () => {
-                  await db.policies.delete(p.id)
-                  policies = await db.policies.toArray()
-                  show()
-                })}
-              >
-                Remove
-              </button>
-            </div>`,
-        )}`,
+        ${totals.map(({ p, state }) => html`<div class="oc-entry">
+          <b>${p.provider}</b>
+          <span>${p.period} · ${usd.format(p.reserve)} per request ·
+            ${state.released ? 'Unlocked until reset' : p.lock ? 'Auto-lock' : state.acknowledged ? 'Alert silenced until reset' : 'Alert only'}</span>
+          <span>${usd.format(state.used)} / ${usd.format(p.limit)}
+            <br/><meter aria-label=${p.provider + ' ' + p.period + ' reserves'} min="0" max=${p.limit}
+              value=${Math.min(state.used, p.limit)}></meter>
+            <br/>Resets ${new Date(state.reset).toISOString().slice(0,10)} at 00:00 UTC</span>
+          ${p.lock && !state.released ? html`<button @click=${change(p, state, true)}>Unlock until reset</button>` : ''}
+          ${state.released || state.acknowledged ? html`<button @click=${change(p, state, false)}>Re-arm now</button>` : ''}
+          <button @click=${handle(() => db.policies.delete(p.id))}>Remove</button>
+        </div>`)}`,
     )
   }
-  show()
+  const subscription = liveQuery(() => db.transaction('r', db.policies, db.reservations, () =>
+    Promise.all([db.policies.toArray(), db.reservations.toArray()]))).subscribe({
+    next(values) {
+      if (signal.aborted) return
+      ;[policies, rows] = values
+      show()
+    },
+    error(error) { note(error.message) },
+  })
+  signal.addEventListener('abort', () => {
+    subscription.unsubscribe()
+    clearTimeout(timer)
+  })
 }
