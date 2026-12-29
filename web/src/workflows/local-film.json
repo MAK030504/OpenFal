@@ -25,7 +25,7 @@
     { "id": 9, "type": "prompt", "x": 620, "y": 685, "prompt": "We set sail at sunrise." },
     { "id": 10, "type": "speech", "x": 920, "y": 685, "model": "Heart" },
     { "id": 11, "type": "audioOutput", "x": 1520, "y": 685 },
-    { "id": 12, "type": "dub", "x": 1820, "y": 350, "format": "mp4" },
+    { "id": 12, "type": "dub", "x": 1820, "y": 350, "format": "auto" },
     { "id": 13, "type": "videoOutput", "x": 2120, "y": 350 }
   ],
   "edges": [

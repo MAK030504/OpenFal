@@ -262,3 +262,47 @@ test('all connected image and motion starters reach output with deterministic pr
     })
   }
 })
+
+test('automatic export keeps the voice when AAC is unavailable and explicit choices are preserved', async ({
+  page,
+}) => {
+  test.setTimeout(60000)
+  await page.addInitScript(() => {
+    const support = AudioEncoder.isConfigSupported.bind(AudioEncoder)
+    AudioEncoder.isConfigSupported = async (config) =>
+      config.codec === 'mp4a.40.2' ? { supported: false, config } : support(config)
+  })
+  await page.route('https://**', (r) => r.abort())
+  const wav = await readFile('docs/real-runs/speech.wav')
+  await page.route('**/speech-worker-*.js', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body:
+        'self.onmessage=()=>self.postMessage({blob:new Blob([Uint8Array.from(atob("' +
+        wav.toString('base64') +
+        '"),x=>x.charCodeAt(0))],{type:"audio/wav"})})',
+    }),
+  )
+  await page.goto('/#workflows/story')
+  const root = page.locator('#workflows')
+  await expect(root.locator('[data-format]')).toHaveValue('auto')
+  await root.getByLabel('Remove Mini Pixel Art').click()
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('Completed · 1 output', { timeout: 30000 })
+  await expect(root.locator('video+a')).toHaveAttribute('download', 'workflow.webm')
+  expect(
+    await root
+      .locator('video')
+      .evaluate(
+        async (v) =>
+          (
+            await new OfflineAudioContext(1, 1, 48000).decodeAudioData(
+              await (await fetch(v.src)).arrayBuffer(),
+            )
+          ).duration,
+      ),
+  ).toBeGreaterThan(1)
+  await root.locator('[data-format]').selectOption('mp4')
+  await root.locator('[data-replay]').click()
+  await expect(root.getByRole('status')).toContainText('AAC audio encoding is unavailable')
+})

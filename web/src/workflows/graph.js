@@ -127,7 +127,7 @@ export function template(key) {
         { id: 1, type: 'prompt', prompt: 'A small red boat on a blue lake.', x: 16, y: 45 },
         { id: 2, type: 'sprite', seed: 42, x: 312, y: 270 },
         { id: 3, type: 'speech', model: 'Heart', x: 312, y: 58 },
-        { id: 4, type: 'narrate', x: 608, y: 135, seconds: 3, format: 'mp4', ratio: '16:9' },
+        { id: 4, type: 'narrate', x: 608, y: 135, seconds: 3, format: 'auto', ratio: '16:9' },
         { id: 5, type: 'videoOutput', x: 904, y: 140 },
       ],
       edges: [
@@ -281,7 +281,8 @@ export function readGraph(raw) {
         seconds < 2 ||
         seconds > 5 ||
         (['ltx', 'wan'].includes(type) && seconds < 3) ||
-        !['mp4', 'webm'].includes(format)
+        (!['mp4', 'webm'].includes(format) &&
+          !(format === 'auto' && ['clip', 'dub', 'narrate'].includes(type)))
       )
         throw Error('Invalid video settings.')
       if (

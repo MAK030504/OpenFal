@@ -31,6 +31,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
   if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined')
     throw Error('Video encoding needs WebCodecs. Try a current version of Chrome.')
   signal.throwIfAborted()
+  const fallback = () => encodeFrames({ canvas, total, format: 'webm', signal, progress, draw, audio })
   const webm = format === 'webm'
   const { width, height } = canvas
   const { Muxer, ArrayBufferTarget } = webm ? WebM : MP4
@@ -42,8 +43,10 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
     bitrate: Math.max(1000000, width * height * 4),
     ...(!webm && { avc: { format: 'avc' } }),
   }
-  if (!(await VideoEncoder.isConfigSupported(videoConfig)).supported)
+  if (!(await VideoEncoder.isConfigSupported(videoConfig)).supported) {
+    if (format === 'auto') return fallback()
     throw Error('This browser cannot encode this format. Try a different output format or Chrome.')
+  }
   const track = audio && { sampleRate: audio.sampleRate, numberOfChannels: audio.numberOfChannels }
   const audioConfig = { ...track, codec: webm ? 'opus' : 'mp4a.40.2', bitrate: 128000 }
   if (
@@ -52,6 +55,7 @@ export async function encodeFrames({ canvas, total, format, signal, progress, dr
       typeof AudioData === 'undefined' ||
       !(await AudioEncoder.isConfigSupported(audioConfig)).supported)
   ) {
+    if (format === 'auto') return fallback()
     throw Error(
       (webm ? 'Opus' : 'AAC') +
         ' audio encoding is unavailable. Choose ' +

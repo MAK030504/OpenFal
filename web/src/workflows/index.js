@@ -158,7 +158,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           '<option>3</option><option>4</option><option>5</option></select></label>'
       if (['clip', 'narrate', 'dub'].includes(type))
         fields +=
-          '<label>Export format<select data-format><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
+          '<label>Export format<select data-format><option value="auto">Best available</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
     }
     if (kind.frames)
       fields =
