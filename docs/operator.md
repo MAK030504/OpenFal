@@ -31,7 +31,7 @@ curl http://127.0.0.1:8789/control \
 | [#deployments](screens/ops-deployments.jpg) | Test revisions, activate or roll back, pause and resume | Runner and selected workers |
 | #local | Watch live requests, cancel waiting jobs, retry and save outputs to Assets | Runner |
 | #compute | Check local models, inspect fal machines and metrics, manage Lambda rentals | Runner, separate provider credentials |
-| #cluster | [Run a custom model](cog-containers.md) or manage service, queue worker and batch profiles | Paired runner with a Cog service, or kubectl and a configured cluster |
+| #cluster | [Blur a picture or run a custom model](cog-containers.md) and manage workloads | Paired runner with Cog and Docker for the example, an approved Cog service for custom models, or kubectl for cluster management |
 | #usage | Filter requests, inspect timings and costs, export JSON | Browser or paired workers |
 | #platform | Search models and manage hosted resources | Paired runner, account key for private actions |
 | #estimate | Estimate one request using the [fal pricing API](https://fal.ai/docs/documentation/model-apis/pricing) | Runner with FAL_KEY |

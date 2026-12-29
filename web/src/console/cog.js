@@ -15,9 +15,7 @@ const health = {
 
 // Reuse the playground controls. Only the predictor's input object is editable.
 // Callback URLs, output destinations and the surrounding request stay private.
-function controls(documentation) {
-  const { input, examples } = readOperation(documentation, '/predictions')
-  const schema = fieldSpec(input.properties?.input || { type: 'object' })
+function controls({ input, examples = [], schema = fieldSpec(input.properties?.input || { type: 'object' }) }) {
   const node = document.createElement('div')
   node.className = 'cog-fields'
   const fields = Object.entries(schema.properties || {}).map(([k, raw]) => {
@@ -53,9 +51,25 @@ function controls(documentation) {
       catch { throw Error('Check the value for ' + k + '.') }
     }
     validateUpload(node, values)
-    return validateInput(input, { input: { ...values } }).input
+    return input ? validateInput(input, { input: { ...values } }).input : validateInput(schema, { ...values })
   }
   return { node, read }
+}
+
+// Match the included runner's two parameters. Use a bounded picture size
+// and radius for the CPU example. Other predictors supply their own schema.
+function blurControls() {
+  const schema = {
+    type: 'object', required: ['image'],
+    properties: {
+      image: { type: 'string', title: 'Picture', description: 'Upload a PNG or JPEG below' },
+      blur: { type: 'number', title: 'Blur radius', default: 5, minimum: 0, maximum: 100 },
+    },
+  }
+  const form = controls({ schema })
+  form.node.querySelector('input[type=file]').accept = 'image/png,image/jpeg'
+  form.node.querySelector('textarea').readOnly = true
+  return form
 }
 
 function output(result) {
@@ -118,7 +132,8 @@ export async function cogPanel({ call, handle, signal }) {
   }
   function choose(service) {
     selected = service
-    form = preview = undefined
+    form = service?.example ? blurControls() : undefined
+    preview = undefined
     job = service?.job
   }
   const status = perform('Checking the prediction…', async () => update(await send('status', { ticket: job.ticket })))
@@ -133,12 +148,15 @@ export async function cogPanel({ call, handle, signal }) {
     if (result.status !== 'READY') {
       form = undefined
       message = health[result.status] || 'No model status received. Check the service address.'
-    } else form = controls(result.schema)
+    } else form = controls(readOperation(result.schema, '/predictions'))
   })
   const submit = perform('Submitting your prediction…', async () => {
     const input = form.read()
-    if (!confirm('Send these inputs to ' + selected.id + '? Its operator may charge for this run.' +
-      (job ? ' This replaces the last result.' : ''))) return
+    if (selected.example && !/^data:image\/(png|jpeg);base64,/.test(input.image))
+      throw Error('Upload a PNG or JPEG to try the local blur.')
+    const question = selected.example ? 'Run the blur example with Docker on the paired computer? Cog may download software.' :
+      'Send these inputs to ' + selected.id + '? Its operator may charge for this run.'
+    if (!confirm(question + (job ? ' This replaces the last result.' : ''))) return
     update(await send('run', { input, ticket: job?.ticket, confirm: selected.id }))
   })
   const cancel = perform('Requesting cancellation…', async () => update(await send('cancel', { ticket: job.ticket })))
@@ -156,19 +174,23 @@ export async function cogPanel({ call, handle, signal }) {
         ${selected ? html`<label>Approved model<select ?disabled=${!!busy} @change=${perform('Opening model…', async event => {
           choose(services.find(s => s.id === event.target.value))
           if (job) update(await send('status', { ticket: job.ticket }))
-        })}>${services.map(s => html`<option value=${s.id} ?selected=${s === selected}>${s.id}</option>`)}</select></label>` : nothing}
+        })}>${services.map(s => html`<option value=${s.id} ?selected=${s === selected}>${s.example ? 'Blur a picture · local example' : s.id}</option>`)}</select></label>` : nothing}
         <button ?disabled=${!!busy} @click=${refresh}>Refresh list</button>
         ${!selected ? html`<p>Add a model under Advanced below to begin.</p>` :
           selected.missingToken ? html`<p>Set this model’s access token on the paired computer. See Advanced below.</p>` :
             !form && !pending() ? html`<button class="oc-main" ?disabled=${!!busy} @click=${inspect}>Load model settings</button>` : nothing}
       </div>
       <p role="status">${busy || message}</p>
-      ${form ? html`<form @submit=${submit}>${form.node}
-        <p>Required fields have a star. Files and text go to ${selected.id} only when you run.</p>
+      ${form ? html`<form @submit=${submit}>
+        ${selected.example ? html`<p>Use a PNG or JPEG up to 4 megapixels and 10 MiB.
+          A radius of 5 gives a soft blur. The first run builds a CPU container using Cog and Docker.
+          Software downloads and memory use depend on your Docker setup. No model weights are needed.</p>` : nothing}
+        ${form.node}
+        <p>Required fields have a star. Files and text go to ${selected.example ? 'your paired computer' : selected.id} only when you run.</p>
         <button class="oc-main" ?disabled=${!!busy || pending()}>Run prediction</button>
       </form>` : nothing}
       ${job ? html`<div class="oc-entry">
-        <span>${pending() ? job.state === 'waiting' ? 'Waiting for the model' : 'Stopping the prediction' : job.state}
+        <span>${pending() ? job.state === 'waiting' ? job.stage || 'Waiting for the model' : 'Stopping the prediction' : job.state}
           · ${new Date(job.started).toLocaleString()}</span>
         ${pending() ? html`<button ?disabled=${!!busy || job.state === 'stopping'} @click=${cancel}>Cancel prediction</button>` :
           html`<button ?disabled=${!!busy} @click=${clear}>Clear result</button>`}

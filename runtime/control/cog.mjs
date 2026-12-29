@@ -1,7 +1,12 @@
 // Cog's synchronous HTTP API holds one request open until the predictor
 // returns. Closing that connection is how Cog interrupts a synchronous run.
 // Only this runner can choose an origin, path prefix or bearer credential.
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { imageSize } from 'image-size'
 import { z } from 'zod'
 
 const service = z.strictObject({
@@ -26,6 +31,66 @@ function settings(raw) {
 }
 
 const mib = 1024 * 1024
+
+// Only the bundled predictor can launch a local build. Its inputs are files
+// outside the build context, never paths or commands supplied by the client.
+const blurExample = { id: 'example:blur' }
+class CogCommandError extends Error {}
+function blurInput({ image, blur = 5 }) {
+  if (!Number.isFinite(blur) || blur < 0 || blur > 100) throw Error('Use a blur radius from 0 to 100.')
+  const match = typeof image === 'string' && /^data:image\/(png|jpeg);base64,/.exec(image)
+  if (!match) throw Error('Upload a PNG or JPEG for the blur example.')
+  const bytes = Buffer.from(image.slice(match[0].length), 'base64')
+  if (bytes.length > 10 * mib) throw Error('Choose a picture up to 10 MiB.')
+  let size
+  try { size = imageSize(bytes) } catch {}
+  const type = match[1] === 'jpeg' ? 'jpg' : 'png'
+  if (size?.type !== type || !size.width || !size.height || size.width * size.height > 4000000)
+    throw Error('Use a valid PNG or JPEG up to 4 megapixels.')
+  return { bytes, type, blur }
+}
+
+async function runBlur(env, { bytes, type, blur }, job) {
+  const signal = AbortSignal.any([job.controller.signal, AbortSignal.timeout(30 * 60 * 1000)])
+  const dir = await mkdtemp(join(tmpdir(), 'openfal-cog-'))
+  try {
+    const file = join(dir, 'input.' + type)
+    const result = join(dir, 'output.' + (blur === 0 ? type : 'png'))
+    await writeFile(file, bytes, { mode: 0o600, signal })
+    const allowed = ['PATH', 'HOME', 'USERPROFILE', 'SystemRoot', 'TMPDIR', 'TEMP', 'TMP']
+    const childEnv = Object.fromEntries(allowed.filter(k => env[k]).map(k => [k, env[k]]))
+    signal.throwIfAborted()
+    await new Promise((resolve, reject) => {
+      const child = spawn('cog', ['run', '-i', 'image=@' + file, '-i', 'blur=' + blur, '-o', result], {
+        cwd: new URL('../../vendor/cog/examples/blur/', import.meta.url),
+        env: childEnv, stdio: 'ignore', windowsHide: true,
+      })
+      let timer
+      const stop = () => {
+        child.kill('SIGINT')
+        timer = setTimeout(() => child.kill('SIGKILL'), 10000)
+        timer.unref()
+      }
+      signal.addEventListener('abort', stop, { once: true })
+      child.once('spawn', () => { job.stage = 'Building or reusing the container and running the blur' })
+      child.once('error', () => reject(new CogCommandError('Install Cog on the paired computer and check that its example files are present.')))
+      child.once('close', code => {
+        signal.removeEventListener('abort', stop)
+        clearTimeout(timer)
+        if (signal.aborted) return reject(new CogCommandError('The blur command was interrupted. Check Docker on the paired computer.'))
+        if (code !== 0) return reject(new CogCommandError('Cog failed. Check Docker, the image format and access to software downloads.'))
+        resolve()
+      })
+    })
+    job.stage = 'Reading the picture'
+    const output = await readFile(result, { signal })
+    const mime = imageSize(output).type === 'jpg' ? 'jpeg' : 'png'
+    return { status: 'succeeded', output: 'data:image/' + mime + ';base64,' + output.toString('base64') }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 async function read(response, limit) {
   let size = 0
   const chunks = []
@@ -71,11 +136,12 @@ export function cogServices(env, transport = fetch) {
   // rejoin an in-flight request without submitting another prediction.
   const jobs = new Map()
   const profiles = settings(env.OPENFAL_COG_SERVICES)
-  const summary = job => job && ({ ticket: job.ticket, state: job.state, started: job.started })
+  if (env.OPENFAL_COG_BLUR === '1') profiles.push(blurExample)
+  const summary = job => job && ({ ticket: job.ticket, state: job.state, started: job.started, stage: job.stage })
   return async ({ operation, id, ticket, input, confirm }) => {
     if (operation === 'list') return {
       services: profiles.map(({ id, tokenEnv }) => ({
-        id, missingToken: !!tokenEnv && !env[tokenEnv], job: summary(jobs.get(id)),
+        id, example: id === blurExample.id, missingToken: !!tokenEnv && !env[tokenEnv], job: summary(jobs.get(id)),
       })),
     }
     const profile = profiles.find(p => p.id === id)
@@ -100,6 +166,7 @@ export function cogServices(env, transport = fetch) {
     if (confirm !== id) throw Error('Confirm which model to contact first.')
     const call = (path, input, signal) => request(transport, profile, token, path, input, signal)
     if (operation === 'inspect') {
+      if (profile === blurExample) throw Error('Select the included blur example and upload a picture.')
       const { status } = await call('/health-check')
       if (status !== 'READY') return { status }
       const schema = await call('/openapi.json')
@@ -111,13 +178,14 @@ export function cogServices(env, transport = fetch) {
     if (job?.controller) throw Error('This model already has a running prediction. Refresh the list to follow it.')
     if (job && ticket !== job.ticket) throw Error('Review the last result before replacing it.')
     if (!job && jobs.size >= 4) throw Error('Clear a previous model result before starting another.')
+    const example = profile === blurExample && blurInput(input)
     clearTimeout(job?.expiry)
     const controller = new AbortController()
     const next = { ticket: randomUUID(), started: Date.now(), state: 'waiting', controller }
     jobs.set(id, next)
     void (async () => {
       try {
-        const response = await call('/predictions', input, controller.signal)
+        const response = example ? await runBlur(env, example, next) : await call('/predictions', input, controller.signal)
         if (response.status === 'succeeded' && Object.hasOwn(response, 'output')) {
           next.state = 'succeeded'
           next.result = { output: response.output, metrics: response.metrics }
@@ -129,12 +197,18 @@ export function cogServices(env, transport = fetch) {
       } catch (error) {
         if (controller.signal.aborted) {
           next.state = 'disconnected'
-          next.message = 'Disconnected to stop the prediction. Check the worker logs to confirm it ended.'
+          next.message = example ? 'Stopped the Cog command. Check Docker to confirm the container ended.' :
+            'Disconnected to stop the prediction. Check the worker logs to confirm it ended.'
+        } else if (example) {
+          next.state = 'failed'
+          next.message = error instanceof CogCommandError ? error.message :
+            'Could not complete the blur. Check Docker and temporary storage on the paired computer.'
         } else {
           next.state = error.rejected ? 'failed' : 'unconfirmed'
           next.message = error.message + (error.rejected ? '' : ' Check the worker logs before trying again.')
         }
       } finally {
+        delete next.stage
         delete next.controller
         next.expiry = setTimeout(() => { if (jobs.get(id) === next) jobs.delete(id) }, 30 * 60 * 1000)
         next.expiry.unref()

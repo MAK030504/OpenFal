@@ -7,10 +7,11 @@ const modes = {
   batch: 'Parallel batch',
 }
 const predictors = html`<details><summary>Advanced · Connect a custom model</summary>
-  <p>Use an existing Cog prediction service. For a local example, open vendor/cog/examples/blur
-    on the paired computer with Docker and Cog installed. Run <code>cog serve -p 5001</code>
-    there to build and start the image. The example applies a blur to your own picture.</p>
-  <p>Set OPENFAL_COG_SERVICES on the runner to a list like this, then restart and reconnect.</p>
+  <p>To blur your own picture with the included example, install Docker and Cog on the paired
+    computer. Use a local Docker context and start Docker. Set <code>OPENFAL_COG_BLUR=1</code>
+    on the runner, restart it and reconnect. Choose <b>Blur a picture</b> under Run a custom model.</p>
+  <p>For an existing Cog service, set OPENFAL_COG_SERVICES on the runner to a list like this,
+    then restart and reconnect.</p>
   <pre>[{"id":"blur","url":"http://127.0.0.1:5001"}]</pre>
   <p>For a remote worker, use its trusted HTTPS address. To authenticate with a bearer token,
     add "tokenEnv":"OPENFAL_COG_TOKEN_BLUR" to the entry and set that variable privately on
@@ -144,7 +145,7 @@ export async function clusterPanel({ paint, runner, note, handle, signal }) {
       })}>Run a custom model</button>`}
       ${predictors}
       ${setup}
-      ${!profiles?.length ? html`<p>Configure an approved workload under Advanced to begin.</p>` :
+      ${!profiles?.length ? html`<p>To manage Kubernetes workloads, connect a cluster under Advanced.</p>` :
         html`<div class="oc-actions">
           <label>Workload and region<select ?disabled=${!!busy} @change=${event => {
             profile = profiles.find(p => p.id === event.target.value)
