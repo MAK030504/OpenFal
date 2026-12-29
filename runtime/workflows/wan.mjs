@@ -1,6 +1,7 @@
 // Derived from workingprototype/Fuobe at bad7364 (MIT). See LICENSE-Fuobe.txt.
 // ComfyUI runs out of process. Jobs and cancellations belong to one launcher instance.
 import { randomUUID } from 'node:crypto'
+import { imageSize } from 'image-size'
 import { comfyOrigin as base, json, request } from '../transport.mjs'
 import manifest from './wan.files.json' with { type: 'json' }
 import compact from './wan-compact.files.json' with { type: 'json' }
@@ -28,6 +29,7 @@ function check(input) {
     typeof input.prompt !== 'string' ||
     !input.prompt.trim() ||
     input.prompt.length > 2000 ||
+    typeof input.ratio !== 'string' ||
     !Object.hasOwn(sizes, input.ratio) ||
     ![3, 4, 5].includes(input.seconds) ||
     !Number.isInteger(input.seed) ||
@@ -60,6 +62,7 @@ function compactGraph(prompt, uploaded) {
 
 export function composeWan(input, uploaded, platform = process.platform, variant = 'standard') {
   check(input)
+  if (input.images?.length && !uploaded) throw Error('Choose the reference picture again.')
   const prompt = structuredClone(graph)
   const [width, height] = sizes[input.ratio]
   Object.assign(prompt['109'].inputs, { width, height, length: input.seconds * 16 + 1 })
@@ -71,7 +74,6 @@ export function composeWan(input, uploaded, platform = process.platform, variant
     delete prompt['109'].inputs.reference_image
   }
   if (variant === 'compact') {
-    if (input.images?.length && !uploaded) throw Error('Choose the reference picture again.')
     compactGraph(prompt, uploaded)
     prompt['113'] = { class_type: 'UnetLoaderGGUF', inputs: { unet_name: compactWan.files[0].name } }
     prompt['127'] = {
@@ -174,7 +176,36 @@ async function postCommand(path, data) {
   if (!reply.ok) throw Error('Open the video queue and stop the clip there.')
 }
 
-// Keep the public ID independent of ComfyUI job numbers. Never issue an untargeted interrupt.
+// Only call after looking up a job owned by this launcher. Never interrupt the whole queue.
+export async function cancelVideoJob(key, call = request, post = postCommand) {
+  if (typeof key !== 'string' || !/^[\w-]{1,128}$/.test(key)) throw Error('Choose a video in this session.')
+  await post('/queue', { delete: [key] })
+  const queue = await call(base + '/queue')
+  if (!Array.isArray(queue.queue_running) || queue.queue_pending?.some((entry) => entry[1] === key))
+    throw Error('Could not confirm the stop. Check the local queue and try again.')
+  if (queue.queue_running.some((entry) => entry[1] === key)) {
+    const stats = await call(base + '/system_stats')
+    const [major, minor] = String(stats.system?.comfyui_version).split('.').map(Number)
+    if (!(major >= 1 || (major === 0 && minor >= 42)))
+      throw Error('This version cannot safely stop one running clip. Stop it in the ComfyUI queue.')
+    await post('/interrupt', { prompt_id: key })
+  }
+  return { state: 'cancelled' }
+}
+
+async function checkPicture(picture) {
+  try {
+    const file = picture.get('image')
+    const { type, width, height } = imageSize(new Uint8Array(await file.arrayBuffer()))
+    if (width && height && width * height <= 24000000 && file.type === 'image/' + (type === 'jpg' ? 'jpeg' : type))
+      return
+  } catch {
+    // Short or malformed image headers cannot supply dimensions.
+  }
+  throw Error('Choose a readable PNG, JPEG or WebP picture up to 24 megapixels.')
+}
+
+// Keep the public ID independent of ComfyUI job numbers.
 export function createWan({
   call = request,
   post = postCommand,
@@ -182,26 +213,35 @@ export function createWan({
   inspect = inspectWan,
 } = {}) {
   const owned = new Map()
+  let transfer
   return async (input, context) => {
     if (input.model !== wan.id) throw Error('Choose the local video model.')
+    if (input.action === 'pause-install') {
+      if (!transfer || transfer.id !== input.id) throw Error('Check this computer again. The download changed.')
+      transfer.paused = true
+      return { state: 'pausing' }
+    }
     if (input.action === 'status' || input.action === 'cancel') {
-      const key = owned.get(input.id)
-      if (!key) throw Error('Reopen the clip from the same studio session.')
+      const clip = owned.get(input.id)
+      if (!clip) throw Error('Reopen the clip from the same studio session.')
+      const { key } = clip
       if (input.action === 'cancel') {
-        await post('/queue', { delete: [key] })
-        const queue = await call(base + '/queue')
-        if (queue.queue_running?.some((entry) => entry[1] === key)) {
-          const stats = await call(base + '/system_stats')
-          const [major, minor] = String(stats.system?.comfyui_version).split('.').map(Number)
-          if (!(major >= 1 || (major === 0 && minor >= 42)))
-            throw Error('This version cannot safely stop one running clip. Stop it in the ComfyUI queue.')
-          await post('/interrupt', { prompt_id: key })
-        }
+        await cancelVideoJob(key, call, post)
         owned.delete(input.id)
         return { state: 'cancelled' }
       }
       const job = (await call(base + '/history/' + encodeURIComponent(key)))[key]
-      if (!job || job.status?.status_str === 'running') return { state: 'pending' }
+      if (!job) {
+        const queue = await call(base + '/queue')
+        const running = queue.queue_running?.some((entry) => entry[1] === key)
+        const waiting = queue.queue_pending?.some((entry) => entry[1] === key)
+        // A clip can finish between the history and queue reads. Check once more before giving up.
+        clip.misses = running || waiting ? 0 : clip.misses + 1
+        if (clip.misses > 1)
+          return { state: 'failed', reason: 'The clip left the queue. Check saved videos in ComfyUI before retrying.' }
+        return { state: 'pending', phase: running ? 'running' : waiting ? 'queued' : 'checking' }
+      }
+      if (job.status?.status_str === 'running') return { state: 'pending', phase: 'running' }
       if (job.status?.status_str === 'error')
         return { state: 'failed', reason: 'Close other apps and retry with a shorter clip.' }
       const out = job.outputs?.['69']
@@ -222,29 +262,37 @@ export function createWan({
     if (input.action === 'inspect') return report
     if (input.action === 'install') {
       if (!report.canInstall || !directory) throw Error(report.reason)
+      if (input.variant && input.variant !== (report.variant || 'standard'))
+        throw Error('The download size changed. Check this computer again before continuing.')
       if (context.locked()) throw Error('Wait for the current job to finish.')
       const state = context.state
+      transfer = { id: randomUUID(), paused: false }
       Object.assign(state, { installing: true, progress: 0, error: undefined, installingModel: wan.id })
       void Promise.resolve()
         .then(() =>
           context.install(report.variant === 'compact' ? compactWan : wan, directory, (n) => {
+            // The pack installer keeps its partial file and releases the lock when a callback throws.
+            if (transfer.paused && n < 100) throw Error('Download paused.')
             state.progress = n
           }),
         )
         .catch((err) => {
-          state.error =
-            err?.code === 'ENOSPC'
+          state.error = transfer.paused
+            ? 'Download paused. Choose Make video to resume.'
+            : err?.code === 'ENOSPC'
               ? 'Free space on the computer and try again.'
-              : 'The download stopped. Choose Download again to retry.'
+              : 'The download stopped. Choose Make video to retry.'
         })
         .finally(() => {
           state.installing = false
+          transfer = undefined
           delete state.installingModel
         })
-      return { installing: true, progress: 0, model: wan.id }
+      return { installing: true, progress: 0, model: wan.id, id: transfer.id }
     }
     if (!report.ready) throw Error(report.reason)
     if (picture && report.supportsReference === false) throw Error(noPicture)
+    if (picture) await checkPicture(picture)
     const queue = await call(base + '/queue')
     if (
       !Array.isArray(queue.queue_running) ||
@@ -264,7 +312,7 @@ export function createWan({
       throw Error('The video service did not accept the clip. Update ComfyUI and try again.')
     if (owned.size >= 128) owned.delete(owned.keys().next().value)
     const id = randomUUID()
-    owned.set(id, answer.prompt_id)
+    owned.set(id, { key: answer.prompt_id, misses: 0 })
     return { id }
   }
 }
