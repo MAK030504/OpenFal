@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 for (const width of [1440, 390])
-  test('tool groups, FAQ, dismiss and developer handoff at ' + width, async ({ page }) => {
+  test('tool groups, quick starts, dismiss and developer handoff at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 })
     await page.route('https://**', (r) => r.abort())
     await page.goto('/#tools')
@@ -37,6 +37,8 @@ for (const width of [1440, 390])
     await host.getByRole('button', { name: 'Browse the tools' }).click()
     await expect(host.locator('#ft-all h2')).toBeInViewport()
     await expect(host.locator('details')).toHaveCount(6)
+    await expect(host.locator('details a')).toHaveCount(6)
+    await expect(host.locator('details a').first()).toHaveAttribute('href', '#playground/browser/first')
     for (const question of await host.locator('summary').all()) {
       await question.click()
       await expect(question.locator('+p')).toBeVisible()
