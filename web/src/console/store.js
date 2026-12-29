@@ -180,6 +180,7 @@ export function createRecorder(client, landscape) {
         .catch(() => {})
       return result
     },
+    sdkGrants: client.sdkGrants,
     gpu: client.gpu,
     deviceStatus: client.deviceStatus,
     localVideo: client.localVideo,

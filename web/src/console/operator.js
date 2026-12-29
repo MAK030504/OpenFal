@@ -165,9 +165,9 @@ export async function operator(ctx) {
           <a href="#compute">Calculate compute cost →</a>
         </div>`,
     )
-  if (view === 'mcp')
-    return paint(
-      html`${bar}
+  if (view === 'mcp') {
+    const { sdkPanel } = await import('./sdk.js')
+    return sdkPanel(ctx, bar, snippet, html`
         <p>
           Run the bundled stdio server from a trusted MCP client. Replace the absolute path and pass the
           pairing token through your client’s private environment. A submission-only key can only use submit.
@@ -183,6 +183,7 @@ export async function operator(ctx) {
           <a href="#deployments">Manage endpoints →</a>
         </div>`,
     )
+  }
   if (view === 'hooks') return (await import('./hooks.js')).showHooks(ctx, bar)
   if (!status)
     return paint(
@@ -475,7 +476,7 @@ ${result.error || ''}</pre>
                 view === 'deployments'
                   ? deployments()
                   : view === 'local'
-                    ? html`${live(data.apps)}${queue}`
+                    ? html`<a href="#mcp">Connect JavaScript, Python, CLI or MCP →</a>${live(data.apps)}${queue}`
                     : html`${workersPanel(data, action)}
                         <div class="oc-panel">
                           <h2>Inference service</h2>

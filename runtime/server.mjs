@@ -1,4 +1,5 @@
 import { attachRealtime } from './control/streams.mjs'
+import { sdkGateway } from './sdk/gateway.mjs'
 import { localClient } from './local-client.mjs'
 import { assetLinks } from './control/asset-links.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
@@ -94,6 +95,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     },
     hookOptions: { env, transport: overrides.hookTransport },
   })
+  const sdk = sdkGateway({ control, inference: deps.inference, configured: deps.configured })
   const workflows = workflowService(
     env.OPENFAL_DB || ':memory:',
     serverNodes(deps, selected),
@@ -147,9 +149,13 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       (req.headers.authorization === 'Bearer ' + token ||
         (local && req.headers.authorization === 'Key ' + token))
     const secret = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : ''
+    if (req.url === '/sdk/jobs' || req.url.startsWith('/sdk/jobs/'))
+      return await sdk.handle({ secret, method: req.method, url: req.url, port, read: () => body(req), reply, res })
     if (!owner && !(req.url === '/control' && control.hasKey(secret)))
       return reply(401, { error: 'Enter the pairing token printed by the local runner.' })
     try {
+      if (owner && req.method === 'POST' && req.url === '/sdk/grants')
+        return reply(200, sdk.manage(await body(req), port))
       if (req.method === 'POST' && req.url === '/asset-links')
         return reply(200, sharedImages.call(await body(req), port))
       if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))

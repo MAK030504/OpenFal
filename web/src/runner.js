@@ -148,6 +148,7 @@ export function setupRunner(onStatus) {
     },
     media: (body) => request(token, '/media', body),
     agent: (body) => request(token, '/agent', body),
+    sdkGrants: body => request(token, '/sdk/grants', body),
     gpu: (body, signal) => request(token, '/gpu', body, signal),
     deviceStatus: () => request(token, '/status'),
     localVideo: (body) => request(token, '/local-video', body),
