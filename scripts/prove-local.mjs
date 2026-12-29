@@ -26,6 +26,23 @@ const config = {
     width: 512,
     files: ['mini-pixel-art/model.onnx', 'mini-pixel-art/palette.bin', 'mini-pixel-art/vocab.json'],
   },
+  story: {
+    model: 'Kokoro 82M, Heart with AnticPan L-P1 artwork',
+    license: 'Apache-2.0',
+    revision: '1939ad2a8e416c0acfeecc08a694d14ef25f2231',
+    imageModel: { license: 'MIT', revision: 'bd954d7888f863e37a6af8846bb523bf6aec214f' },
+    prompt: 'A small red boat on a blue lake.',
+    route: 'workflows/story',
+    width: 1280,
+    files: [
+      'kokoro/onnx/model_quantized.onnx',
+      'kokoro/voices/af_heart.bin',
+      'kokoro/cmudict.dict',
+      'mini-pixel-art/model.onnx',
+      'mini-pixel-art/palette.bin',
+      'mini-pixel-art/vocab.json',
+    ],
+  },
   zimage: {
     model: 'Z-Image Turbo',
     license: 'Apache-2.0',
@@ -45,7 +62,7 @@ const config = {
     files: ['kokoro/onnx/model_quantized.onnx', 'kokoro/voices/af_heart.bin', 'kokoro/cmudict.dict'],
   },
 }[kind]
-if (!config) throw Error('Choose sprite, workflow, zimage or speech.')
+if (!config) throw Error('Choose sprite, workflow, story, zimage or speech.')
 const temp = await mkdtemp(join(tmpdir(), 'openfal-local-test-'))
 process.env.STUDIO_NO_OPEN = '1'
 process.env.OPENFAL_DB = join(temp, 'test.sqlite')
@@ -74,24 +91,26 @@ try {
     assert(size > 0, 'Missing local asset ' + path)
   }
   const voice = kind === 'speech'
-  const workflow = kind === 'workflow'
+  const movie = kind === 'story'
+  const workflow = kind === 'workflow' || movie
+  const projectName = movie ? 'Lake story' : 'Golden crown'
   let save, start
   if (workflow) {
     await page.locator('#close').click()
     await page.goto(app.url + '#workflows')
     const root = page.locator('#workflows')
-    await root.getByLabel('Open workflow').selectOption('sprite')
+    await root.getByLabel('Open workflow').selectOption(movie ? 'story' : 'sprite')
     assert.equal(await root.getByLabel('Prompt', { exact: true }).inputValue(), config.prompt)
-    await root.getByLabel('Workflow name').fill('Golden crown')
+    await root.getByLabel('Workflow name').fill(projectName)
     await root.locator('[data-save]').click()
     await root.locator('.wf-note').filter({ hasText: 'Saved' }).waitFor()
     await page.goto(app.url + '#home')
     await page.reload()
     await page.goto(app.url + '#workflows')
-    await root.getByLabel('Open workflow').selectOption({ label: 'Golden crown' })
+    await root.getByLabel('Open workflow').selectOption({ label: projectName })
     assert.equal(await root.getByLabel('Prompt', { exact: true }).inputValue(), config.prompt)
     assert.equal(await root.locator('.drawflow-node').count(), 5)
-    assert.equal(await root.locator('.main-path').count(), 4)
+    assert.equal(await root.locator('.main-path').count(), movie ? 6 : 4)
     start = performance.now()
     await root.locator('[data-run]').click()
     await root
@@ -100,7 +119,7 @@ try {
       .waitFor({ timeout: 120000 })
     assert.match(await root.locator('.wf-note').textContent(), /^Completed · 1 output · 0 reused/)
     assert.equal(await root.locator('.wf-trace [data-state="Done"]').count(), 5)
-    save = root.locator('a[download="workflow.png"]')
+    save = root.locator(movie ? 'a[download="workflow.mp4"]' : 'a[download="workflow.png"]')
   } else {
     if (kind === 'zimage') await page.locator('#tryLocal').click()
     else await page.locator('#browserModels a[href="#' + config.route + '"]').click()
@@ -125,8 +144,48 @@ try {
   const seconds = Math.round((performance.now() - start) / 10) / 100
   const [result] = await Promise.all([page.waitForEvent('download'), save.click()])
   const data = await readFile(await result.path())
-  const file = kind + (voice ? '.wav' : '.png')
-  if (voice) {
+  const file = kind + (voice ? '.wav' : movie ? '.mp4' : '.png')
+  if (movie) {
+    assert.equal(data.toString('ascii', 4, 8), 'ftyp')
+    await page.waitForFunction(() => document.querySelector('#workflows video')?.readyState >= 2)
+    const stats = await page.locator('#workflows video').evaluate(async (video) => {
+      const ctx = new OfflineAudioContext(1, 1, 48000)
+      const track = await ctx.decodeAudioData(await (await fetch(video.src)).arrayBuffer())
+      const samples = track.getChannelData(0)
+      const rms = Math.sqrt(samples.reduce((n, v) => n + v * v, 0) / samples.length)
+      const canvas = document.createElement('canvas')
+      canvas.width = 160
+      canvas.height = 90
+      await new Promise((resolve, reject) => {
+        video.addEventListener('error', () => reject(Error('Cannot decode the rendered video.')), {
+          once: true,
+        })
+        video.addEventListener('seeked', resolve, { once: true })
+        video.currentTime = video.duration / 2
+      })
+      const pixels = canvas.getContext('2d')
+      pixels.drawImage(video, 0, 0, 160, 90)
+      const colors = new Set(new Uint32Array(pixels.getImageData(0, 0, 160, 90).data.buffer)).size
+      return {
+        rms,
+        colors,
+        sound: track.duration,
+        duration: video.duration,
+        width: video.videoWidth,
+        height: video.videoHeight,
+      }
+    })
+    console.log('Decoded media', stats)
+    assert(stats.width === 1280 && stats.height === 720 && stats.duration >= 3)
+    assert(stats.colors > 10 && stats.rms > 0.001 && stats.sound > 0.5)
+    config.playback = stats
+    const root = page.locator('#workflows')
+    await root.locator('[data-replay]').click()
+    await root
+      .locator('.wf-note')
+      .filter({ hasText: 'Completed · 1 output · 5 reused' })
+      .waitFor({ timeout: 5000 })
+  } else if (voice) {
     assert.equal(data.toString('ascii', 0, 4), 'RIFF')
     assert(data.length > 48044)
   } else {

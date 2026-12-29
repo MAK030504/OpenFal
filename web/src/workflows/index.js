@@ -4,7 +4,7 @@ import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
 import { schedule, execute } from './execute.js'
 import { list, saveAsset } from '../console/store.js'
-import { kinds, starter, template, mediaTemplates, presets, readGraph, plan } from './graph.js'
+import { inputType, kinds, starter, template, mediaTemplates, presets, readGraph, plan } from './graph.js'
 import './workflows.css'
 
 export function mountWorkflows(root, { runner, modules, overrides }) {
@@ -92,11 +92,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (type === 'videoOutput')
       fields =
         '<video controls playsinline hidden></video><a hidden download>Download video ↓</a><span>Run to preview</span>'
-    else if (['clip', 'ltx', 'wan'].includes(type))
-      fields =
-        type === 'clip'
-          ? '<small>Browser · One caption per line</small>'
-          : '<small>Local GPU · ComfyUI</small>' + seedControl
+    else if (['clip', 'narrate', 'ltx', 'wan'].includes(type))
+      fields = ['clip', 'narrate'].includes(type)
+        ? '<small>Browser · One caption per line</small>'
+        : '<small>Local GPU · ComfyUI</small>' + seedControl
+    else if (type === 'dub') fields = '<small>Video + speech · Replaces original sound</small>'
     else if (presets[type])
       fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
     else if (type === 'cutout') fields = '<small>MediaPipe · On-device portrait mask</small>'
@@ -116,20 +116,22 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields = '<small>Paid · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small>'
     else fields = '<small>Browser · Procedural</small>' + seedControl
     if (kind.out === 'video') {
-      fields +=
-        '<label>Shape<select data-shape><option>16:9</option><option>9:16</option><option>1:1</option></select></label>'
-      if (['clip', 'ltx', 'wan'].includes(type))
+      if (type !== 'dub')
+        fields +=
+          '<label>Shape<select data-shape><option>16:9</option><option>9:16</option><option>1:1</option></select></label>'
+      if (['clip', 'narrate', 'ltx', 'wan'].includes(type))
         fields +=
           '<label>Seconds<select data-seconds>' +
-          (type === 'clip' ? '<option>2</option>' : '') +
+          (['clip', 'narrate'].includes(type) ? '<option>2</option>' : '') +
           '<option>3</option><option>4</option><option>5</option></select></label>'
-      if (type === 'clip')
+      if (['clip', 'narrate', 'dub'].includes(type))
         fields +=
           '<label>Export format<select data-format><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
     }
     if (kind.frames)
       fields =
         '<div class="wf-input-labels">Text · ' +
+        (kind.narration ? 'Audio · ' : '') +
         (kind.required
           ? 'Reference image'
           : type === 'ltx'
@@ -139,7 +141,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields
     const id = editor.addNode(
       type,
-      +!!kind.in + (kind.frames || 0),
+      +!!kind.in + (kind.frames || 0) + Number(!!kind.narration),
       +!!kind.out,
       x,
       y,
@@ -153,20 +155,23 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields,
     )
     const node = element(id)
-    if (kind.frames) {
+    if (kind.frames || kind.narration) {
       const labels = [
         'Prompt',
         kind.required ? 'Reference image' : 'First frame (optional)',
         'Last frame (optional)',
       ]
       node.querySelectorAll('.inputs .input').forEach((port, i) => {
-        port.title = labels[i]
-        port.dataset.medium = i ? 'image' : 'text'
+        port.title = kind.narration
+          ? [kind.in === 'text' ? 'Captions' : 'Video', 'Speech', 'Picture (optional)'][i]
+          : labels[i]
+        port.dataset.medium = inputType(kind, i + 1)
       })
     }
-    if (kind.out === 'video') node.querySelector('[data-shape]').value = ratio
-    if (['clip', 'ltx', 'wan'].includes(type)) node.querySelector('[data-seconds]').value = String(seconds)
-    if (type === 'clip') node.querySelector('[data-format]').value = format
+    if (kind.out === 'video' && type !== 'dub') node.querySelector('[data-shape]').value = ratio
+    if (['clip', 'narrate', 'ltx', 'wan'].includes(type))
+      node.querySelector('[data-seconds]').value = String(seconds)
+    if (['clip', 'narrate', 'dub'].includes(type)) node.querySelector('[data-format]').value = format
     if (kind.out) node.querySelector('.outputs .output').dataset.medium = kind.out
     node.querySelector('button').onclick = () => editor.removeNodeId('node-' + id)
     if (type === 'prompt' || type === 'suffix') node.querySelector('textarea').value = prompt

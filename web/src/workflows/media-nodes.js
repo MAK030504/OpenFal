@@ -79,9 +79,12 @@ export function mediaNodes({ moduleFor, runner, engine, readRemote }) {
   })
   const clip = moduleFor(async ({ node, input, frames, progress, signal }) => {
     const { encode } = await import('../tools/clip.js')
-    const files = await Promise.all(frames.map(async (f) => (await fetch(boundedImage(f, 8))).blob()))
+    const voice = node.type === 'narrate' ? frames[0] : undefined
+    const pictures = node.type === 'narrate' ? frames.slice(1) : frames
+    const files = await Promise.all(pictures.map(async (f) => (await fetch(boundedImage(f, 8))).blob()))
     return encode({
       script: input,
+      voice,
       files,
       ratio: node.ratio,
       seconds: node.seconds,
@@ -97,14 +100,33 @@ export function mediaNodes({ moduleFor, runner, engine, readRemote }) {
     falVideo: model,
     falAnimate: model,
     clip,
-    wan: moduleFor(async ({ node, input, frames, stopped, progress, signal }) => {
-      const result = await runWan(runner, {
-        images: frames.map((frame) => boundedImage(frame, 4)),
-        prompt: input, ratio: node.ratio, seconds: node.seconds, seed: node.seed,
-      }, {
-        stopped, progress,
-        allowInstall: ({ gb }) => confirm('Download Wan 2.1 (' + gb + ' GB, Apache 2.0) to run this step?'),
+    narrate: clip,
+    dub: moduleFor(async ({ node, input, frames, progress, signal }) => {
+      const { dub } = await import('../tools/narration.js')
+      return dub({
+        file: input,
+        voice: frames[0],
+        format: node.format,
+        signal: signal || new AbortController().signal,
+        onFrame: (n) => progress('Encoding ' + n + '%'),
       })
+    }),
+    wan: moduleFor(async ({ node, input, frames, stopped, progress, signal }) => {
+      const result = await runWan(
+        runner,
+        {
+          images: frames.map((frame) => boundedImage(frame, 4)),
+          prompt: input,
+          ratio: node.ratio,
+          seconds: node.seconds,
+          seed: node.seed,
+        },
+        {
+          stopped,
+          progress,
+          allowInstall: ({ gb }) => confirm('Download Wan 2.1 (' + gb + ' GB, Apache 2.0) to run this step?'),
+        },
+      )
       if (!result) throw Error('Clip stopped.')
       return loadVideo(result, signal)
     }),

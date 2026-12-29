@@ -55,6 +55,8 @@ export const kinds = {
   },
   wan: { title: 'Wan 2.1', in: 'text', frames: 1, out: 'video', provider: 'comfyui' },
   ltx: { title: 'LTX 2.5', in: 'text', frames: 2, out: 'video', provider: 'comfyui' },
+  narrate: { title: 'Spoken captions', in: 'text', narration: true, frames: 1, out: 'video' },
+  dub: { title: 'Replace soundtrack', in: 'video', narration: true, out: 'video' },
   clip: { title: 'Caption clip', in: 'text', frames: 1, out: 'video' },
   videoOutput: { title: 'Video output', in: 'video' },
 }
@@ -72,6 +74,7 @@ export const mediaTemplates = {
   postcard: [postcard.name],
   sprite: ['Pixel badge'],
   talk: ['Spoken message'],
+  story: ['Narrated picture'],
   clip: ['Caption film', 'clip', 'A ridge in the morning light\nOne quiet moment'],
   movie: ['Image to video · fal', 'falAnimate', 'A slow move forward. Mist rises from the lake.'],
   wan: ['Animate locally · Wan 2.1', 'wan', 'A flock of birds rises together above the lake.'],
@@ -101,6 +104,26 @@ function storyboard(key) {
   }
 }
 export function template(key) {
+  if (key === 'story')
+    return {
+      version: 1,
+      name: mediaTemplates.story[0],
+      nodes: [
+        { id: 1, type: 'prompt', prompt: 'A small red boat on a blue lake.', x: 16, y: 45 },
+        { id: 2, type: 'sprite', seed: 42, x: 312, y: 270 },
+        { id: 3, type: 'speech', model: 'Heart', x: 312, y: 58 },
+        { id: 4, type: 'narrate', x: 608, y: 135, seconds: 3, format: 'mp4', ratio: '16:9' },
+        { id: 5, type: 'videoOutput', x: 904, y: 140 },
+      ],
+      edges: [
+        [1, 2],
+        [1, 3],
+        [1, 4],
+        [3, 4, 2],
+        [2, 4, 3],
+        [4, 5],
+      ],
+    }
   if (key === 'sprite' || key === 'talk') {
     const badge = key === 'sprite'
     return {
@@ -261,6 +284,12 @@ export function readGraph(raw) {
   return { version: 1, name: raw.name.trim(), nodes, edges }
 }
 
+export function inputType(kind, port) {
+  if (port === 1) return kind.in
+  if (kind.narration && port === 2) return 'audio'
+  return port <= 1 + Number(!!kind.narration) + (kind.frames || 0) ? 'image' : undefined
+}
+
 export function plan(graph) {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]))
   const parent = new Map()
@@ -268,7 +297,7 @@ export function plan(graph) {
   for (const [from, to, port = 1] of graph.edges) {
     const output = kinds[byId.get(from).type].out
     const target = kinds[byId.get(to).type]
-    const expected = port === 1 ? target.in : port <= 1 + (target.frames || 0) ? 'image' : undefined
+    const expected = inputType(target, port)
     if (!output || output !== expected)
       throw Error('Incompatible connection. Match text, image, audio and video ports.')
     const sources = parent.get(to) || []
@@ -281,6 +310,8 @@ export function plan(graph) {
   if (!outputs.length) throw Error('Add an Output node.')
   for (const n of graph.nodes) {
     const sources = parent.get(n.id) || []
+    if (kinds[n.type].narration && !sources[1])
+      throw Error('Connect a speech recording to ' + kinds[n.type].title + '.')
     if ((kinds[n.type].required || sources[2]) && !sources[1])
       throw Error('Connect the first image port on ' + kinds[n.type].title + '.')
     if ((kinds[n.type].in && !sources[0]) || (kinds[n.type].out && !used.has(n.id)))

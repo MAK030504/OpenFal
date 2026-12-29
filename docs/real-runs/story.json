@@ -1,0 +1,35 @@
+{
+  "model": "Kokoro 82M, Heart with AnticPan L-P1 artwork",
+  "license": "Apache-2.0",
+  "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231",
+  "imageModel": {
+    "license": "MIT",
+    "revision": "bd954d7888f863e37a6af8846bb523bf6aec214f"
+  },
+  "prompt": "A small red boat on a blue lake.",
+  "route": "workflows/story",
+  "width": 1280,
+  "files": [
+    "kokoro/onnx/model_quantized.onnx",
+    "kokoro/voices/af_heart.bin",
+    "kokoro/cmudict.dict",
+    "mini-pixel-art/model.onnx",
+    "mini-pixel-art/palette.bin",
+    "mini-pixel-art/vocab.json"
+  ],
+  "playback": {
+    "rms": 0.06422249688521303,
+    "colors": 4581,
+    "sound": 2.517333333333333,
+    "duration": 3,
+    "width": 1280,
+    "height": 720
+  },
+  "file": "story.mp4",
+  "seconds": 8.94,
+  "bytes": 470534,
+  "sha256": "13855126c3c2c9e39dfa3d054b92b90c8d42cd45cc12eeb85103d1d2f0848733",
+  "date": "2026-12-29T02:37:47.011Z",
+  "platform": "darwin arm64",
+  "browser": "Chrome 159.0.8154.113"
+}

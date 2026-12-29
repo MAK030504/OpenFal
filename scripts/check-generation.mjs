@@ -6,17 +6,24 @@ const { createCanvas, loadImage } = createRequire(new URL('../runtime/package.js
   '@napi-rs/canvas',
 )
 const kind = process.argv[2]
-assert(['sprite', 'speech', 'zimage', 'workflow'].includes(kind))
+assert(['sprite', 'speech', 'zimage', 'workflow', 'story'].includes(kind))
 const root = new URL('../docs/real-runs/', import.meta.url)
 const meta = JSON.parse(await readFile(new URL(kind + '.json', root)))
 assert.equal(meta.platform, 'darwin arm64')
 assert(meta.seconds > 0 && meta.prompt.length > 0 && meta.revision.length === 40)
 assert(['MIT', 'Apache-2.0'].includes(meta.license))
-assert.equal(meta.file, kind + (kind === 'speech' ? '.wav' : '.png'))
+assert.equal(meta.file, kind + (kind === 'speech' ? '.wav' : kind === 'story' ? '.mp4' : '.png'))
 const data = await readFile(new URL(meta.file, root))
 assert.equal(meta.bytes, data.length)
 assert.equal(meta.sha256, createHash('sha256').update(data).digest('hex'))
-if (kind === 'speech') {
+if (kind === 'story') {
+  assert.equal(data.toString('ascii', 4, 8), 'ftyp')
+  assert(data.includes(Buffer.from('avc1')) && data.includes(Buffer.from('mp4a')))
+  assert(meta.playback.rms > 0.001 && meta.playback.sound > 0.5 && meta.playback.colors > 10)
+  assert.equal(meta.playback.width, 1280)
+  assert.equal(meta.playback.height, 720)
+  assert.equal(meta.imageModel.license, 'MIT')
+} else if (kind === 'speech') {
   assert.equal(data.toString('ascii', 0, 4), 'RIFF')
   assert.equal(data.toString('ascii', 8, 12), 'WAVE')
   assert.equal(data.readUInt32LE(24), 24000)

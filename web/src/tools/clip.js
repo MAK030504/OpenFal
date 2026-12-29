@@ -1,6 +1,5 @@
 import { html, render } from 'lit-html'
 const dimensions = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [960, 960] }
-const fps = 24
 function linesFor(text, ctx, width) {
   const lines = []
   let line = ''
@@ -60,7 +59,7 @@ function draw(ctx, caption, image, t, theme) {
   )
   ctx.restore()
 }
-export async function encode({ script, files, seconds, ratio, theme, format, signal, onFrame }) {
+export async function encode({ script, files, voice, seconds, ratio, theme, format, signal, onFrame }) {
   const scenes = script
     .split(/\r?\n/)
     .map((s) => s.trim())
@@ -72,52 +71,41 @@ export async function encode({ script, files, seconds, ratio, theme, format, sig
     files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 8388608)
   )
     throw Error('Use at most one JPEG, PNG or WebP per line, up to 8 MiB each.')
-  const { Output, BufferTarget, CanvasSource, WebMOutputFormat, Mp4OutputFormat, canEncodeVideo } =
-    await import('mediabunny')
+  const [{ encodeFrames }, { narration }] = await Promise.all([
+    import('./media-export.js'),
+    import('./narration.js'),
+  ])
   const [width, height] = dimensions[ratio]
-  const mp4 = format === 'mp4',
-    codec = mp4 ? 'avc' : 'vp9'
-  const bitrate = 3_000_000
-  if (!(await canEncodeVideo(codec, { width, height, bitrate })))
-    throw Error(
-      'This browser cannot export ' + format.toUpperCase() + '. Try the other format or open Chrome.',
-    )
   const canvas = Object.assign(document.createElement('canvas'), { width, height })
   const ctx = canvas.getContext('2d', { alpha: false })
-  const output = new Output({
-    format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(),
-    target: new BufferTarget(),
-  })
-  const source = new CanvasSource(canvas, { codec, bitrate })
-  output.addVideoTrack(source, { frameRate: fps })
-  const steps = fps * seconds
+  const audio = await narration(voice, signal)
+  const total = Math.max(scenes.length * seconds, audio?.duration || 0)
+  const perScene = total / scenes.length
   await document.fonts.ready
-  signal.throwIfAborted()
-  await output.start()
+  let image,
+    current = -1
   try {
-    for (const [index, caption] of scenes.entries()) {
-      const file = files.length ? files[index % files.length] : null
-      const image = file ? await createImageBitmap(file) : null
-      try {
-        if (image && image.width * image.height > 24e6)
-          throw Error('Choose images no larger than 24 megapixels.')
-        for (let j = 0; j < steps; j++) {
-          signal.throwIfAborted()
-          draw(ctx, caption, image, (j + 0.5) / steps, theme)
-          const n = index * steps + j
-          await source.add(n / fps, 1 / fps, { keyFrame: j === 0 })
-          if (j % 8 === 0) onFrame(Math.round((100 * (n + 1)) / (steps * scenes.length)))
+    return await encodeFrames({
+      canvas,
+      audio,
+      signal,
+      format,
+      progress: onFrame,
+      total,
+      async draw(time) {
+        const index = Math.min(scenes.length - 1, Math.floor(time / perScene))
+        if (index !== current) {
+          current = index
+          image?.close()
+          image = files.length ? await createImageBitmap(files[index % files.length]) : null
+          if (image && image.width * image.height > 24e6)
+            throw Error('Choose images no larger than 24 megapixels.')
         }
-      } finally {
-        image?.close()
-      }
-    }
-    source.close()
-    await output.finalize()
-    return new Blob([output.target.buffer], { type: 'video/' + format })
-  } catch (e) {
-    await output.cancel().catch(() => {})
-    throw e
+        draw(ctx, scenes[index], image, (time - index * perScene) / perScene, theme)
+      },
+    })
+  } finally {
+    image?.close()
   }
 }
 export function mountClip(root, signal) {
@@ -129,24 +117,38 @@ export function mountClip(root, signal) {
       <summary>Make a caption video in your browser</summary>
       <p>
         Write a line above for each scene. Add optional photos in sequence, or use a graphic background.
-        Photos repeat to fill the script. Export a silent clip without AI or uploads.
+        Photos repeat to fill the script. Add a WAV from Speech or export a silent clip. The scenes stretch to
+        fit a longer recording. Files stay in this tab.
       </p>
       <form>
         <fieldset>
           <label
+            >Make a video<select name="mode">
+              <option value="clip">From captions and photos</option>
+              <option value="dub">Replace a video's soundtrack</option>
+            </select></label
+          >
+          <label hidden data-dub
+            >Source video<input type="file" name="movie" accept="video/webm,video/mp4"
+          /></label>
+          <label data-scene
             >Scene photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple name="photos"
           /></label>
           <label
+            ><span data-voice>Optional narration</span
+            ><input name="narration" accept=".wav,audio/wav" type="file"
+          /></label>
+          <label data-scene
             >Frame shape<select name="shape">
               ${Object.keys(dimensions).map((r) => html`<option>${r}</option>`)}
             </select></label
           >
-          <label
+          <label data-scene
             >Seconds per line<select name="seconds">
               ${[2, 3, 4, 5].map((t) => html`<option>${t}</option>`)}
             </select></label
           >
-          <label
+          <label data-scene
             >Backdrop<select name="theme">
               <option>Blue</option>
               <option>Lime</option>
@@ -183,6 +185,18 @@ export function mountClip(root, signal) {
     player.hidden = link.hidden = true
   }
   signal?.addEventListener('abort', clear, { once: true })
+  const intro = host.querySelector('details > p')
+  const description = intro.textContent
+  const mode = form.elements.mode
+  mode.onchange = () => {
+    const replace = mode.value === 'dub'
+    for (const row of form.querySelectorAll('[data-scene]')) row.hidden = replace
+    form.querySelector('[data-dub]').hidden = !replace
+    form.querySelector('[data-voice]').textContent = replace ? 'New soundtrack (WAV)' : 'Optional narration'
+    intro.textContent = replace
+      ? 'Add your own video and a WAV recording, each up to one minute. The new audio replaces all sound. A longer track holds the last frame. The video stays on this device.'
+      : description
+  }
   form.onsubmit = async (e) => {
     e.preventDefault()
     if (job) return
@@ -194,16 +208,23 @@ export function mountClip(root, signal) {
     cancel.hidden = false
     status.textContent = 'Preparing export…'
     try {
-      const blob = await encode({
-        script: prompt.value,
-        files: Array.from(form.elements.photos.files),
-        seconds: Number(data.get('seconds')),
-        ratio: data.get('shape'),
-        theme: data.get('theme'),
+      const settings = {
+        voice: form.elements.narration.files[0],
         format,
         signal: job.signal,
         onFrame: (n) => (status.textContent = 'Encoding ' + n + '%'),
-      })
+      }
+      const blob =
+        mode.value === 'dub'
+          ? await (await import('./narration.js')).dub({ ...settings, file: form.elements.movie.files[0] })
+          : await encode({
+              ...settings,
+              script: prompt.value,
+              files: Array.from(form.elements.photos.files),
+              seconds: Number(data.get('seconds')),
+              ratio: data.get('shape'),
+              theme: data.get('theme'),
+            })
       job.signal.throwIfAborted()
       url = URL.createObjectURL(blob)
       player.src = link.href = url

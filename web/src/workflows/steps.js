@@ -1,4 +1,4 @@
-import { kinds } from './graph.js'
+import { kinds, inputType } from './graph.js'
 
 // Both layouts operate on the same controls and Drawflow connections. Switching views
 // keeps the original node positions, render cache, unsaved inputs and download URLs.
@@ -22,18 +22,24 @@ export function mountSteps({ root, editor, getNodes, element, fit }) {
       links.className = 'wf-links'
       for (const [port, input] of Object.entries(node.inputs)) {
         const primary = port === 'input_1'
-        const medium = primary ? kind.in : 'image'
+        const medium = inputType(kind, Number(port.slice(6)))
         const label = document.createElement('label')
         label.textContent = primary
           ? { text: 'Text from', image: 'Image from', video: 'Video from', audio: 'Audio from' }[medium]
-          : port === 'input_2'
-            ? kind.required
-              ? 'Reference image from'
-              : 'First frame from'
-            : 'Last frame from'
+          : kind.narration
+            ? medium === 'audio'
+              ? 'Speech from'
+              : 'Picture from'
+            : port === 'input_2'
+              ? kind.required
+                ? 'Reference image from'
+                : 'First frame from'
+              : 'Last frame from'
         const choice = document.createElement('select')
         choice.dataset.wire = port
-        choice.add(new Option(!primary && !kind.required ? 'Optional' : 'Choose a step', ''))
+        choice.add(
+          new Option(!primary && !kind.required && medium !== 'audio' ? 'Optional' : 'Choose a step', ''),
+        )
         nodes.forEach((candidate, i) => {
           if (candidate.id !== node.id && kinds[candidate.name].out === medium)
             choice.add(new Option(i + 1 + ' · ' + kinds[candidate.name].title, String(candidate.id)))

@@ -61,3 +61,35 @@ test('unavailable image input skips paid editing and the dependent output', asyn
   )
   assert.equal(cache.has(4), false)
 })
+
+test('narration and soundtrack replacement enforce audio types and invalidate downstream renders', async () => {
+  const story = template('story')
+  const withoutVoice = { ...story, edges: story.edges.filter(([source]) => source !== 3) }
+  assert.throws(() => plan(readGraph(withoutVoice)), /speech recording|unused/)
+  withoutVoice.edges.push([2, 4, 2])
+  assert.throws(() => plan(readGraph(withoutVoice)), /Incompatible/)
+  story.nodes.push({ id: 6, type: 'dub', x: 420, y: 125, format: 'webm' })
+  story.edges = story.edges.filter(([source]) => source !== 4)
+  story.edges.push([4, 6], [3, 6, 2], [6, 5])
+  const graph = readGraph(story)
+  const cache = new Map()
+  const stages = {
+    ...modules,
+    sprite: modules.browser,
+    speech: step(() => new Blob([new Uint8Array(512)], { type: 'audio/wav' })),
+    narrate: modules.clip,
+    dub: step(({ input, frames: [audio] }) => new Blob([input, audio], { type: 'video/webm' })),
+  }
+  const { results, errors } = await execute(schedule(graph, cache), cache, stages)
+  assert.deepEqual(errors, [])
+  assert.equal(results[0].video.type, 'video/webm')
+  graph.nodes[2].model = 'Bella'
+  assert.deepEqual(
+    schedule(graph, cache, true)
+      .filter((s) => s.reuse)
+      .map((s) => s.node.id),
+    [1, 2],
+  )
+  story.edges.push([2, 6, 3])
+  assert.throws(() => plan(readGraph(story)), /Incompatible/)
+})

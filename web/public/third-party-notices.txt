@@ -27231,8 +27231,10 @@ Super Resolution 10 from https://github.com/onnx/models/tree/main/validated/visi
 Apache License 2.0 — see models/LICENSE-ONNX.txt. Model distributed unchanged. SHA-256 85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e.
 Real-ESRGAN from https://github.com/xinntao/Real-ESRGAN is an optional separate local download.
 
-Browser video export uses Mediabunny 1.66.8, MPL-2.0. See LICENSE-Mediabunny.txt.
-Source for the unmodified library is available at https://www.npmjs.com/package/mediabunny/v/1.66.8 and https://github.com/Vanilagy/mediabunny.
+Video export reuses the studio family's canvas encoder and native video reader from
+https://github.com/imagine-art/OpenKrea/tree/61b41a0/src/tools
+MP4 output uses https://github.com/Vanilagy/mp4-muxer 5.2.2 (MIT, LICENSE-mp4-muxer.txt).
+WebM output uses https://github.com/Vanilagy/webm-muxer 5.1.4 (MIT, LICENSE-webm-muxer.txt).
 
 OpenFal speech, audio and 3D modules
 The speech worker uses ONNX Runtime Web, Kokoro, CMUdict and an adapted massless loader.
