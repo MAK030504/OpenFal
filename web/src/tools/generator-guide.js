@@ -2,6 +2,8 @@ import { html, nothing } from 'lit-html'
 import EmblaCarousel from 'embla-carousel'
 import { download } from '../console/store.js'
 import { falCatalog, falReference } from '../models/fal.js'
+import { publicArtwork } from '../models/api-examples.js'
+import { copyText } from '../models/reference-copy.js'
 import { relatedTools } from './photo-page.js'
 import { generators } from './generator-catalog.js'
 import { launchFilm, modelIdeas, promptTips, imageSpecifications } from './generator-tour.js'
@@ -290,23 +292,25 @@ export function exampleCode(tool, operations) {
   let language = 'JavaScript',
     operation = 0,
     edit = false
+  const endpoint = () => operations ? operations[operation][1] : edit ? tool.reference : tool.endpoint
   function snippet() {
     if (operations) {
       const [, id, input] = operations[operation]
-      return falReference.snippet(id, input, language)
+      const options = id.startsWith('minimax/h3-max/') ? { prompt_expansion_mode: 'balanced' } : {}
+      return falReference.snippet(id, { ...options, ...input }, language)
     }
-    const body = edit ? { prompt: features[1][3], image_urls: ['YOUR_IMAGE_URL'] } : { prompt: cards[0][2] }
+    const body = edit ? { prompt: features[1][3], image_urls: [publicArtwork('product-shot')] } : { prompt: cards[0][2] }
     if (tool.slug === 'kling-image-4' && !edit) {
       body.result_type = 'series'
       body.prompt =
         'A visual series of the same orange coupe. Start with the headlights and finish with a wide view of the car on a wet road.'
     }
     if (edit && ['kling-image-4', 'mai-image-2.7'].includes(tool.slug)) {
-      body.image_urls.push('SECOND_IMAGE_URL')
+      body.image_urls.push(publicArtwork('interior'))
       body.prompt =
         'Keep the bottle from the first image. Use the surface, lighting and color palette from the second image.'
     }
-    return falReference.snippet(edit ? tool.reference : tool.endpoint, body, language)
+    return falReference.snippet(endpoint(), body, language)
   }
   function pick(e) {
     const selected = e.currentTarget,
@@ -317,15 +321,16 @@ export function exampleCode(tool, operations) {
     for (const button of selected.parentNode.children)
       button.setAttribute('aria-pressed', String(button === selected))
     host.querySelector('pre').textContent = snippet()
+    host.closest('.fg-api').querySelector('.fg-doc').href = detail(endpoint()) + '/api'
     host.querySelector('.fg-copy').textContent = 'Copy'
   }
   return html`<section class="fg-api">
     <span>API guide</span>
     <h2>Use ${tool.name} in your application</h2>
     <p>
-      Run these examples on a server with your own provider account and client library. Keep credentials on
-      the server. A live request may incur charges. Replace any example URLs with pictures you have permission
-      to share.
+      Use your <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">fal key</a>
+      on a trusted server. Running an example may incur charges. The links use OpenFal pictures.
+      Replace them with files you have permission to share.
       ${
         tool.slug === 'kling-image-4'
           ? 'The text example requests a series. The edit example combines two references.'
@@ -336,7 +341,7 @@ export function exampleCode(tool, operations) {
     </p>
     <div class="fg-code">
       <div role="group" aria-label="Example language">
-        ${['JavaScript', 'Python'].map((lang) => html`<button data-lang=${lang} aria-pressed=${String(language === lang)} @click=${pick}>${lang}</button>`)}
+        ${falReference.languages.map((lang) => html`<button data-lang=${lang} aria-pressed=${String(language === lang)} @click=${pick}>${lang}</button>`)}
       </div>
       <div role="group" aria-label="Example operation">
         ${
@@ -353,23 +358,13 @@ export function exampleCode(tool, operations) {
       </div>
       <button
         class="fg-copy"
-        @click=${async (e) => {
-          const control = e.currentTarget
-          try {
-            await navigator.clipboard.writeText(snippet())
-            control.textContent = 'Copied'
-          } catch {
-            const node = control.parentElement.querySelector('pre')
-            window.getSelection().selectAllChildren(node)
-            control.textContent = 'Copy the highlighted text'
-          }
-        }}
+        @click=${(e) => copyText(e.currentTarget, snippet())}
       >
         Copy
       </button>
       <pre tabindex="0" aria-label="Example code">${snippet()}</pre>
     </div>
-    <a class="fg-doc" href=${detail(tool.endpoint) + '/api'}>Read request details ↗</a>
+    <a class="fg-doc" href=${detail(endpoint()) + '/api'}>Read request details ↗</a>
   </section>`
 }
 
@@ -459,20 +454,7 @@ function examples(tool, usePrompt) {
             <p>${text}</p>
             <div>
               <button @click=${() => usePrompt(text)}>Try this idea ↑</button>
-              <button
-                @click=${async (e) => {
-                  const button = e.currentTarget
-                  try {
-                    await navigator.clipboard.writeText(text)
-                    button.textContent = 'Copied'
-                  } catch {
-                    window.getSelection().selectAllChildren(button.closest('article').querySelector('p'))
-                    button.textContent = 'Copy selection'
-                  }
-                }}
-              >
-                Copy prompt
-              </button>
+              <button @click=${(e) => copyText(e.currentTarget, text)}>Copy prompt</button>
             </div>
           </article>`,
       )}

@@ -22,7 +22,7 @@ export function storyPreview() {
       else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen()
       else throw Error()
     } catch {
-      parent.querySelector('small').textContent = 'Fullscreen is unavailable. Use the player controls below.'
+      parent.querySelector('small').textContent = 'Fullscreen is unavailable. Use the controls on the video.'
     }
   }
   return html`<figure class="fg-film">

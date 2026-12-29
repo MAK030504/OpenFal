@@ -221,6 +221,31 @@ function javascriptValue(json) {
 function snippets(id, body, lang) {
   const json = JSON.stringify(body, null, 2)
   if (lang === 'JSON') return json
+  // Make each side of a two-picture edit easy to replace independently.
+  if (Array.isArray(body?.image_urls) && body.image_urls.length === 2 &&
+      body.image_urls.every((value) => typeof value === 'string')) {
+    const { image_urls, ...rest } = body
+    const [first, second] = image_urls.map((url) => JSON.stringify(url))
+    const options = JSON.stringify(rest, null, 2)
+    if (lang === 'Python')
+      return `import fal_client, json
+
+FIRST_IMAGE_URL = ${first}
+SECOND_IMAGE_URL = ${second}
+inputs = json.loads(${JSON.stringify(options)})
+inputs["image_urls"] = [FIRST_IMAGE_URL, SECOND_IMAGE_URL]
+result = fal_client.subscribe(${JSON.stringify(id)}, arguments=inputs)
+print(result)`
+    if (lang === 'JavaScript')
+      return `import { fal } from "@fal-ai/client";
+
+const FIRST_IMAGE_URL = ${first};
+const SECOND_IMAGE_URL = ${second};
+const input = ${javascriptValue(options)};
+input.image_urls = [FIRST_IMAGE_URL, SECOND_IMAGE_URL];
+const { data } = await fal.subscribe(${JSON.stringify(id)}, {input});
+console.log(data);`
+  }
   if (lang === 'Python')
     return (
       'import fal_client, json\n\nresult = fal_client.subscribe(' +

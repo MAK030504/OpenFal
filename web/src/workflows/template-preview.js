@@ -3,6 +3,7 @@ import { fileData } from '../console/file-data.js'
 import { db, download } from '../console/store.js'
 import { pairPictures } from './pair.js'
 import { example } from './template-samples.js'
+import { copyText } from '../models/reference-copy.js'
 
 export function previewPanel(host, item, open) {
   const sources = [null, null],
@@ -15,7 +16,6 @@ export function previewPanel(host, item, open) {
     animate = false,
     mode = 'stream',
     lang = 'JavaScript',
-    copied = '',
     revision = 0
   const graph = structuredClone(item.graph)
   const prompt = graph.nodes.find((n) => n.type === 'prompt')
@@ -88,18 +88,9 @@ export function previewPanel(host, item, open) {
     }
     download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'pair.json')
   }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(example(mode, lang))
-      copied = 'Copied'
-    } catch {
-      copied = 'Select code to copy'
-      const r = document.createRange()
-      r.selectNodeContents(host.querySelector('code'))
-      getSelection().removeAllRanges()
-      getSelection().addRange(r)
-    }
-    show()
+  function saveCode() {
+    const extension = { JavaScript: 'mjs', Python: 'py', cURL: 'sh' }[lang]
+    download(new Blob([example(mode, lang)], { type: 'text/plain' }), 'run.' + extension)
   }
   function show() {
     render(
@@ -159,6 +150,7 @@ export function previewPanel(host, item, open) {
             <p>
               Choose both pictures above and save the private input file. Run the example in a new folder with
               your local runner’s STUDIO_TOKEN set. It writes frame.png and, if enabled, clip.mp4.
+              <a href="#setup">Set up the local runner ↗</a>
             </p>
             <div class="tp-actions">
               <button class="tp-btn" ?disabled=${!preview} @click=${exportInput}>Save pair.json</button>
@@ -174,7 +166,6 @@ export function previewPanel(host, item, open) {
                     aria-pressed=${mode === key}
                     @click=${() => {
                       mode = key
-                      copied = ''
                       show()
                     }}
                   >
@@ -189,7 +180,6 @@ export function previewPanel(host, item, open) {
                     aria-pressed=${lang === key}
                     @click=${() => {
                       lang = key
-                      copied = ''
                       show()
                     }}
                   >
@@ -198,9 +188,10 @@ export function previewPanel(host, item, open) {
               )}
             </div>
             <div class="tp-sample">
-              <button class="tp-btn" @click=${copy} aria-label="Copy code">${copied || 'Copy'}</button>
-              <pre><code>${example(mode, lang)}</code></pre>
+              <button class="tp-btn" @click=${(e) => copyText(e.currentTarget, example(mode, lang))} aria-label="Copy code">Copy</button>
+              <pre tabindex="0"><code>${example(mode, lang)}</code></pre>
             </div>
+            <button class="tp-btn" @click=${saveCode}>Download script</button>
           </div>
         </div>`,
       host,

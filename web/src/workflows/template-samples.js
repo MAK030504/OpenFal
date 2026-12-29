@@ -1,6 +1,8 @@
 // All six commands read a private, user-exported pair.json from the current folder.
 // This is the local loopback runner. Never embed a session token in downloaded code.
 export function example(mode, lang) {
+  if (!['stream', 'queue'].includes(mode)) throw Error('Select Stream or Queue.')
+  if (!['JavaScript', 'Python', 'cURL'].includes(lang)) throw Error('Choose a supported language.')
   const base = 'http://127.0.0.1:8789/templates/pair/'
   const stream = mode === 'stream'
   if (lang === 'JavaScript')
@@ -24,7 +26,9 @@ for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
     result = JSON.parse(row)
     console.log(result.step)
   }
-}`
+}
+if (buffer.trim()) result = JSON.parse(buffer)
+if (!result) throw Error('No response from the local runner. Check its connection.')`
     : `let result = await response.json()
 while (['queued','running'].includes(result.state)) {
   await new Promise(resolve => setTimeout(resolve, 1000))
@@ -49,9 +53,12 @@ def request(path, body=None):
     req = urllib.request.Request(url + path, body, headers)
     with urllib.request.urlopen(req, timeout=4000) as response:
         if path == "stream":
+            result = None
             for line in response:
                 result = json.loads(line)
                 print(result["step"])
+            if result is None:
+                raise RuntimeError("No response from the local runner. Check its connection.")
             return result
         return json.load(response)
 

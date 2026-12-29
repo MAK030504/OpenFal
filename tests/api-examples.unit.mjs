@@ -16,6 +16,7 @@ const input = {
 }
 const queue = (lang) => falReference.queue(id, input, lang)
 const first = (lang) => falReference.snippet(id, input, lang)
+const edit = { ...input, image_urls: ['https://example.org/one.jpg', 'https://example.org/two.jpg'] }
 
 test('public examples use our files, typed settings and original prompts across all bundled forms', () => {
   for (const model of Object.values(fields)) {
@@ -73,6 +74,8 @@ test('JavaScript snippets use the installed SDK with an isolated transport and c
   ]
   await run(first('JavaScript'))
   assert.deepEqual(sent.splice(0), paths)
+  await run(falReference.snippet(id, edit, 'JavaScript'))
+  assert.deepEqual(sent.splice(0), [['POST', '/' + id, edit], ...paths.slice(1)])
   const { submit, status, result, cancel } = queue('JavaScript')
   await run([submit, status, result].join('\n'))
   assert.deepEqual(sent.splice(0), paths)
@@ -96,6 +99,7 @@ def send(endpoint, *, arguments):
 sys.modules["fal_client"] = types.SimpleNamespace(subscribe=subscribe, submit=send)
 print = lambda *args: None
 ${first('Python')}
+${falReference.snippet(id, edit, 'Python')}
 ${submit}
 ${status}
 ${result}
@@ -106,7 +110,8 @@ sys.stdout.write(json.dumps(calls))
   const output = spawnSync('python3', ['-I', '-'], { input: source, encoding: 'utf8', env: { PATH: process.env.PATH } })
   assert.equal(output.status, 0, output.stderr)
   assert.deepEqual(JSON.parse(output.stdout), [
-    ['subscribe', id, input], ['submit', id, input], ['status', true], 'get', ['submit', id, input], 'cancel',
+    ['subscribe', id, input], ['subscribe', id, edit],
+    ['submit', id, input], ['status', true], 'get', ['submit', id, input], 'cancel',
   ])
 })
 
