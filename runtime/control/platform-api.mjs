@@ -51,6 +51,8 @@ export function platformClient({ key, transport = fetch } = {}) {
     for (const { name, place } of op.params) {
       const value = input.params[name]
       if (value == null) continue
+      if (name === 'url' && op.path.startsWith('/storage/files/') && /[?#]/.test(value))
+        throw Error('Use the original file URL from the upload, without extra parameters or a fragment.')
       if (place === 'path') {
         const segments = op.path.startsWith('/serverless/files/') ? value.split('/') : [value]
         if (segments.some(s => !s.trim() || s === '.' || s === '..' || /[%/\\\\?#]/.test(s)))

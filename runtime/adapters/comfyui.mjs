@@ -1,3 +1,4 @@
+import { checkImageGraph, checkpointName } from '../workflows/image-check.mjs';
 import { cancelPrompt } from '../workflows/cancel-prompt.mjs';
 import { maskedGraph, selection } from '../workflows/masked-edit.mjs';
 import { composeZImage, zImage, zImageAvailable } from '../workflows/z-image.mjs';
@@ -10,7 +11,7 @@ export async function inventory() {
     const [stats, info] = await Promise.all(['/system_stats','/object_info/CheckpointLoaderSimple'].map(path => request(base + path, {}, 3500)));
     const choices = info.CheckpointLoaderSimple.input.required.ckpt_name;
     const names = Array.isArray(choices[0]) ? choices[0] : choices[1].options;
-    const models=names.filter(n=>/\.safetensors$/i.test(n));
+    const models=names.filter(checkpointName);
     const complete=await zImageAvailable(name=>request(base+'/object_info/'+name,{},3500)).catch(()=>false);
     if(complete) models.unshift(zImage.name);
     return {comfy:true, devices:stats.devices,models};
@@ -52,26 +53,33 @@ function imageGraph({ model, prompt, width, height, seed, strength, quality }, u
 async function generate(input, pause, signal) {
   signal?.throwIfAborted();
   const mask = selection(input);
-  let uploaded, region;
+  const prompt = graph(input, input.image && 'reference', mask && 'selection');
+  await checkImageGraph(prompt);
+  signal?.throwIfAborted();
+  const bind = (slot, name) => {
+    if (typeof name !== 'string' || !/^[^/\\:\0]+\.(png|jpe?g|webp)$/i.test(name))
+      throw Error('ComfyUI did not accept the image. Choose it again.');
+    for (const node of Object.values(prompt)) {
+      if (node.class_type === 'LoadImage' && node.inputs.image === slot) node.inputs.image = name;
+    }
+  };
   if (input.image) {
     const match = /^data:(image\/(?:png|jpeg|webp));base64,([a-zA-Z0-9+/=]+)$/.exec(input.image);
     if (!match) throw Error('Invalid reference image.');
     const body = new FormData();
     body.append('image', new Blob([Buffer.from(match[2], 'base64')], { type: match[1] }), randomUUID() + '.' + match[1].split('/')[1]);
-    uploaded = (await request(base + '/upload/image', { method: 'POST', body })).name;
-    if (!uploaded) throw Error('ComfyUI did not accept the reference.');
+    bind('reference', (await request(base + '/upload/image', { method: 'POST', body })).name);
   }
   if (mask) {
     const body = new FormData();
     body.append('image', new Blob([mask], {type: 'image/png'}), randomUUID() + '.png');
-    region = (await request(base + '/upload/image', { method: 'POST', body })).name;
-    if (!region) throw Error('The selection could not be loaded. Choose it again.');
+    signal?.throwIfAborted();
+    bind('selection', (await request(base + '/upload/image', { method: 'POST', body })).name);
   }
   signal?.throwIfAborted();
-  const prompt=graph(input,uploaded,region);
   const save=Object.keys(prompt).find(id=>prompt[id].class_type==='SaveImage');
   const { prompt_id } = await request(base + '/prompt', json({ prompt }));
-  if (!prompt_id) throw Error('ComfyUI rejected this checkpoint or graph.');
+  if (typeof prompt_id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(prompt_id)) throw Error('ComfyUI rejected this checkpoint or graph.');
   for (let i = 0; i < 600; i++) {
     if (signal?.aborted) {
       await cancelPrompt(prompt_id);

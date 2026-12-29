@@ -72,6 +72,10 @@ test('ComfyUI discovery, upload, image conditioning, queue and result', async t 
     switch (new URL(url).pathname) {
       case '/system_stats': return Response.json({ devices: [{ type: 'mps' }] });
       case '/object_info/CheckpointLoaderSimple': return Response.json({ CheckpointLoaderSimple: { input: { required: { ckpt_name: [[sd.name]] } } } });
+      case '/object_info/LoadImage': case '/object_info/VAEEncode': case '/object_info/ImageScale':
+      case '/object_info/KSampler': case '/object_info/CLIPTextEncode':
+      case '/object_info/VAEDecode': case '/object_info/SaveImage':
+        return Response.json({ [new URL(url).pathname.split('/').pop()]: { python_module: 'nodes' } });
       case '/upload/image': return Response.json({ name: 'ref.png' });
       case '/prompt': {
         const { prompt } = JSON.parse(init.body);

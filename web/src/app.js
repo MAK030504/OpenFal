@@ -1,5 +1,6 @@
 import { copyText } from './models/reference-copy.js'
 import { postcardEditor, renderPostcard } from './playground/postcard.js'
+import { hostedControls } from './playground/hosted.js'
 import { mountPlayground } from './playground/index.js'
 import { mountHistory } from './history/index.js'
 import { displayName, readyName } from './model-choice'
@@ -147,6 +148,8 @@ const browser = () => provider === 'browser' || sprite()
 let drawing
 const comfy = () => provider === 'comfyui'
 const cloud = () => !browser() && !comfy()
+const managed = () => cloud() && runner.status?.hostedImages === 1
+const hosted = hostedControls($('#playground'), runner, run, update)
 const ratio = () => $('#input').elements.ratio.value
 const isTurbo = () => comfy() && $('#checkpoint').value === 'Z-Image Turbo'
 function params() {
@@ -161,6 +164,7 @@ function params() {
     })
   }
   if (provider === 'browser') Object.assign(body, postcard.layer)
+  if (managed() && hosted.image) body.image = hosted.image
   if (sprite()) body.model = 'mini-pixel-art/l-p1'
   if (comfy()) {
     body.model = $('#checkpoint').value
@@ -197,23 +201,27 @@ function update() {
         ? 'Run with provider key'
         : postcard.guided ? 'Make postcard' : 'Run'
       : 'Choose model'
-  $('#run').disabled = busy || postcard.pending || (comfy() && readingFile)
+  hosted.select(managed() ? provider : null)
+  $('#run').disabled = busy || postcard.pending || (comfy() && readingFile) || (managed() && hosted.blocked)
+  if (cloud()) $('#operation').textContent = hosted.image ? 'Image edit' : 'Text to image'
   $('#cost').hidden = !cloud()
   $('#cost').textContent = ready()
-    ? 'Your prompt goes to ' + models[provider][0] + '. Provider fees apply.'
+    ? (hosted.image ? 'Your prompt and image go to ' : 'Your prompt goes to ') + models[provider][0] + '. Provider fees apply.'
     : 'Select Choose model, then Use my provider to set up ' + models[provider][0] + '. Provider fees apply.'
   const body = params()
   if (body.image) body.image = '<image data URL>'
   if (body.photo) body.photo = '<local photo data URL>'
-  $('#requestLabel').textContent = browser() ? 'Browser parameters' : 'POST /generate'
+  if (managed()) Object.assign(body, { action: 'submit', edit: !!body.image, confirmed: false })
+  $('#requestLabel').textContent = browser() ? 'Browser parameters' : managed() ? 'POST /hosted-image' : 'POST /generate'
   $('#requestHelp').textContent = sprite()
     ? 'Mini Pixel Art L-P1 runs in this browser. The first use fetches the model and checks its integrity.'
     : browser()
       ? 'Drawn in this browser. Your photo and settings stay on this device.' +
         (body.photo ? ' The example leaves out your photo. Supply its data URL to reproduce the blend.' : '')
       : 'Send JSON to ' +
-        generateUrl +
+        (managed() ? generateUrl.replace('/generate', '/hosted-image') : generateUrl) +
         ' with Authorization: Bearer <pairing token>.' +
+        (managed() ? ' Set confirmed to true only after reviewing charges.' : '') +
         (body.image ? ' Replace the image placeholder with a data URL.' : '')
   $('#request pre').textContent = JSON.stringify(body, null, 2)
 }
@@ -286,7 +294,9 @@ function restore(item) {
   $('#strength').value = p.strength ?? 0.65
   $('output[for=strength]').value = $('#strength').value
   if (p.provider === 'browser') postcard.reopen(p)
-  setReference(p.image)
+
+  if (managed()) hosted.reset(p.image)
+  else setReference(comfy() ? p.image : null)
   showResult(item)
 }
 function tile(label, title, content, action, cover) {
@@ -444,11 +454,12 @@ function error(message) {
   $('#error').hidden = false
   $('#error').textContent = message
 }
-async function run(e) {
+async function run(e, recovery) {
   e.preventDefault()
-  if (busy || postcard.pending || (comfy() && readingFile)) return
+  if (busy || postcard.pending || (comfy() && readingFile) || (managed() && !recovery && hosted.blocked)) return
+  if (recovery && !managed()) return error('Reconnect to the hosted runner to recover this request.')
   if (!ready()) return runner.open(cloud())
-  const body = params()
+  const body = recovery ? { provider, prompt: recovery.prompt || 'Recovered image' } : params()
   if (!body.prompt) return error('Enter a prompt.')
   const chosenRatio = ratio()
   const start = performance.now()
@@ -474,7 +485,10 @@ async function run(e) {
         },
       }
     }
-    const image = browser() ? await runner.render(body, options) : (await runner.generate(body, options?.signal)).image
+    const cloudResult = managed()
+      ? await hosted.run(body, recovery, message => { $('#status').textContent = message }) : null
+    const image = cloudResult ? cloudResult.image : browser()
+      ? await runner.render(body, options) : (await runner.generate(body, options?.signal)).image
     if (!/^data:image\/(png|webp|jpeg);base64,/.test(image))
       throw new Error('Unexpected output format from runner.')
     const result = new window.Image()
@@ -491,13 +505,15 @@ async function run(e) {
         result.height +
         ' · ' +
         ((performance.now() - start) / 1000).toFixed(2) +
-        's',
+        's' + (cloudResult?.units != null ? ' · ' + cloudResult.units + ' billable units' : '') +
+        (cloudResult?.credits != null ? ' · ' + cloudResult.credits + ' credits' : ''),
     }
     history = [item, ...history].slice(0, 12)
     historyList()
     if (provider === body.provider) {
       showResult(item)
       if (postcard.guided) postcard.step(true)
+      if (cloudResult?.storageWarning) error('Could not save to Assets. Download the picture before leaving.')
       if (body.quality === 'full' && (result.width < body.width || result.height < body.height)) {
         error('Your picture is a smaller preview. Update the local app and reopen it for full detail.')
       }
@@ -510,7 +526,7 @@ async function run(e) {
       return
     }
     error(models[body.provider][0] + ' · ' + e.message)
-    $('#status').textContent = $('#output').hidden ? 'Run failed' : 'Run failed · previous result'
+    $('#status').textContent = (e.state || 'Run failed') + ($('#output').hidden ? '' : ' · previous result')
   } finally {
     $('#stopDrawing').hidden = true
     drawing = null
@@ -557,6 +573,7 @@ $('#file').onchange = (e) => {
 $('#remove').onclick = () => setReference(null)
 $('#reset').onclick = () => {
   example = 0
+  hosted.reset()
   $('#seed').value = 42
   $('#imageQuality').value = 'full'
   $('#input').elements.ratio.value = 'wide'
@@ -653,7 +670,9 @@ workspace = createConsole({
       postcard.reopen(body)
       postcard.changed()
     }
-    setReference(body.image)
+
+    if (managed()) hosted.reset(body.image)
+    else setReference(comfy() ? body.image : null)
     location.hash = 'playground/' + body.provider
   },
   recover(endpoint, id) {

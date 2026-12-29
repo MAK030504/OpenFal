@@ -128,3 +128,13 @@ test('Trellis settings and texture identity follow the typed endpoint and Three.
   assert.deepEqual(images.map((r) => r.label), ['Color', 'Normals'])
   assert.equal(images[0].image, color.image)
 })
+
+test('Wizper sends the selected language and the shortest supported segment for each task', async () => {
+  const { transcriptInput } = await import('../web/src/media/captions.js')
+  const audio = 'https://example.org/source.wav'
+  for (const [translate, task] of [[false, 'transcribe'], [true, 'translate']]) {
+    assert.deepEqual(transcriptInput(audio, 'ur', translate), {
+      audio_url: audio, language: 'ur', task, chunk_level: 'segment', max_segment_len: 10, merge_chunks: false,
+    })
+  }
+})

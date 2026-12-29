@@ -1,3 +1,6 @@
+import { inputProject } from './models/input-project.js'
+import { addControl } from './models/field-controls.js'
+import { modes } from './sandbox/engine.js'
 import { isArtwork } from './models/art.js'
 import { handOff, resultKind } from './media/bridge.js'
 import { addOverview, addEstimate } from './models/playground.js'
@@ -57,12 +60,35 @@ function rememberDraft(id, data) {
   if (drafts.size >= 4) drafts.delete(drafts.keys().next().value)
   drafts.set(id, data)
 }
+const successes = new Map()
+function showSuccess(endpoint, requestId, result, right) {
+  successes.delete(endpoint)
+  if (successes.size >= 4) successes.delete(successes.keys().next().value)
+  successes.set(endpoint, { requestId, result })
+  if (!right) return
+  const preview = right.querySelector('#remoteOutput')
+  if (preview.dataset.result !== requestId) output(result, preview)
+  preview.dataset.result = requestId
+  right.querySelector('.last-success').hidden = true
+}
+function retainSuccess(endpoint, right) {
+  const prior = successes.get(endpoint)
+  if (!prior) return
+  const preview = right.querySelector('#remoteOutput')
+  if (preview.dataset.result !== prior.requestId) showSuccess(endpoint, prior.requestId, prior.result, right)
+  const note = right.querySelector('.last-success')
+  note.textContent = 'Showing the previous successful result · ' + prior.requestId
+  note.hidden = false
+}
 let queue
 export function priorRequests(visible = true) {
   queue?.view(visible)
 }
+const runLabel = (id) => operations.ready(id) ? 'Run with paid key' : 'Connect provider to run'
 export function reconnectQueue() {
   queue?.connected()
+  const submit = $('#detail .remoteForm .primary')
+  if (active && submit) submit.textContent = runLabel(active)
 }
 function selectSlide(i) {
   const { id, category: type, title: name, image: img, tags = [] } = slides[i]
@@ -131,10 +157,11 @@ export function init(client, fallback, overrides) {
     operations,
     output,
     showModel(endpoint, requestId, label, result, details) {
-      if (active !== endpoint || !$('#detail #remoteStatus')) return
+      const right = active === endpoint && $('#detail .remoteResult')
+      if (result !== undefined) showSuccess(endpoint, requestId, result, right)
+      if (!right) return
       $('#remoteStatus').textContent = label + ' · ' + requestId
-      if (result !== undefined) output(result, $('#remoteOutput'))
-      else $('#remoteOutput').replaceChildren()
+      if (result === undefined) retainSuccess(endpoint, right)
       $('#remoteJSON').textContent = details || label
     },
   })
@@ -300,7 +327,7 @@ export async function detail(encoded, tab) {
       }
     }
     tabs.append(queueLink)
-    if (!kind || kind === 'inference') tabs.append(sandbox)
+    if ((!kind || kind === 'inference') && Object.hasOwn(modes, model.category)) tabs.append(sandbox)
     let localTool
     const addMedia = (control) => {
       localTool = control
@@ -373,13 +400,14 @@ export async function detail(encoded, tab) {
     if (Object.keys(draft).length) form.dataset.reviewDraft = 'true'
     form.innerHTML =
       '<div class="line"><h2>Input</h2><select id="mode"><option>Form</option><option>JSON</option></select></div><div id="fields"><details><summary>Additional Settings <span>More ⌄</span></summary></details></div><textarea hidden rows="15" aria-label="Model input JSON"></textarea><div class="actions"><button type="reset">Reset</button><button class="primary">Run</button></div><small></small><p role="alert" hidden></p>'
+    form.querySelector('.primary').textContent = runLabel(id)
     form.querySelector('small').textContent =
       'Runs on ' + operations.name + ' using your provider key. Provider fees apply.'
     for (const language of reference.languages)
       form.querySelector('#mode').add(new Option(language, language))
     const right = text('div', '', 'remoteResult')
     right.innerHTML =
-      '<div class="line"><h2>Result <small id="remoteStatus">Idle</small></h2><div class="seg"><button aria-pressed="true">Preview</button><button>JSON</button></div></div><div class="outputs" id="remoteOutput"></div><pre hidden id="remoteJSON">{}</pre>'
+      '<div class="line"><h2>Result <small id="remoteStatus">Idle</small></h2><div class="seg"><button aria-pressed="true">Preview</button><button>JSON</button></div></div><small class="last-success" hidden></small><div class="outputs" id="remoteOutput"></div><pre hidden id="remoteJSON">{}</pre>'
     const additional = form.querySelector('details')
     const entries = Object.entries(schema.properties || {})
     if (model.category === 'image-to-video')
@@ -416,15 +444,15 @@ export async function detail(encoded, tab) {
       const complex = ['array', 'object', 'json'].includes(v.type)
       el.placeholder = complex ? 'Enter JSON' : k
       const sample = examples[0]?.[k]
-      const init = k === 'prompt' ? sample : v.default
+      const init = k === 'prompt' ? sample ?? v.default : v.default
       const display = (val) => (val == null ? '' : complex ? JSON.stringify(val) : String(val))
       el.value = display(Object.hasOwn(draft, k) ? draft[k] : init)
       label.append(el)
       if (el.tagName === 'TEXTAREA') el.rows = 4
       if (required || k === 'prompt') additional.before(label)
       else form.querySelector('details').append(label)
-      const field = { el, k, spec, display, init: display(init) }
-      field.redraw = attachField(field, label)
+      const field = { el, k, raw, spec, display, init: display(init) }
+      field.redraw = attachField(field, label) || addControl(field, label)
       fields.push(field)
     }
     const unlisted = (data) => Object.fromEntries(
@@ -455,6 +483,21 @@ export async function detail(encoded, tab) {
     }
     body.className = 'workspace'
     body.append(form, right)
+    if (model.category === 'text-to-image' && schema.properties?.prompt) {
+      const preview = button('Try this prompt in Landscape Studio · free browser drawing', () => {
+        const input = readDraft()
+        if (typeof input.prompt !== 'string' || !input.prompt.trim()) {
+          error.textContent = 'Write a scene first.'
+          error.hidden = false
+          return
+        }
+        location.hash = 'playground/browser'
+        document.querySelector('#prompt').value = input.prompt
+        if (Number.isSafeInteger(input.seed)) document.querySelector('#seed').value = input.seed
+      })
+      preview.className = 'pg-media'
+      form.querySelector('.actions').before(preview)
+    }
     if (localTool) {
       localTool.className = 'pg-media'
       form.querySelector('.actions').before(localTool)
@@ -497,12 +540,33 @@ export async function detail(encoded, tab) {
         return {}
       }
     }
+    const setValues = (from) => {
+      extra = unlisted(from)
+      blanks.clear()
+      for (const { el, k, display } of fields) {
+        el.value = display(Object.hasOwn(from, k) ? from[k] : undefined)
+        if (from[k] === null || from[k] === '') blanks.set(k, from[k])
+      }
+      for (const field of fields) field.redraw?.()
+    }
+    const capture = inputProject({
+      id, form, read: readInput,
+      remember: data => rememberDraft(id, data),
+      restore(data) {
+        setValues(data)
+        editor.hidden = actions.hidden = true
+        editor.value = ''
+        mode.value = 'Form'
+        form.querySelector('#fields').hidden = false
+        error.hidden = true
+        form.dispatchEvent(new Event('input'))
+      },
+    })
     form.oninput = () => {
       try {
         const data = readInput()
         if (!data || Array.isArray(data) || typeof data !== 'object')
           throw Error('Provide a JSON input object.')
-        rememberDraft(id, data)
         error.hidden = true
       } catch (e) {
         error.textContent = 'Finish editing the JSON to keep your changes. ' + e.message
@@ -514,13 +578,7 @@ export async function detail(encoded, tab) {
         const from = readInput()
         if ((!editor.hidden && !editor.readOnly) || !['JSON', 'Form'].includes(mode.value))
           validateUpload(form, validateInput(schema, from))
-        if (!editor.hidden && !editor.readOnly) extra = unlisted(from)
-        blanks.clear()
-        for (const { el, k, display } of fields) {
-          el.value = display(Object.hasOwn(from, k) ? from[k] : undefined)
-          if (from[k] === null || from[k] === '') blanks.set(k, from[k])
-        }
-        for (const field of fields) field.redraw?.()
+        setValues(from)
         editor.hidden = mode.value === 'Form'
         actions.hidden = editor.hidden
         editor.readOnly = mode.value !== 'JSON'
@@ -549,6 +607,7 @@ export async function detail(encoded, tab) {
       editor.hidden = true
       mode.value = 'Form'
       mode.onchange()
+      capture()
     }
     for (const b of right.querySelectorAll('button'))
       b.onclick = () => {
@@ -572,7 +631,7 @@ export async function detail(encoded, tab) {
       delivery.setAttribute('aria-label', 'Delivery')
       delivery.add(new Option('Queue · resumable', 'queue'))
       delivery.add(new Option('Direct · wait here', 'direct'))
-      const label = text('label', 'Delivery')
+      const label = text('label', 'Delivery', 'delivery-options')
       label.append(delivery)
       form.querySelector('.actions').before(label, stop)
     }
@@ -587,15 +646,27 @@ export async function detail(encoded, tab) {
       },
     })
     addOverview({ endpoint: id, model, all: allModels, right, draft: readDraft, open: openModel })
+    if (successes.has(id)) {
+      retainSuccess(id, right)
+      right.querySelector('#remoteJSON').textContent = JSON.stringify(successes.get(id).result, null, 2)
+    }
     queue.display(id)
+    form.noValidate = true
+    if (!entries.length) {
+      mode.value = 'JSON'
+      mode.onchange()
+      form.dataset.reviewDraft = 'true'
+    }
     form.onsubmit = async (e) => {
       e.preventDefault()
       error.hidden = true
-      if (!operations.ready(id)) return operations.connect()
       const submit = form.querySelector('.primary')
+      if (submit.disabled) return
       try {
         const input = validateInput(schema, readInput())
         validateUpload(form, input)
+        if (!operations.ready(id)) return operations.connect()
+        submit.textContent = 'Run with paid key'
         const direct = delivery.value === 'direct'
         if (
           !confirm(
@@ -612,8 +683,7 @@ export async function detail(encoded, tab) {
         delivery.disabled = true
         if (direct) {
           queue.detach(id)
-          right.querySelector('#remoteOutput').replaceChildren()
-          right.querySelector('#remoteJSON').textContent = '{}'
+          retainSuccess(id, right)
           const status = right.querySelector('#remoteStatus')
           status.textContent = 'Waiting for a direct result…'
           directRead = new AbortController()
@@ -622,7 +692,7 @@ export async function detail(encoded, tab) {
           status.textContent = 'Completed · ' + (result.requestId || 'Direct') +
             (result.billableUnits != null ? ' · ' + result.billableUnits + ' billable units' : '')
           right.querySelector('#remoteJSON').textContent = JSON.stringify(result.data, null, 2)
-          output(result.data, right.querySelector('#remoteOutput'))
+          showSuccess(id, result.requestId || crypto.randomUUID(), result.data, right)
         } else queue.track(id, await operations.submit(id, input))
       } catch (e) {
         if (delivery.value === 'direct') right.querySelector('#remoteStatus').textContent = 'Check request'
@@ -642,7 +712,15 @@ export async function detail(encoded, tab) {
       const retry = button('Retry', () => detail(encoded, tab))
       const back = text('a', 'All models', 'button')
       back.href = root.dataset.back || history.state?.catalogBack || '#models'
-      root.replaceChildren(text('h2', 'Cannot load this public schema.'), text('p', e.message), retry, back)
+      const reason = e.status === 401 || e.status === 403
+        ? 'This model needs account access. Check your provider permissions, then try again.'
+        : [404, 410].includes(e.status) || /Unknown endpoint/.test(e.message)
+          ? 'This model is unavailable. Check the model address or choose another listing.'
+          : e.status === 429
+            ? 'The provider is busy. Wait a moment before retrying.'
+            : e.message + ' Check the model address or your connection.'
+      root.replaceChildren(text('h2', 'Cannot load this public schema.'), text('p', reason), retry, back)
+      if (e.status === 401 || e.status === 403) root.append(button('Open provider settings', () => runner.open(true)))
     }
   }
 }

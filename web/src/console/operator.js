@@ -5,6 +5,16 @@ import { html } from 'lit-html'
 import { when, saveAsset } from './store'
 import { tile } from './activity'
 import { workerPicker, workersPanel, recoveryPanel } from './replicas.js'
+import { generateUrl } from '../runner.js'
+import { charts } from './charts.js'
+import { fleetRows } from './fleet-metrics.js'
+
+const runnerURL = new URL(generateUrl)
+const intro = {
+  serverless: 'Run image jobs on this computer or share the work across computers you trust.',
+  deployments: 'Create a named image service that your apps can call with a prompt.',
+  local: 'Send a prompt to a local service, follow the job and save the picture.',
+}
 
 const labels = {
   serverless: 'Serverless',
@@ -19,22 +29,25 @@ const labels = {
 export async function operator(ctx) {
   const { paint, view, runner, signal, handle, note } = ctx
   const status = runner.status
-  const samples = releaseTools(ctx)
-  const pair = html`<button @click=${runner.open}>${status ? 'Runner settings' : 'Connect runner'}</button>`
+  const paired = html`<button @click=${runner.open}>Runner settings</button>`
   const snippet = (code) =>
     html`<pre>${code}</pre>
       <button
         @click=${handle(async () => {
-          await navigator.clipboard.writeText(code)
-          note('Copied')
+          try {
+            await navigator.clipboard.writeText(code)
+            note('Copied')
+          } catch {
+            note('The browser blocked copying. Select the example and copy it manually.')
+          }
         })}
       >
         Copy
       </button>`
   const bar = html`<div class="oc-title">
     <h1>${labels[view]}</h1>
-    ${pair}
-  </div>`
+    ${status ? paired : ''}
+  </div>${intro[view] ? html`<p>${intro[view]}</p>` : ''}`
   if (view === 'compute' || view === 'mcp') return setup(ctx, { bar, snippet })
   if (view === 'estimate')
     return paint(
@@ -48,9 +61,14 @@ export async function operator(ctx) {
           <form
             class="oc-form"
             @submit=${handle(async (e) => {
-              if (!runner.status?.providers.includes('fal')) return runner.open()
-              const endpoint = e.target.endpoint.value.trim(),
+              if (!runner.status?.providers?.includes('fal')) return runner.open(true)
+              const endpoint = e.target.endpoint.value.trim()
+              let input
+              try {
                 input = JSON.parse(e.target.payload.value)
+              } catch {
+                throw Error('Check the input. Use double quotes around field names and text.')
+              }
               const output = e.target.querySelector('pre')
               output.textContent = 'Getting estimate…'
               try {
@@ -64,12 +82,10 @@ export async function operator(ctx) {
             <label>Endpoint<input name="endpoint" value="fal-ai/flux/schnell" required /></label
             ><label
               >JSON input<textarea rows="4" name="payload">{"prompt":"A lake at sunset"}</textarea></label
-            ><button class="oc-main">Get estimate</button>
+            ><button class="oc-main">${status?.providers?.includes('fal') ? 'Get estimate' : 'Connect a runner with your fal key'}</button>
             <pre></pre>
           </form>
-          <a href="https://fal.ai/docs/documentation/model-apis/pricing" rel="noreferrer" target="_blank"
-            >Provider units and billing ↗</a
-          >
+          <a href="#spending">Manage spending controls →</a>
         </div>
         <div class="oc-panel">
           <h2>Local and browser runs</h2>
@@ -81,22 +97,48 @@ export async function operator(ctx) {
         </div>`,
     )
   if (view === 'hooks') return (await import('./hooks.js')).showHooks(ctx, bar)
+  if (view === 'keys') return (await import('./keys.js')).keys(ctx, bar)
   if (!status)
     return paint(
       html`${bar}
-        <div class="oc-panel">
-          <h2>Connect the local OpenFal service</h2>
-          <p>Your endpoints and queue are stored on your computer. Start the runner, then pair this tab.</p>
-          ${snippet('npm ci --prefix runtime\nnode runtime/server.mjs')}
+        <div class=${view === 'serverless' ? 'oc-panel oc-service' : 'oc-panel'}>
+          <h2>Start with a landscape</h2>
+          <p>Connect the runner, then deploy Landscape Studio to turn a prompt like “Pines at dusk” into a picture. No model download or API key required.</p>
+          <button class="oc-main" @click=${runner.open}>Connect this computer</button>
           <p><a href="#compute">Hardware and setup →</a></p>
+          <details><summary>Advanced · Start the runner from the repository</summary>
+            ${snippet('npm ci --prefix runtime\nnode runtime/server.mjs')}
+          </details>
         </div>`,
     )
-  let data, secret, selected, result, rolling = false
+  const samples = releaseTools(ctx)
+  const chart = view === 'serverless' && charts(ctx, true)
+  let data, selected = ctx.id, result, rolling = false, revision = 0
+  let engine = 'landscape', query = '', state = '', submitting = false
   const chosen = new Set()
   const call = (action, body) => runner.control({ action, ...body })
+  function closeResult() {
+    selected = result = undefined
+    window.history.replaceState(null, '', '#' + view)
+    show()
+  }
   async function refresh() {
-    data = await call('summary')
-    if (selected) result = await call('result', { id: selected })
+    const request = ++revision, target = selected
+    const next = await call('summary')
+    if (signal.aborted || request !== revision) return
+    data = next
+    if (target && target === selected) {
+      try {
+        const response = await call('result', { id: target })
+        if (request !== revision || target !== selected) return
+        result = response
+      } catch (error) {
+        if (signal.aborted || request !== revision || target !== selected) return
+        closeResult()
+        note('Could not open this job. Check the request ID or refresh the queue. ' + error.message)
+        return
+      }
+    }
     show()
   }
   const action = (type, body) =>
@@ -104,6 +146,18 @@ export async function operator(ctx) {
       await call(type, body)
       await refresh()
     })
+  async function submit(name, input, rev) {
+    if (submitting) return
+    submitting = true
+    show()
+    try {
+      const { id } = await call('submit', { name, input, rev })
+      if (!signal.aborted) location.hash = 'local/' + id
+    } finally {
+      submitting = false
+      show()
+    }
+  }
   const home = () =>
     html`<div class="oc-stats">
       ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 local · ' + (data.workers?.length || 0) + ' peers')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
@@ -126,8 +180,9 @@ export async function operator(ctx) {
   function deployments() {
     const peers = (data.workers || []).filter(w => chosen.has(w.name))
     const models = peers.length
-      ? peers[0].models.filter(m => peers.every(w => w.models.includes(m)))
-      : status.models
+      ? (peers[0].models || []).filter(m => peers.every(w => w.models?.includes(m)))
+      : status.comfy ? status.models || [] : []
+    const ready = peers.length === chosen.size && peers.every(w => w.state === 'ready')
     return html`<div class="oc-panel">
         <h2>Deploy an endpoint</h2>
         <p>Deploying checks a sample on each selected computer first. Reusing a name switches new jobs only after the sample passes.</p>
@@ -152,21 +207,25 @@ export async function operator(ctx) {
           ${workerPicker(data.workers, chosen, show)}
           <div class="oc-actions">
             <label
-              >Endpoint name<input required name="name" pattern="[a-z][a-z0-9\\-]{0,47}" value="my-studio"
+              >Endpoint name<input required name="name" maxlength="48" pattern="[a-z][a-z0-9\\-]{0,47}" value="my-studio"
+                title="Start with a lowercase letter. Use lowercase letters, digits and hyphens."
             /></label>
             <label
-              >Engine<select name="engine">
-                <option value="landscape">Landscape Studio · CPU</option>
-                <option value="comfyui">ComfyUI</option>
+              >Engine<select name="engine" @change=${e => { engine = e.target.value; show() }}>
+                <option value="landscape" ?selected=${engine === 'landscape'}>Landscape Studio · CPU</option>
+                <option value="comfyui" ?selected=${engine === 'comfyui'} ?disabled=${!models.length}>ComfyUI</option>
               </select></label
             >
             <label
-              >ComfyUI checkpoint<select name="model">
+              >ComfyUI checkpoint<select name="model" ?disabled=${engine !== 'comfyui'} ?required=${engine === 'comfyui'}>
                 <option value="">Select for ComfyUI</option>
                 ${models.map((m) => html`<option>${m}</option>`)}
               </select></label
             >
           </div>
+          ${!models.length ? html`<small>${peers.length ? 'No shared image model on these workers.' : 'No connected image model.'}
+            <a href="#compute">Set up ComfyUI →</a></small>` : ''}
+          ${ready || rolling ? '' : html`<p>Wait for the selected workers to become ready or clear the unavailable ones.</p>`}
           <label>Sample prompt<input name="sample" required maxlength="1500" value="A red boat on a quiet lake at sunrise" /></label>
           <label
             >Prompt prefix<input
@@ -183,7 +242,7 @@ export async function operator(ctx) {
               </select></label
             >
             <label>Seed<input name="seed" type="number" value="42" min="0" max="2147483647" required /></label
-            ><button class="oc-main" ?disabled=${rolling}>
+            ><button class="oc-main" ?disabled=${rolling || !ready || engine === 'comfyui' && !models.length}>
               ${rolling ? 'Updating…' : chosen.size ? 'Deploy replicas' : 'Deploy locally'}
             </button>
           </div>
@@ -201,16 +260,10 @@ export async function operator(ctx) {
             </div>
             <form
               class="oc-actions"
-              @submit=${handle(async (e) => {
-                const { id } = await call('submit', {
-                  name: a.name,
-                  input: { prompt: e.target.prompt.value },
-                })
-                location.hash = 'local/' + id
-              })}
+              @submit=${handle(e => submit(a.name, { prompt: e.target.prompt.value }))}
             >
-              <input name="prompt" required maxlength="1500" placeholder="Test a prompt" /><button
-                ?disabled=${!!a.paused}
+              <input name="prompt" aria-label=${'Prompt for ' + a.name} required maxlength="1500" placeholder="Test a prompt" /><button
+                ?disabled=${!!a.paused || submitting}
                 class="oc-main"
               >
                 Submit job
@@ -238,21 +291,21 @@ export async function operator(ctx) {
                         <details>
                           <summary>Run this exact revision</summary>
                           <p>This example uses v${r.rev} even after you activate a different version.</p>
-                          ${snippet('curl http://127.0.0.1:8789/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' +
+                          ${snippet('curl ' + runnerURL.origin + '/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' +
                             String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: r.name, rev: r.rev, input: { prompt: r.sample } }).replaceAll("'", "'\\''") + String.fromCharCode(39))}
                         </details>` : ''}
                     </div>`,
                 )}
-              <p>The examples below always run the active revision. Activation checks a fresh sample first.</p>
-              ${snippet('curl http://127.0.0.1:8789/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: a.name, input: { prompt: 'A pine forest' } }) + String.fromCharCode(39))}
+              <p>The examples below use the active revision. Set STUDIO_TOKEN to the pairing token on this computer and keep it private.</p>
+              ${snippet('curl ' + runnerURL.origin + '/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: a.name, input: { prompt: 'A pine forest' } }) + String.fromCharCode(39))}
               <h4>Local queue API</h4>
               <p>
                 Use the owner token on this computer. The submission returns authenticated status, cancel and
                 result URLs.
               </p>
-              ${snippet('curl http://127.0.0.1:8789/local/' + a.name + ' -H "Authorization: Key $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ prompt: 'A pine forest' }) + String.fromCharCode(39))}
+              ${snippet('curl ' + runnerURL.origin + '/local/' + a.name + ' -H "Authorization: Key $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ prompt: 'A pine forest' }) + String.fromCharCode(39))}
               <p>Node.js from the repository root</p>
-              ${snippet('import { localClient } from "./runtime/local-client.mjs"\nconst client = localClient()\nconst { data } = await client.subscribe("local/' + a.name + '", { input: { prompt: "A pine forest" } })\nconsole.log(data.images[0].url)')}
+              ${snippet('import { localClient } from "./runtime/local-client.mjs"\nconst client = localClient(process.env.STUDIO_TOKEN, ' + (runnerURL.port || 80) + ')\nconst { data } = await client.subscribe("local/' + a.name + '", { input: { prompt: "A pine forest" } })\nconsole.log(data.images[0].url)')}
               <pre>${JSON.stringify(data.inputSchema, null, 2)}</pre>
             </details>
           </div>`,
@@ -261,11 +314,27 @@ export async function operator(ctx) {
   const live = view === 'local' && livePanel(ctx, show, refresh)
   function show() {
     if (signal.aborted) return
+    const jobs = data.jobs.filter(j => (!state || j.status === state) &&
+      [j.name, 'v' + j.rev, j.worker, j.id].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+    const finished = result && !['running', 'queued'].includes(result.status)
+    const active = result && data.apps.find(app => app.name === result.name && !app.paused)
     const queue = html`<div class="oc-title">
         <h3>Local requests</h3>
         <button @click=${handle(refresh)}>Refresh</button>
       </div>
-      ${data.jobs.map(
+      <div class="oc-actions">
+        <input type="search" aria-label="Search local jobs" placeholder="Endpoint, worker or request ID"
+          .value=${query} @input=${e => { query = e.target.value; show() }}>
+        <select aria-label="Job status" @change=${e => { state = e.target.value; show() }}>
+          <option value="">All statuses</option>
+          ${['queued','running','completed','cancelled','failed','interrupted'].map(value => html`
+            <option ?selected=${state === value}>${value}</option>`)}
+        </select>
+        <small>${jobs.length} of ${data.jobs.length} recent jobs</small>
+        ${query || state ? html`<button @click=${() => { query = state = ''; show() }}>Clear filters</button>` : ''}
+      </div>
+      ${!jobs.length ? html`<p>${query || state ? 'No jobs match those filters.' : 'No local jobs yet. Submit a prompt to see its progress here.'}</p>` : ''}
+      ${jobs.map(
         (j) =>
           html`<div class="oc-entry">
             <b>${j.name} v${j.rev}</b><span>${when(j.submitted)}</span><span>${j.status}</span>
@@ -273,6 +342,8 @@ export async function operator(ctx) {
             ${j.status === 'queued' ? html`<button @click=${action('cancel', { id: j.id })}>Cancel</button>` : ''}
             <button
               @click=${handle(async () => {
+                window.history.replaceState(null, '', '#' + view + '/' + j.id)
+                result = null
                 selected = j.id
                 await refresh()
               })}
@@ -283,119 +354,85 @@ export async function operator(ctx) {
       )}
       ${
         result
-          ? html`<div class="oc-detail">
+          ? html`<section class="oc-detail" aria-label="Local job">
               <div class="oc-title">
-                <h3>${result.name} · ${result.status}</h3>
-                <button
-                  @click=${() => {
-                    selected = result = null
-                    show()
-                  }}
-                >
-                  Close
-                </button>
+                <h3>${result.name} v${result.rev} · ${result.status}</h3>
+                <button @click=${closeResult}>Close</button>
               </div>
-              <button @click=${() => ctx.recover('local/' + result.name, result.id)}>Track in Queue</button>
+              <div class="oc-actions">
+                <button @click=${() => ctx.recover('local/' + result.name, result.id)}>Track in Queue</button>
+                <a href=${'#hooks/' + result.id}>Delivery history →</a>
+              </div>
+              <p>Submitted ${when(result.submitted)}<br>
+                Started ${when(result.started)} · Finished ${when(result.finished)}<br>
+                Worker · ${result.worker || (result.started ? 'This computer' : 'Unassigned')}</p>
               <pre>
 ${result.id}
 ${result.body.prompt}
 ${result.error || ''}</pre>
               ${
                 result.image
-                  ? html`<img src=${result.image} alt="Local endpoint result" /><button
+                  ? html`<img src=${result.image} alt="Local endpoint result" />
+                    <div class="oc-actions">
+                      <a href=${result.image} download=${result.name + '-v' + result.rev + '.' + result.image.split(';')[0].split('/').at(-1)}>Download picture</a>
+                      <button
                         class="oc-main"
                         @click=${handle(async () => {
                           const id = await saveAsset(result.image, result.body.prompt, 'Local queue', {
                             request: result.id,
                           })
-                          location.hash = 'assets/' + id
+                          if (!signal.aborted) location.hash = 'assets/' + id
                         })}
                       >
                         Save to assets
-                      </button>`
+                      </button>
+                    </div>`
                   : ''
               }
+              ${result.status === 'queued' ? html`<button @click=${action('cancel', { id: result.id })}>Cancel waiting job</button>` : ''}
+              ${finished ? html`<div class="oc-actions">
+                ${active ? html`<button ?disabled=${submitting} @click=${handle(() => {
+                  if (confirm('Submit another job with the same input and workers? The original job may still finish.'))
+                    return submit(result.name, result.body, result.rev)
+                })}>Run again on v${result.rev}</button>`
+                  : html`<a href="#deployments">Resume the endpoint to run again →</a>`}
               <button
                 @click=${handle(async () => {
                   if (confirm('Delete stored request and result?')) {
                     await call('remove', { id: result.id })
-                    result = selected = null
+                    if (signal.aborted) return
+                    closeResult()
                     await refresh()
                   }
                 })}
               >
                 Delete
               </button>
-            </div>`
+              </div>` : ''}
+            </section>`
           : ''
       }`
-    const keys = html`<div class="oc-actions">
-        <a href="#teams">Team members and access →</a>
-        <a href="#platform/keys">Hosted keys →</a>
-      </div><p>
-        Issue an endpoint-specific key. It permits submission only and expires when this runner stops. Copy it
-        before closing this view.
-      </p>
-      <form
-        class="oc-actions"
-        @submit=${handle(async (e) => {
-          secret = (await call('issue', Object.fromEntries(new FormData(e.target)))).secret
-          await refresh()
-        })}
-      >
-        <select name="name" required>
-          ${data.apps.map((a) => html`<option>${a.name}</option>`)}
-        </select>
-        <input name="label" maxlength="64" required placeholder="Key label" /><button
-          class="oc-main"
-          ?disabled=${!data.apps.length}
-        >
-          Create key
-        </button>
-      </form>
-      ${secret ? snippet(secret) : ''}${data.keys.map(
-        (k) =>
-          html`<div class="oc-entry">
-            <b>${k.label}</b><span>${k.name} · Last used ${when(k.lastUsed)}</span
-            ><button
-              @click=${handle(async () => {
-                secret = null
-                await call('revoke', { id: k.id })
-                await refresh()
-              })}
-            >
-              Revoke
-            </button>
-          </div>`,
-      )}`
-    paint(
-      html`${bar}${
-        view === 'keys'
-          ? keys
-          : html`${home()}${
-                view === 'deployments'
-                  ? deployments()
-                  : view === 'local'
-                    ? html`<a href="#mcp">Connect JavaScript, Python, CLI or MCP →</a>${live(data.apps)}${queue}`
-                    : html`${workersPanel(data, action)}
-                        <div class="oc-panel">
-                          <h2>Inference service</h2>
-                          <p>
-                            Deploy a CPU renderer or an installed checkpoint. The runner pins each job to an
-                            immutable configuration and stores its status on disk.
-                          </p>
-                          <a class="oc-main" href="#deployments">Deploy an endpoint →</a>
-                        </div>
-                        ${queue}`
-              }`
-      }`,
-    )
+    paint(html`${bar}${view === 'serverless' ? '' : home()}${view === 'deployments' ? deployments()
+      : view === 'local' ? html`<a href="#mcp">Connect JavaScript, Python, CLI or MCP →</a>${live(data.apps)}${queue}`
+      : html`<section class="oc-panel oc-service">
+          <h2>Inference service</h2>
+          <p>Deploy a CPU landscape renderer or an installed image model. Each request keeps its settings even after an update.</p>
+          <div class="oc-actions">
+            <a class="oc-main" href="#deployments">Deploy an endpoint →</a>
+            <a href="#usage/fleet">Fleet analytics →</a>
+            <a href="#local">Try a live prompt →</a>
+          </div>
+        </section>
+        ${home()}
+        ${data.jobs.length ? chart(fleetRows(data, null), show) : ''}
+        ${workersPanel(data, action)}
+        ${queue}`}`)
   }
-  selected = ctx.id
   await refresh()
-  if (['local', 'deployments', 'serverless'].includes(view)) {
+  if (!signal.aborted) {
     const timer = setInterval(() => {
-      if ((view !== 'local' && (data.workers?.length || rolling)) || data.jobs.some((j) => ['running', 'queued'].includes(j.status)))
+      if ((view !== 'local' && (data.workers?.length || rolling)) || data.jobs.some((j) => ['running', 'queued'].includes(j.status))
+          || ['running','queued'].includes(result?.status))
         refresh().catch((e) => note(e.message))
     }, 1800)
     signal.addEventListener('abort', () => clearInterval(timer), { once: true })

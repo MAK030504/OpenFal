@@ -1,3 +1,4 @@
+import { workflowProgress } from './checkpoints.js'
 import { boardControls } from './board.js'
 import { createRunView } from './run-view.js'
 import { workflowEdits } from './edits.js'
@@ -36,6 +37,8 @@ function upstreamAssets(graph, output) {
 export function mountWorkflows(root, { runner, modules, overrides }) {
   const registry = createNodes({ runner, modules, overrides })
   const cache = new Map()
+  const requests = new Map()
+  const memory = workflowProgress(registry, cache, requests)
   let completed, revision = 0, pendingView
   const identity = (graph) => JSON.stringify([graph.nodes.map(({ x, y, ...n }) => n), graph.edges])
   const previews = new Map()
@@ -49,7 +52,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
     <button data-undo title="Undo (Ctrl or ⌘ Z)">Undo</button><button data-redo title="Redo (Ctrl or ⌘ Shift Z)">Redo</button>
-    <button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
+    <button data-save title="Save your workflow and completed steps in this browser">Save</button><button data-clear-progress hidden>Clear saved results</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
     <button data-export title="Workflow settings only">Export JSON</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-feedback">
@@ -129,7 +132,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (['clip', 'narrate', 'ltx', 'wan'].includes(type))
       fields = ['clip', 'narrate'].includes(type)
         ? '<small>Browser · One caption per line</small>'
-        : '<small>Needs a local video model</small> <button data-setup>Set up</button>' + seedControl
+        : '<a href="#tools/ai-video-generator">Local GPU · ' +
+          (type === 'ltx' ? 'LTX manual setup and model terms' : 'Set up Wan') + ' ↗</a>' + seedControl
     else if (type === 'dub') fields = '<small>Video + speech · Replaces original sound</small>'
     else if (presets[type])
       fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
@@ -145,7 +149,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields =
         '<small>Paid key · ' +
         (kind.category || 'text-to-image') +
-        '</small> <button data-setup>Set up</button>' +
+        '</small><button data-key>Connect provider key</button>' +
         selector('fal endpoint') +
         seedControl
     else if (type === 'deployment')
@@ -290,6 +294,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         select.add(new Option(option + (type === 'upscale' && !option.includes('×') ? '×' : ''), option))
       if (model) select.value = model
     }
+    const key = node.querySelector('[data-key]')
+    if (key) key.onclick = () => runner.open(true)
     if (['asset', 'deployment', 'fal'].includes(type) || kind.provider === 'fal') {
       const select = node.querySelector('select')
       const fallback = type === 'fal' ? 'fal-ai/flux/schnell' : kind.initial || ''
@@ -467,6 +473,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const savedView = undo ? view() : raw.view
     for (const id of previews.keys()) release(id)
     if (!undo) {
+      memory.reset()
+      $('[data-clear-progress]').hidden = true
       cache.clear()
       completed = undefined
     }
@@ -494,21 +502,6 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     restoreView(savedView)
     if (!undo) edits.reset()
     note(inSteps() ? stepHelp : help)
-  }
-  async function openSaved(raw) {
-    load(raw)
-    if (!raw.session) return
-    const ticket = revision
-    const run = await readRun(raw.session)
-    if (ticket !== revision) return
-    if (!run) return note('This copy has no saved results. Run it to make new ones.')
-    for (const [id, entry] of run.cache) cache.set(id, entry)
-    edits.reset(run.journal)
-    if (run.results.length) {
-      completed = { graph: snapshot(), results: run.results }
-      showResults(run.results)
-    }
-    note('Opened your copy · ' + raw.name)
   }
   const extra = $('.wf-tools select')
   const addToCanvas = (type) => {
@@ -551,6 +544,52 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     board.arrange()
     note('Arranged by connection. Undo layout restores the previous positions.')
   })
+  async function verifiedAssets(graph) {
+    const valid = new Set()
+    for (const { id, type, model } of graph.nodes) {
+      if (type !== 'asset' || !cache.has(id)) continue
+      const asset = await db.assets.get(model)
+      if (asset && asset.data === cache.get(id).value) valid.add(id)
+    }
+    return valid
+  }
+  const reusable = (steps) => steps.filter((s) => s.reuse).map((s) => s.node.id)
+  async function openSaved(raw) {
+    load(raw)
+    const graph = snapshot()
+    const ticket = revision
+    note('Opened your copy · ' + graph.name)
+    const [restore, session] = await Promise.all([
+      memory.open(graph), raw.session && readRun(raw.session),
+    ])
+    if (ticket !== revision || run.disabled || identity(snapshot()) !== identity(graph)) return
+    edits.reset(session?.journal)
+    restore()
+    // Earlier saves bundled their results and undo history in the same record.
+    if (!cache.size && !requests.size && session?.cache) {
+      for (const [id, entry] of session.cache) cache.set(id, entry)
+    }
+    if (!cache.size && !requests.size) return
+    $('[data-clear-progress]').hidden = false
+    const assets = await verifiedAssets(graph)
+    if (ticket !== revision || run.disabled || identity(snapshot()) !== identity(graph)) return
+    const steps = schedule(graph, cache, true, assets)
+    const results = []
+    for (const { node, reuse } of steps) {
+      if (!reuse) {
+        cache.delete(node.id)
+        continue
+      }
+      const field = { output: 'image', videoOutput: 'video', audioOutput: 'audio' }[node.type]
+      if (field) results.push({ node, [field]: cache.get(node.id).value })
+    }
+    completed = { graph, results }
+    showResults(results)
+    const unfinished = steps.some((s) => !s.reuse)
+    if (unfinished) replay.textContent = 'Resume'
+    note('Restored ' + cache.size + ' steps · ' + graph.name +
+      (requests.size ? ' · Resume to check existing jobs.' : unfinished ? ' · Resume to finish.' : ''))
+  }
   saved.onchange = guard(async () => {
     const value = saved.value
     saved.value = ''
@@ -568,20 +607,56 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   $('[data-save]').onclick = guard(async () => {
     const graph = snapshot()
     const ticket = revision
-    const results = completed && identity(completed.graph) === identity(graph) ? completed.results : []
+    const journal = edits.journal()
+    const savedView = view()
     $('[data-save]').disabled = true
     try {
-      const journal = edits.journal()
-      await saveWorkflow(graph, view(), cache.size || journal ? { cache: [...cache], results, journal } : null)
+      let steps
+      try {
+        steps = schedule(graph, cache, true, await verifiedAssets(graph))
+      } catch {
+        // Incomplete boards may be saved as drafts without any results.
+        steps = []
+      }
+      if (ticket !== revision || run.disabled) return
+      await saveWorkflow(graph, savedView, journal ? { journal } : null)
       refresh()
-      if (ticket !== revision || root.hidden) return
+      if (ticket !== revision || run.disabled || root.hidden) return
       history.replaceState(null, '', '#workflows/saved-' + encodeURIComponent(graph.name))
-      note('Saved in this browser · ' + graph.name)
+      const ids = new Set(steps.map((s) => s.node.id))
+      for (const id of requests.keys()) if (!ids.has(id)) requests.delete(id)
+      try {
+        await memory.replace(graph, reusable(steps), true)
+        if (ticket !== revision || run.disabled) return
+        $('[data-clear-progress]').hidden = false
+        note('Saved in this browser · ' + graph.name + ' · Completed steps will be kept here.')
+      } catch {
+        note('Saved the workflow only. Free browser storage or save a ZIP to keep your results.')
+      }
     } catch {
       note('Could not save this workflow. Free up browser storage or use Save ZIP.')
     } finally {
       $('[data-save]').disabled = run.disabled
     }
+  })
+  $('[data-clear-progress]').onclick = guard(async () => {
+    const graph = snapshot()
+    if (!memory.matches(graph)) throw Error('Open the saved copy before clearing results.')
+    if (!confirm('Remove saved results and job links from this browser? Jobs already sent may keep running.')) return
+    const ticket = revision
+    const journal = edits.journal()
+    const savedView = view()
+    const copy = savedWorkflows().find((item) => item.name === graph.name)
+    if (copy?.session) {
+      const session = await readRun(copy.session)
+      if (session?.cache) await saveWorkflow(copy, copy.view, session.journal ? { journal: session.journal } : null)
+    }
+    if (ticket !== revision || run.disabled) return
+    await memory.clear()
+    if (ticket !== revision || run.disabled) return
+    load({ ...graph, view: savedView })
+    edits.reset(journal)
+    note('Cleared results. Save again to keep future steps.')
   })
   const file = $('[type=file]')
   $('[data-import]').onclick = () => file.click()
@@ -744,7 +819,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           select.add(new Option(node.model, node.model))
         select.value = node.model
       }
-    const steps = schedule(graph, cache, changes)
+    const assets = await verifiedAssets(graph)
+    if (run.disabled || identity(snapshot()) !== identity(graph)) return
+    const steps = schedule(graph, cache, changes, assets)
+    if (requests.size && !changes &&
+      !confirm('Some jobs may still be running. Start over and pay again for any paid steps? Choose Cancel, then Resume to check them first.'))
+      return
     const work = steps.filter((s) => !s.reuse)
     const paid = work.filter(({ node }) => kinds[node.type].paid)
     for (const { node } of work) {
@@ -780,9 +860,9 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (
       paid.length &&
       !confirm(
-        'Run ' +
+        'Continue with ' +
           paid.length +
-          ' paid requests? Connected prompts and any attached images will be sent to ' +
+          ' paid steps? Existing jobs are checked first when resuming. New requests send prompts and any attached images to ' +
           paid
             .map(({ node }) =>
               node.type === 'fal' || kinds[node.type].provider === 'fal' ? node.model : node.type,
@@ -809,13 +889,28 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       $('[data-pack]').disabled =
       $('[data-export]').disabled =
         true
+    $('[data-clear-progress]').disabled = true
     $('[data-undo]').inert = $('[data-redo]').inert = true
     $('.wf-board').inert = true
     runView.start(steps)
     clearResults()
     let stopDetail
     try {
+      if (!changes) requests.clear()
+      let keeping = await memory.replace(graph, reusable(steps))
+      if (keeping) $('[data-clear-progress]').hidden = false
+      let warning = ''
       const { results, errors } = await execute(steps, cache, registry, {
+        requests,
+        checkpoint: async (id) => {
+          if (!keeping) return
+          try {
+            await memory.checkpoint(id)
+          } catch {
+            keeping = false
+            warning = ' · Progress could not be saved. Keep this tab open and save a ZIP.'
+          }
+        },
         stopped: () => stopped,
         signal: controller.signal,
         report: (node, state, phase) => {
@@ -840,7 +935,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           (steps.length - work.length) +
           ' reused' +
           (errors.length ? ' · ' + errors.map((e) => e.error).join(' · ') : '') +
-          (stopDetail ? ' · ' + stopDetail : ''),
+          (stopDetail ? ' · ' + stopDetail : '') + warning,
       )
     } finally {
       runView.finish(steps, stopped)
@@ -856,6 +951,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         $('[data-export]').disabled =
           false
       edits.lock(false)
+      $('[data-clear-progress]').disabled = false
       $('[data-undo]').inert = $('[data-redo]').inert = false
       $('.wf-board').inert = false
     }

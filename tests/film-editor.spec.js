@@ -141,3 +141,97 @@ test('soundtrack replacement restores the original video and edits before local 
   const data = await exportFilm(page, editor, 3)
   expect([data.width, data.height]).toEqual([1280, 720])
 })
+
+test('LTX quick save restores both frame files, prompt and undo history without requesting a render', async ({ page }) => {
+  const calls = []
+  await page.route('https://**', route => route.abort())
+  await page.route('http://127.0.0.1:8789/**', route => {
+    calls.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/#tools/text-to-video')
+  const panel = page.locator('.ft-local-video')
+  const button = name => panel.getByRole('button', { name, exact: true })
+  const prompt = page.getByLabel('Video prompt')
+  await panel.locator('summary').click()
+  await prompt.fill('A slow pan across a valley')
+  const sources = [
+    ['Start frame', 'web/public/portrait.jpg'],
+    ['End frame', 'web/public/studio-art/figurine.jpg'],
+  ]
+  for (const [label, source] of sources) await panel.getByLabel(label).setInputFiles(source)
+  await panel.getByLabel('Seed').fill('419')
+  await panel.getByLabel('Seed').press('Tab')
+  await panel.getByLabel('Duration').selectOption('8')
+  await panel.getByLabel('Aspect ratio').selectOption('9:16')
+  await button('Save edit').click()
+  await expect(panel.getByRole('status')).toContainText('Saved in this browser')
+  await page.reload()
+  await panel.locator('summary').click()
+  await button('Reopen edit').click()
+  await expect(panel.getByRole('status')).toContainText('reopened')
+  await expect(prompt).toHaveValue('A slow pan across a valley')
+  for (const [label, source] of sources) {
+    const original = await readFile(source)
+    const restored = await panel.getByLabel(label).evaluate(async input => {
+      const file = input.files[0]
+      return [file.name, file.size, [...new Uint8Array(await file.slice(0, 64).arrayBuffer())]]
+    })
+    expect(restored).toEqual([source.split('/').pop(), original.length, [...original.subarray(0, 64)]])
+  }
+  await expect(panel.getByLabel('Duration')).toHaveValue('8')
+  await expect(panel.getByLabel('Seed')).toHaveValue('419')
+  await button('Undo').click()
+  await expect(panel.getByLabel('Aspect ratio')).toHaveValue('16:9')
+  await button('Redo').click()
+  await expect(panel.getByLabel('Aspect ratio')).toHaveValue('9:16')
+  expect(calls).toEqual([])
+})
+
+for (const action of ['Stop tracking', 'Cancel request']) {
+  test(action + ' on a pending hosted video sends only the requested operation', async ({ page }) => {
+    const origin = 'http://127.0.0.1:59102'
+    const calls = []
+    const endpoint = 'blackforestlabs/flux-3-max/text-to-video'
+    const requestId = 'clip-73'
+    await page.addInitScript(origin => { window.__OPEN_STUDIO__ = { origin, token: 'test-local' } }, origin)
+    await page.route('https://**', route => route.abort())
+    await page.route('https://api.fal.ai/v1/models?**', route => {
+      const schema = { type: 'object', properties: { prompt: { type: 'string' } } }
+      const post = { requestBody: { content: { 'application/json': { schema } } } }
+      const openapi = { paths: { ['/' + endpoint]: { post } } }
+      return route.fulfill({ json: { models: [{ endpoint_id: endpoint, metadata: {}, openapi }] } })
+    })
+    await page.route(origin + '/**', route => {
+      const request = route.request()
+      if (request.url().endsWith('/status'))
+        return route.fulfill({ json: { providers: ['fal'], models: [] } })
+      const body = request.postDataJSON()
+      calls.push(body)
+      return route.fulfill({ json: {
+        submit: { request_id: requestId },
+        status: { status: 'IN_PROGRESS' },
+        cancel: { status: 'CANCELLATION_REQUESTED' },
+      }[body.action] })
+    })
+    await page.goto('/#tools/flux-video')
+    await expect(page.locator('#connection')).toHaveText('Connected')
+    const form = page.locator('.fg-compose')
+    await form.getByLabel('Video prompt').fill('Move slowly over a grassy hill')
+    page.once('dialog', dialog => dialog.accept())
+    const generate = form.getByRole('button', { name: 'Generate video' })
+    await generate.click()
+    await expect(form.getByRole('status')).toHaveText('IN_PROGRESS')
+    const cancel = action === 'Cancel request'
+    if (cancel) page.once('dialog', dialog => dialog.accept())
+    await form.getByRole('button', { name: action }).click()
+    await expect(form.getByRole('status')).toContainText(cancel ? 'Cancellation requested' : 'Tracking stopped')
+    // Wait for the pending poll loop to exit so a second automatic cancel cannot escape the check.
+    await expect(generate).toBeEnabled()
+    expect(calls.filter(body => body.action === 'submit')).toHaveLength(1)
+    expect(calls.filter(body => body.action === 'cancel')).toEqual(
+      cancel ? [{ action: 'cancel', endpoint, requestId }] : [],
+    )
+    expect(calls.some(body => body.action === 'result')).toBe(false)
+  })
+}

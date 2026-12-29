@@ -29,18 +29,21 @@ const json = data => JSON.stringify(data, null, 2)
 function field({ name, schema, required }, op) {
   const type = fieldType(schema)
   const options = schema.enum || (type === 'boolean' && ['true', 'false'])
-  const suggestion = schema.format || (schema.anyOf?.[0]?.format === 'date-time' ? 'YYYY-MM-DD' : '')
+  const storedFile = name === 'url' && op.path.startsWith('/storage/files/')
+  const suggestion = storedFile ? 'Original upload URL without extra parameters' :
+    schema.format || (schema.anyOf?.[0]?.format === 'date-time' ? 'YYYY-MM-DD' : '')
   const preset = name === 'Idempotency-Key' ? crypto.randomUUID() :
     op.id === 'getModels' && name === 'limit' ? '10' : ''
   const numeric = ['integer', 'number'].includes(type)
-  return html`<label>${label(name)}${required ? ' *' : ''}
+  return html`<label>${name === 'q' ? 'Search terms' : label(name)}${required ? ' *' : ''}
     ${options ? html`<select name=${name} ?required=${required}>
       <option value="">${required ? 'Choose' : 'Default'}</option>
       ${options.map(o => html`<option>${o}</option>`)}
     </select>` : type === 'array' ?
       html`<textarea rows="2" name=${name} ?required=${required} placeholder="One value per line"></textarea>` :
       html`<input name=${name} value=${preset} placeholder=${suggestion} ?required=${required}
-        type=${numeric ? 'number' : 'text'} step=${type === 'integer' ? '1' : 'any'}
+        type=${numeric ? 'number' : storedFile ? 'url' : 'text'} step=${type === 'integer' ? '1' : 'any'}
+        pattern=${storedFile ? '[^?#]+' : nothing}
         min=${schema.minimum ?? nothing} max=${schema.maximum ?? nothing} />`}
   </label>`
 }

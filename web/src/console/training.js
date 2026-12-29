@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit-html'
+import { localTraining } from './training-local.js'
 import { archive } from './image-archive.js'
 import { list, saveAsset, usd, when } from './store.js'
 import { validPrice } from '../sandbox/engine.js'
@@ -6,7 +7,7 @@ import { fileData } from './file-data.js'
 import { selectedImages, validateDataset, hostedDataset, trainer, flux, fluxInput, trainingRequest } from './training-data.js'
 
 const storage = 'openfal.training.v1'
-const defaults = { mode: 'style', selected: [], trigger: 'MYSTYLE', steps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
+const defaults = { base: 'fal', mode: 'style', epochs: 5, seed: 42, selected: [], trigger: 'MYSTYLE', steps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
 export async function training({ paint, note, runner, handle, signal, samples, id, root }) {
   let draft = { ...defaults }
   try {
@@ -14,6 +15,10 @@ export async function training({ paint, note, runner, handle, signal, samples, i
   } catch {
     note('Saved settings could not be read. Select pictures to start again.')
   }
+  // Some existing drafts stored the training provider in the mode field.
+  if (draft.mode === 'local') draft.base = 'local'
+  if (draft.mode !== 'subject') draft.mode = 'style'
+  if (id || draft.base !== 'local') draft.base = 'fal'
   let images = await list('assets')
   if (signal.aborted) return
   const previousCount = draft.selected.length
@@ -30,7 +35,7 @@ export async function training({ paint, note, runner, handle, signal, samples, i
     }
   }
   function restore(index) {
-    if (draft.steps !== history[index].steps || draft.mode !== history[index].mode) price = undefined
+    if (draft.steps !== history[index].steps || draft.mode !== history[index].mode || draft.base !== history[index].base) price = undefined
     const rights = root.querySelector('[name=rights]')
     if (rights && draft.selected !== history[index].selected) rights.checked = false
     cursor = index
@@ -156,6 +161,8 @@ export async function training({ paint, note, runner, handle, signal, samples, i
     const { openModel } = await import('../gallery.js')
     if (!signal.aborted) openModel(flux, input)
   })
+  const local = localTraining({ runner, signal, note, handle, root, show, selected, edit })
+  let previousBase
   function show() {
     if (signal.aborted) return
     const chosen = new Map(draft.selected)
@@ -190,7 +197,14 @@ export async function training({ paint, note, runner, handle, signal, samples, i
           @input=${(e) => toggle(a.id, e.target.value)}></textarea>` : nothing}
       </div>`)}
       </div>
-      <form class="oc-panel oc-form" @submit=${perform}>
+      <div class="oc-actions">
+        <label>Base model<select ?disabled=${busy} @change=${(e) => edit({base:e.target.value})}>
+          <option value="fal" ?selected=${draft.base === 'fal'}>FLUX · fal key and payment</option>
+          <option value="local" ?selected=${draft.base === 'local'}>Z-Image · This Mac</option>
+        </select></label>
+        <label>Trigger word<input name="trigger" ?disabled=${busy} .value=${draft.trigger} maxlength="32" @input=${(e) => edit({trigger:e.target.value})}></label>
+      </div>
+      ${draft.base === 'local' ? local.controls(draft) : html`<form class="oc-panel oc-form" @submit=${perform}>
         <h3>FLUX · Paid training on fal</h3>
         <p>Use <a href="https://github.com/imagine-art/OpenFal#provider-keys" target="_blank" rel="noreferrer">your own fal key ↗</a> to upload 3–30 pictures and captions, up to 10 MB total. The cost depends on the training steps.</p>
         <small>${draft.mode === 'style' ? 'Style training uses the trigger word. Choose Subject to use the individual captions during training.' :
@@ -200,7 +214,6 @@ export async function training({ paint, note, runner, handle, signal, samples, i
             <option value="style" ?selected=${draft.mode === 'style'}>Style</option>
             <option value="subject" ?selected=${draft.mode === 'subject'}>Subject</option>
           </select></label>
-          <label>Trigger word<input name="trigger" ?disabled=${busy} .value=${draft.trigger} maxlength="32" @input=${(e) => edit({trigger:e.target.value})}></label>
           <label>Training steps<select name="steps" ?disabled=${busy} @change=${(e) => {
             price = undefined
             edit({ steps:Number(e.target.value) })
@@ -233,7 +246,15 @@ export async function training({ paint, note, runner, handle, signal, samples, i
           <label>Strength<input type="number" min="0" max="2" step="0.1" .value=${String(draft.scale)} @change=${(e) => edit({scale:Number(e.target.value)})}></label>
           <button type="button" @click=${useWeights}>Use style in FLUX Playground</button>
         </div>` : nothing}
-      </form>`)
+      </form>`}`)
+    if (previousBase !== draft.base) {
+      previousBase = draft.base
+      if (draft.base === 'local') {
+        stopPolling()
+        if (runner.status) local.inspect()
+      } else local.clear()
+    }
+    if (draft.base === 'local') local.plot().catch(() => note('Could not draw the loss chart. Refresh this job.'))
   }
   document.querySelector('body > dialog')?.addEventListener('close', show, {signal})
   show()

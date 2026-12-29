@@ -1,5 +1,6 @@
 import { pairPictures } from './pair.js'
 import { grade } from './grade.js'
+import { jobTracker, resumeOperations } from './jobs.js'
 import { mediaNodes } from './media-nodes.js'
 import { db } from '../console/store.js'
 import { comparisonEngine } from '../sandbox/engine.js'
@@ -33,8 +34,18 @@ async function filter(src, style) {
   return grade(canvas, img, style)
 }
 export function createNodes({ runner, modules, overrides = {} }) {
-  const engine = comparisonEngine({ runner, ...modules, cancelSubmitted: true })
-  const image = moduleFor(async ({ node, input, stopped, progress }) => {
+  const base = comparisonEngine({ runner, ...modules, cancelSubmitted: true })
+  const engine = {
+    prepare: base.prepare,
+    async execute(args, progress, stopped, context) {
+      if (args.item.provider !== 'fal') return base.execute(args, progress, stopped)
+      const job = await jobTracker('fal', args.item.id, args.input, context)
+      return comparisonEngine({
+        runner, ...modules, cancelSubmitted: true, operations: resumeOperations(modules.operations, job),
+      }).execute(args, progress, stopped)
+    },
+  }
+  const image = moduleFor(async ({ node, input, stopped, progress, ...context }) => {
     const item = {
       id: node.model || node.type,
       model: node.model,
@@ -50,7 +61,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     })
     Object.assign(args.input, nativeSize(node))
     if (stopped()) throw Error('Stopped before submission.')
-    const url = await engine.execute(args, (patch) => progress(patch.requestId || patch.state), stopped)
+    const url = await engine.execute(args, (patch) => progress(patch.requestId || patch.state), stopped, context)
     return readRemote(url)
   })
   const transform = moduleFor(async ({ node, input, stopped, progress }) => {
@@ -73,7 +84,11 @@ export function createNodes({ runner, modules, overrides = {} }) {
       subject: node.type === 'subject' ? 'auto' : 'portrait',
       runner,
       cancelled: stopped,
-      progress: (n, total, stage) => progress(stage ? stage + ' · ' + n + '%' : 'Tile ' + n + ' / ' + total),
+      progress: (n, total, stage) => progress(
+        stage
+          ? stage + (/^(Downloading|Reading)/.test(stage) && Number.isFinite(n) ? ' · ' + n + '%' : '')
+          : 'Tile ' + n + ' / ' + total,
+      ),
     })
   })
   const nodes = {

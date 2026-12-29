@@ -1,5 +1,13 @@
 import { compile } from './vendor/webvtt.js'
 
+// The Wizper schema accepts a segment limit of 10 to 29 seconds.
+export function transcriptInput(audio_url, language, translate) {
+  return {
+    audio_url, language, task: translate ? 'translate' : 'transcribe',
+    chunk_level: 'segment', max_segment_len: 10, merge_chunks: false,
+  }
+}
+
 export function captions(chunks, duration) {
   if (!Array.isArray(chunks) || !chunks.length) throw Error('No timed speech found. Select a clip with speech.')
   const limit = Math.round(duration * 1000) / 1000

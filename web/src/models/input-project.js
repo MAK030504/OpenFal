@@ -1,0 +1,77 @@
+import Dexie from 'dexie'
+import { exportJSON } from '../console/store.js'
+import { editHistory } from '../media/history.js'
+import './field-controls.css'
+
+const storage = new Dexie('openfal-model-inputs')
+storage.version(1).stores({ saved: 'id' })
+
+// Drafts can contain local files. Only a deliberate Save writes to IndexedDB.
+export function inputProject({ id, form, read, restore, remember }) {
+  const box = document.createElement('div')
+  box.className = 'input-project'
+  box.innerHTML = `
+    <button type="button" data-undo>Undo</button><button type="button" data-redo>Redo</button>
+    <button type="button" data-save>Save inputs</button><button type="button" data-open disabled>Reopen</button>
+    <button type="button" data-delete disabled>Forget</button><button type="button" data-export>Export inputs</button>
+    <small role="status">Saved inputs include your files and stay in this browser.</small>`
+  form.querySelector('#fields').after(box)
+  const note = box.querySelector('small')
+  const open = box.querySelector('[data-open]')
+  const forget = box.querySelector('[data-delete]')
+  const saved = (exists) => { open.disabled = forget.disabled = !exists }
+  storage.saved.get(id).then((entry) => saved(!!entry)).catch(() => {
+    note.textContent = 'Browser storage is unavailable. Export your inputs to keep them.'
+  })
+  const apply = (value) => {
+    restore(value)
+    remember(value)
+    note.textContent = 'Inputs restored. Review your files before you run.'
+  }
+  const history = editHistory(form, read, apply, 24)
+  function capture() {
+    try {
+      const value = read()
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return
+      remember(value)
+      history.capture()
+    } catch {
+      // While typing JSON, only record complete objects.
+    }
+  }
+  const action = (fn) => async () => {
+    try {
+      await fn()
+    } catch (e) {
+      note.textContent = 'Could not finish. ' + e.message
+    }
+  }
+  form.addEventListener('input', capture)
+  box.querySelector('[data-save]').onclick = action(async () => {
+    const input = read()
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Enter an input object.')
+    await storage.saved.put({ id, input })
+    saved(true)
+    note.textContent = 'Saved on this device. Choose Reopen to restore these inputs.'
+  })
+  open.onclick = action(async () => {
+    const entry = await storage.saved.get(id)
+    if (!entry) {
+      saved(false)
+      throw Error('This draft has been removed.')
+    }
+    apply(entry.input)
+    history.capture()
+  })
+  forget.onclick = action(async () => {
+    if (!confirm('Remove these saved inputs and files from this browser?')) return
+    await storage.saved.delete(id)
+    saved(false)
+    note.textContent = 'Saved copy removed. Your current edits are still open.'
+  })
+  box.querySelector('[data-export]').onclick = action(() => {
+    exportJSON(read(), 'model-input')
+    note.textContent = 'To reuse this file, paste its contents into JSON mode.'
+  })
+  return capture
+}

@@ -2,14 +2,17 @@ import { attachRealtime } from './control/streams.mjs'
 import { sdkGateway } from './sdk/gateway.mjs'
 import { localClient } from './local-client.mjs'
 import { assetLinks } from './control/asset-links.mjs'
+import { workflowStream } from './control/workflow-stream.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
+import { cluster } from './control/cluster.mjs'
 import { verifySample } from './control/release-check.mjs'
 import { lambdaCloud } from './control/lambda.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
+import { localTrainer } from './control/training/index.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
 import { platformClient, servePlatform } from './control/platform-api.mjs'
@@ -17,6 +20,7 @@ import { workerSettings } from './control/replicas.mjs'
 import { platform } from './control/platform.mjs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { hostedImage } from './adapters/hosted-image.mjs'
 import { inference } from './inference.mjs'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
@@ -68,6 +72,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const providers = deps.configured()
     if (comfy) providers.unshift('comfyui')
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state }
+    if (providers.some(id => ['fal', 'imagineart', 'replicate'].includes(id))) result.hostedImages = 1
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
@@ -77,6 +82,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     return { directory, result }
   }
   const control = platform({
+    cluster: cluster(env),
     verifySample,
     workers: workerSettings(env.OPENFAL_WORKERS),
     file: env.OPENFAL_DB || ':memory:',
@@ -101,17 +107,18 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     serverNodes(deps, selected),
     deps.configured,
   )
+  const runHosted = workflowStream({ key: env.FAL_KEY, transport: overrides.workflowFetch })
   const hostedApi = platformClient({ key: env.FAL_KEY, transport: overrides.platformFetch })
   const sharedImages = assetLinks()
+  function acquire() {
+    if (busy || control.active || state.installing) throw Error('Wait for the current job to finish.')
+    busy = true
+    return () => { busy = false }
+  }
+  const trainer = localTrainer({ env, acquire })
   const templates = templateJobs({
     video: (input) => video({ model: 'wan-t2v', ...input }, { status }),
-    acquire() {
-      if (busy || control.active || state.installing) throw Error('Wait for the current job to finish.')
-      busy = true
-      return () => {
-        busy = false
-      }
-    },
+    acquire,
   })
   const trusted = ({ headers: { host, origin }, socket: { localPort } }) =>
     ['127.0.0.1:' + localPort, 'localhost:' + localPort].includes(host) &&
@@ -156,11 +163,18 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     try {
       if (owner && req.method === 'POST' && req.url === '/sdk/grants')
         return reply(200, sdk.manage(await body(req), port))
+      if (owner && req.method === 'POST' && req.url === '/training') {
+        const result = await trainer.call(await body(req), res)
+        if (result) reply(200, result)
+        return
+      }
       if (req.method === 'POST' && req.url === '/asset-links')
         return reply(200, sharedImages.call(await body(req), port))
       if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))
       if (owner && req.method === 'POST' && req.url === '/platform')
         return await servePlatform(hostedApi, await body(req), res)
+      if (owner && req.method === 'POST' && req.url === '/workflow-stream')
+        return await servePlatform(runHosted, await body(req), res)
       if (req.url === '/workflows') {
         if (req.method === 'GET') return reply(200, { releases: workflows.list() })
         if (req.method === 'POST') {
@@ -202,6 +216,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return reply(200, await control.call(await body(req), owner ? undefined : secret))
       if (owner && req.method === 'POST' && req.url === '/gpu')
         return reply(200, await gpu.call(await body(req)))
+      if (owner && req.url === '/hosted-image' && req.method === 'POST')
+        return reply(200, await hostedImage(await body(req), env))
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result)
@@ -340,6 +356,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   })
   attachRealtime(server, control, token, trusted)
   server.once('close', () => {
+    trainer.close()
     templates.close()
     sharedImages.close()
     workflows.close()

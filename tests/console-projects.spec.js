@@ -37,3 +37,42 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })
 }
+
+test('hosted plans disclose the fee and block submission until the owner approves', async ({ page }) => {
+  const calls = []
+  await page.route('http://127.0.0.1:8789/**', route => {
+    if (route.request().url().endsWith('/status'))
+      return route.fulfill({ json: { gpu: 'CPU', providers: ['fal'], models: [], memoryGB: 16, diskGB: 80 } })
+    const body = route.request().postDataJSON()
+    calls.push(body)
+    if (body.action === 'submit') return route.fulfill({ json: { request_id: 'agent-paid' } })
+    return route.fulfill({ json: { status: 'IN_QUEUE', queue_position: 1 } })
+  })
+  await page.goto('/#agent')
+  const panel = page.locator('.oc-agent')
+  await panel.getByLabel('Engine').selectOption('fal')
+  await panel.getByLabel('Picture shape').selectOption('2:3')
+  await panel.getByLabel('Picture prompt').fill('An illustrated pier in the mist')
+  await panel.getByText('Plan image ↑').click()
+  await expect(panel).toContainText('Reference rate')
+  await panel.getByText('Connect your fal key').click()
+  if (!(await page.locator('#manual').evaluate(el => el.open))) await page.locator('#manual summary').click()
+  await page.locator('#token').fill('agent-test')
+  await page.locator('#pair button').click()
+  await expect(page.locator('#machine')).toBeVisible()
+  await page.locator('#close').click()
+  page.once('dialog', dialog => dialog.dismiss())
+  await panel.getByText('Review paid request').click()
+  expect(calls).toHaveLength(0)
+  page.once('dialog', dialog => dialog.accept())
+  await panel.getByText('Review paid request').click()
+  await expect(page).toHaveURL(/#jobs$/)
+  const submitted = calls.filter(c => c.action === 'submit')
+  expect(submitted).toHaveLength(1)
+  expect(submitted[0]).toMatchObject({
+    endpoint: 'fal-ai/flux/schnell',
+    input: { prompt: 'An illustrated pier in the mist', image_size: { width: 512, height: 768 } },
+  })
+  await page.goto('/#agent')
+  await expect(panel.getByText('View in Queue')).toBeVisible()
+})

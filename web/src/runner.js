@@ -23,6 +23,8 @@ export async function request(token, path, body, signal) {
       'Open the local app and allow this browser to connect, then try again. A previous job may still finish.',
     )
   })
+  if (response.ok && path === '/training' && response.headers.get('Content-Type') === 'application/octet-stream')
+    return response.blob()
   const result = await response.json()
   if (!response.ok || (result.error && path !== '/status' && path !== '/control'))
     throw new Error(result.error || 'Runner error ' + response.status)
@@ -148,6 +150,8 @@ export function setupRunner(onStatus) {
       return status
     },
     media: (body) => request(token, '/media', body),
+    hosted: (body) => request(token, '/hosted-image', body),
+    localTrain: (body, signal) => request(token, '/training', body, signal),
     agent: (body) => request(token, '/agent', body),
     sdkGrants: body => request(token, '/sdk/grants', body),
     gpu: (body, signal) => request(token, '/gpu', body, signal),
@@ -163,6 +167,15 @@ export function setupRunner(onStatus) {
       body: JSON.stringify(body),
     }),
     assetLinks: (body) => request(token, '/asset-links', body),
+    async streamWorkflow(body, signal, receive) {
+      const { readEvents } = await import('./workflows/events.js')
+      const response = await fetch(origin + '/workflow-stream', {
+        method: 'POST', signal, redirect: 'error', cache: 'no-store',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return readEvents(response, receive)
+    },
     workflows: (path, body, signal) => request(token, '/workflows' + path, body, signal),
     realtime: (...args) => realtime(origin, token, ...args),
     streamFrames: (options) => streamFrames(origin, token, options),

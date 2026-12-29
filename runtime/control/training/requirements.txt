@@ -1,0 +1,5 @@
+# Optional Apple Silicon runner. See LICENSE-mflux.txt.
+# z-image.json derives from mflux-community/mflux v.0.25.0
+# src/mflux/models/common/training/_example/train.json with smaller LoRA
+# targets, the Apache-2.0 Z-Image base and memory-limited training options.
+mflux==0.25.0

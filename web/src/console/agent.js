@@ -5,6 +5,7 @@ import { db, list, exportJSON, saveAsset } from './store.js'
 import { fileData } from './file-data.js'
 import { archive } from './image-archive.js'
 import { falOperations } from '../models/fal.js'
+import { rate } from '../models/rate.js'
 import { newChat, projectFrom, buildPlan, refinement, snapshot } from './agent-project.js'
 import './agent.css'
 
@@ -22,6 +23,7 @@ export async function agent(context) {
   let chat = project.chats.find((c) => c.id === project.active)
   let offset = 0, waiting = false, models = [], timer
   const selectedModel = () => chat.model || readyName(runner.status) || runner.status?.models?.[0] || ''
+  const writer = () => models.includes(chat.writer) ? chat.writer : models[0]
   const persist = async () => {
     clearTimeout(timer)
     timer = undefined
@@ -77,11 +79,10 @@ export async function agent(context) {
       note('Choose a writer and select Refine locally.')
     } else {
       note('Refining the prompt on this computer…')
-      const response = await runner.agent({ model: chat.writer, messages: refinement(project, chat) })
-      const before = chat.draft
-      chat.draft = response.text.trim().slice(0, 1500)
-      chat.plan = buildPlan(chat, selectedModel())
-      chat.draft = before
+      const response = await runner.agent({ model: writer(), messages: refinement(project, chat) })
+      const draft = response.text?.trim().slice(0, 1500)
+      if (!draft) throw Error('The writing model returned no text. Try another model or prompt.')
+      chat.plan = buildPlan({ ...chat, draft }, selectedModel())
       note('Review the refined prompt below before making a picture.')
     }
     await persist()
@@ -210,16 +211,17 @@ export async function agent(context) {
             <div class="oc-actions">
               <button ?disabled=${busy} @click=${act(async () => {
                 chat.draft = turn.prompt
-                chat.engine = turn.engine
+                chat.engine = turn.engine || 'browser'
                 chat.reference = turn.body?.image
-                chat.model = turn.body?.model
+                chat.model = turn.body?.model || turn.model
                 chat.strength = turn.body?.strength ?? 0.65
-                chat.ratio = turn.body?.width === turn.body?.height ? '1:1' : turn.body?.width < turn.body?.height ? '2:3' : '3:2'
+                chat.ratio = !turn.body ? '3:2' : turn.body.width === turn.body.height ? '1:1' : turn.body.width < turn.body.height ? '2:3' : '3:2'
                 chat.plan = turn.body && { ...turn.body }
                 await persist()
               })}>${turn.image || turn.request ? 'Reuse prompt' : 'Review retry'}</button>
               ${turn.image ? html`<button ?disabled=${busy} @click=${act(async () => {
                 chat.engine = 'comfyui'
+                if (!chat.draft.trim()) chat.draft = turn.prompt
                 edit('reference', turn.image)
                 await persist()
               })}>Use as reference</button>
@@ -238,7 +240,8 @@ export async function agent(context) {
             <button @click=${() => { offset = (offset + 3) % suggestions.length; show() }}>Shuffle</button>
           </div>`}
           ${current ? html`<div class="oc-panel"><h3>Review plan</h3>
-            ${paid ? html`<p>One paid ${current.width} × ${current.height} image with FLUX Schnell. Track, cancel or download in Queue.</p>`
+            ${paid ? html`<p>One paid ${current.width} × ${current.height} image with FLUX Schnell. Track, cancel or download in Queue.</p>
+              <p>Reference rate · ${rate(hosted)}. Check the current rate before running.</p>`
               : html`<p>Make ${current.width} × ${current.height} pictures with ${current.model ? displayName(current.model) : 'Landscape Studio'} and save to Assets. No provider fees.</p>
               <label>Pictures<select ?disabled=${busy} @change=${e => { chat.count = Number(e.target.value); changed(); show() }}>
                 ${[1,2,3,4].map(n => html`<option ?selected=${n === (chat.count || 1)}>${n}</option>`)}
@@ -269,6 +272,7 @@ export async function agent(context) {
               </select>
               ${chat.engine === 'comfyui' ? html`
                 ${runner.status?.models?.length ? html`<select aria-label="Local image model" ?disabled=${busy} @change=${(e) => edit('model', e.target.value)}>
+                  ${runner.status.models.includes(selectedModel()) ? nothing : html`<option value="" selected disabled>Choose an installed model</option>`}
                   ${runner.status.models.map((m) => html`<option value=${m} ?selected=${m === selectedModel()}>${displayName(m)}</option>`)}
                 </select>` : nothing}
                 <label>Reference picture<input aria-label="Reference" ?disabled=${busy} type="file" accept="image/png,image/jpeg,image/webp"
@@ -282,10 +286,11 @@ export async function agent(context) {
                   <button type="button" ?disabled=${busy} @click=${() => edit('reference', undefined)}>Remove reference</button>` : nothing}
               ` : nothing}
               ${models.length ? html`<select aria-label="Ollama model" ?disabled=${busy} @change=${(e) => edit('writer', e.target.value)}>
-                ${models.map((m) => html`<option ?selected=${m === chat.writer}>${m}</option>`)}
+                ${models.map((m) => html`<option ?selected=${m === writer()}>${m}</option>`)}
               </select>` : nothing}
               <button type="button" ?disabled=${busy} @click=${refine}>${models.length ? 'Refine locally' : 'Connect Ollama'}</button>
-              <button class="oc-main" ?disabled=${busy}>${disabled ? 'Set up image model' : 'Plan image ↑'}</button>
+              ${disabled ? html`<button type="button" class="oc-main" ?disabled=${busy} @click=${() => runner.open()}>Set up image model</button>`
+                : html`<button class="oc-main" ?disabled=${busy}>Plan image ↑</button>`}
             </div>
             ${paid ? html`<small>Requires your own <a href="https://github.com/imagine-art/OpenFal#provider-keys" target="_blank" rel="noreferrer">fal key ↗</a>. Only the approved prompt, seed and picture size go to fal.</small>
               ${needsKey ? html`<button type="button" @click=${() => runner.open(true)}>Set up fal</button>` : nothing}`

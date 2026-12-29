@@ -53,3 +53,24 @@ test('nested result types and recursive fields retain their own references', () 
   validateInput(input, { nodes: [{ weight: 0.2 }] })
   assert.throws(() => validateInput(input, { nodes: [{ weight: 'not a number' }] }))
 })
+
+test('nested controls retain constraints, ignore editor options and classify upload fields', async () => {
+  const { mediaType, controlSchema } = await import('../web/src/models/field-controls.js')
+  const spec = controlSchema({
+    type: 'array',
+    minItems: 1,
+    items: {
+      type: 'object', options: { hidden: true }, required: ['name'],
+      properties: { name: { type: 'string', template: 'unsafe', default: 'blue' } },
+    },
+  }, 'references')
+  assert.equal(spec.items.properties.name.default, 'blue')
+  assert.equal(spec.minItems, 1)
+  assert.deepEqual(spec.items.required, ['name'])
+  assert.ok(!spec.items.options && !spec.items.properties.name.template)
+  assert.equal(mediaType('start_frame_url', { type: 'string' }), 'image')
+  assert.equal(mediaType('audio_urls', { type: 'array', items: { type: 'string' } }), 'audio')
+  assert.equal(mediaType('media', { type: 'string', contentMediaType: 'video/mp4' }), 'video')
+  assert.equal(mediaType('prompt', { type: 'string' }), undefined)
+  assert.equal(controlSchema(models['fal-ai/flux/schnell'].input.properties.image_size, 'image size').oneOf.length, 2)
+})
