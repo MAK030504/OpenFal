@@ -55,7 +55,9 @@ OpenFal made this [768 × 768 image](docs/real-runs/zimage.png) in **71.08 secon
 
 ## Quick start
 
-This guide follows the `main` branch. The [29 December ZIPs](https://github.com/imagine-art/OpenFal/releases/tag/studio-2026.12.29) predate the pixel art workflow and the **Start with provider** shortcut. Use [the source build](#build-from-source) for those features.
+The [desktop downloads](https://github.com/imagine-art/OpenFal/releases/tag/studio-2026.12.29.2) include the pixel art workflow and **Start with provider**. We downloaded the Apple Silicon ZIP, checked its SHA-256 and opened both shortcuts from a clean folder. Linux startup passed in CI. The Windows and Intel Mac archives still need testing on those computers.
+
+On [GitHub Pages](https://imagine-art.github.io/OpenFal/), [edit a saved picture](docs/asset-editor/README.md) or [reopen a request](docs/request-history/README.md). These updates also work in the [source build](#build-from-source).
 
 **[Use the best model for my computer](https://imagine-art.github.io/OpenFal/#setup)** checks your computer in the local app. **[Choose a model](https://imagine-art.github.io/OpenFal/#setup/manual)** opens the manual choices. Browser tools are available immediately.
 
