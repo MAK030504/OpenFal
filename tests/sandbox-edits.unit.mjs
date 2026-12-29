@@ -40,3 +40,21 @@ test('a local job cancellation failure tells the user to check the queue', async
   )
   assert.deepEqual(calls, ['submit', 'result', 'cancel'])
 })
+
+test('a queued provider request is cancelled by its own ID only when the editor requests it', async () => {
+  const cancelled = []
+  const operations = {
+    async submit() { return 'request-2' },
+    async cancel(endpoint, id) { cancelled.push([endpoint, id]) },
+  }
+  const job = { item: { id: 'provider/model', provider: 'fal' } }
+  const trackOnly = comparisonEngine({ operations })
+  const editor = comparisonEngine({ operations, cancelSubmitted: true })
+  let stopped = false
+  const stopAfterSubmitting = () => { stopped = true }
+  await assert.rejects(trackOnly.execute(job, stopAfterSubmitting, () => stopped), /Tracking stopped/)
+  assert.deepEqual(cancelled, [])
+  stopped = false
+  await assert.rejects(editor.execute(job, stopAfterSubmitting, () => stopped), /Cancellation requested/)
+  assert.deepEqual(cancelled, [['provider/model', 'request-2']])
+})

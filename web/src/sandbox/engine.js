@@ -128,6 +128,7 @@ export function comparisonEngine({
   runner,
   schema,
   operations,
+  cancelSubmitted = false,
   sleep = () => new Promise((r) => setTimeout(r, 2000)),
 }) {
   async function prepare(item, config) {
@@ -215,7 +216,15 @@ export function comparisonEngine({
     const id = await operations.submit(item.id, input)
     onUpdate({ requestId: id, state: 'Queued' })
     for (let i = 0; i < 900; i++) {
-      if (stopped()) throw Error('Tracking stopped. Check the request in Queue.')
+      if (stopped()) {
+        if (!cancelSubmitted) throw Error('Tracking stopped. Check the request in Queue.')
+        try {
+          await operations.cancel(item.id, id)
+        } catch {
+          throw Error('Could not confirm cancellation. Check the request in Queue before retrying.')
+        }
+        throw Error('Cancellation requested. Check Queue for the final status.')
+      }
       const state = await operations.status(item.id, id)
       onUpdate({ state: state.label })
       if (state.complete) return mediaUrl(await operations.result(item.id, id))

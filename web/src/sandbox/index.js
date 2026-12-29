@@ -26,7 +26,7 @@ export function mountSandbox(
     remember,
     defaults,
     store = history,
-    engine = comparisonEngine({ runner, ...modules }),
+    engine = comparisonEngine({ runner, ...modules, cancelSubmitted: true }),
   },
 ) {
   root.innerHTML = `
@@ -55,7 +55,7 @@ export function mountSandbox(
     </div>
     <div class="sb-line sb-submit"><span id="charges"></span><select aria-label="Runs per model" id="sb-count"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select><button class="primary">Run　⌘ ↵</button></div>
   </form>
-  <div class="sb-feedback"><button type="button" id="sb-price" hidden>Estimate cost</button><button type="button" id="sb-stop" hidden>Stop remaining runs</button><span role="status"></span></div>
+  <div class="sb-feedback"><button type="button" id="sb-price" hidden>Estimate cost</button><button type="button" id="sb-stop" hidden>Stop runs</button><span role="status"></span></div>
   </div>`
   const $ = (s) => root.querySelector(s)
   $('.sb-notice button').onclick = () => ($('.sb-notice').hidden = true)

@@ -775,11 +775,13 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     $('.wf-board').inert = true
     runView.start(steps)
     clearResults()
+    let stopDetail
     try {
       const { results, errors } = await execute(steps, cache, registry, {
         stopped: () => stopped,
         signal: controller.signal,
         report: (node, state, phase) => {
+          if (phase === 'Stopped') stopDetail = state
           runView.report(node, state, phase)
           note(kinds[node.type].title + ' · ' + state)
         },
@@ -799,7 +801,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           ' · ' +
           (steps.length - work.length) +
           ' reused' +
-          (errors.length ? ' · ' + errors.map((e) => e.error).join(' · ') : ''),
+          (errors.length ? ' · ' + errors.map((e) => e.error).join(' · ') : '') +
+          (stopDetail ? ' · ' + stopDetail : ''),
       )
     } finally {
       runView.finish(steps, stopped)

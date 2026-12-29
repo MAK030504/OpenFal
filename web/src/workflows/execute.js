@@ -89,7 +89,8 @@ export async function execute(
       if (node.type === 'output') results.push({ node, image: cache.get(node.id).value })
     } catch (error) {
       if (stopped() || signal?.aborted) {
-        report(node, 'Stopped')
+        if (error?.message && error.name !== 'AbortError') report(node, error.message, 'Stopped')
+        else report(node, 'Stopped')
         break
       }
       unavailable.add(node.id)

@@ -33,7 +33,7 @@ async function filter(src, style) {
   return grade(canvas, img, style)
 }
 export function createNodes({ runner, modules, overrides = {} }) {
-  const engine = comparisonEngine({ runner, ...modules })
+  const engine = comparisonEngine({ runner, ...modules, cancelSubmitted: true })
   const image = moduleFor(async ({ node, input, stopped, progress }) => {
     const item = {
       id: node.model || node.type,
@@ -75,21 +75,6 @@ export function createNodes({ runner, modules, overrides = {} }) {
       cancelled: stopped,
       progress: (n, total, stage) => progress(stage ? stage + ' · ' + n + '%' : 'Tile ' + n + ' / ' + total),
     })
-  })
-  const local = moduleFor(async ({ node, input, stopped, progress }) => {
-    const { id } = await runner.control({
-      action: 'submit',
-      name: node.model,
-      input: { prompt: input, seed: node.seed },
-    })
-    progress(id)
-    for (let i = 0; i < 900 && !stopped(); i++) {
-      const state = await runner.control({ action: 'result', id })
-      if (state.status === 'completed') return state.image
-      if (!['queued', 'running'].includes(state.status)) throw Error(state.error || state.status)
-      await new Promise((r) => setTimeout(r, 1000))
-    }
-    throw Error('Tracking stopped. Check Local queue.')
   })
   const nodes = {
     prompt: moduleFor(({ node }) => node.prompt.trim()),
@@ -147,7 +132,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     fal: image,
     replicate: image,
     imagineart: image,
-    deployment: local,
+    deployment: image,
     pair: moduleFor(({ input, frames }) => pairPictures(input, frames[0])),
     asset: moduleFor(async ({ node }) => {
       const asset = await db.assets.get(node.model)
