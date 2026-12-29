@@ -4,11 +4,10 @@ import { drawLandscape, landscape } from '../landscape.js'
 
 // A photo belongs only to the local editor. Keep it out of provider inputs,
 // request previews, and links to this playground.
-async function openPhoto(data) {
+async function openPhoto(data, photo = new Image()) {
   if (!/^data:image\/(jpeg|png|webp);base64,/.test(data))
     throw Error('Add a JPEG, PNG or WebP from your device.')
-  const photo = new Image()
-  photo.src = data
+  if (photo.getAttribute('src') !== data) photo.src = data
   await photo.decode().catch(() => { throw Error('This picture could not open. Choose a different photo.') })
   if (photo.naturalWidth * photo.naturalHeight > 24000000)
     throw Error('Choose an image smaller than 24 megapixels.')
@@ -44,7 +43,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
   const step = (made = false) => {
     $('#postcard-guide').textContent = made
       ? 'Your postcard is ready. Choose Download to keep it or Edit image to crop it.'
-      : 'Pick a scene, then choose Make postcard. You can also add your own photo.'
+      : 'Pick a scene, add an optional photo and choose Make postcard. It stays in this browser.'
   }
   function sync() {
     scene.value = String(examples.indexOf($('#prompt').value))
@@ -72,7 +71,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     timer = setTimeout(async () => {
       try {
         const body = params()
-        if (body.photo) await thumb.decode()
+        if (body.photo) await openPhoto(body.photo, thumb)
         if (version !== ticket || !active()) return
         const key = JSON.stringify([body.width, body.height, body.seed, body.prompt])
         if (!drawing || sceneKey !== key) {
@@ -85,7 +84,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
         if (version === ticket && active()) {
           showResult(null)
           $('#status').textContent = 'Preview unavailable'
-          error(e.name === 'EncodingError' ? 'This picture could not open. Choose a different photo.' : e.message)
+          error(e.message)
         }
       } finally {
         if (version === ticket) updating = false
@@ -143,13 +142,13 @@ export function postcardEditor({ examples, params, update, showResult, error, is
       if (!form.reportValidity() || !$('#prompt').value.trim())
         throw Error('Enter a description and a whole variation number from 0 to 2147483647, then save again.')
       history.commit(state())
-      return history.snapshot()
+      return { ...history.snapshot(), view: $('#request').hidden ? 'preview' : 'request' }
     },
     async restore(data, signal) {
       if (data.value.photo) await openPhoto(data.value.photo.data)
       if (signal.aborted) return
       initialize(data)
-      $('#preview').click()
+      $(data.view === 'request' ? '#api' : '#preview').click()
     },
   })
   panel.querySelector('input[type=text]').addEventListener('keydown', (event) => {
