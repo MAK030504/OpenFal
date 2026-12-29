@@ -1,3 +1,4 @@
+import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
@@ -56,6 +57,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const providers = deps.configured()
     if (comfy) providers.unshift('comfyui')
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state }
+    if (deps.desktop) {
+      const mode = await deps.desktop.state(comfy)
+      if (mode) result.desktop = mode
+    }
     return { directory, result }
   }
   const control = platform({
@@ -132,6 +137,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         })
       if (req.url === '/control' && req.method === 'POST')
         return reply(200, await control.call(await body(req), owner ? undefined : secret))
+      if (req.url === '/start-comfy' && req.method === 'POST')
+        return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result)
       if (
         req.method !== 'POST' ||

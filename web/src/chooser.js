@@ -87,7 +87,10 @@ export function setupChooser($, install) {
     $('#getApp').hidden = !!status
     $('#readyInfo').hidden = !status
     $('#tryLocal').hidden = !ready || !!busy
-    $('#getComfy').hidden = !status || !!status.comfy
+    const desktop = !status?.comfy && status?.desktop
+    $('#getComfy').hidden = !status || !!status.comfy || (!!desktop && desktop !== 'install')
+    $('#startComfy').hidden = desktop !== 'start'
+    $('#startComfy').disabled = pending
     $('#checkAgain').hidden = !!busy || !!canInstall || !!ready
     $('#reviewModel').hidden = !canInstall
     $('#reviewModel').textContent = canInstall ? 'Download ' + r.name + ' · ' + r.gb + ' GB' : ''
@@ -97,7 +100,12 @@ export function setupChooser($, install) {
       : !status
         ? 'Open the local app to find an image model that fits your computer.'
         : !status.comfy
-          ? 'Open ComfyUI on this computer, then check again.'
+          ? ({
+            start: 'Start ComfyUI to check which model fits this computer.',
+            opening: 'Opening ComfyUI. Finish any first-time setup in its window.',
+            restart: 'Reopen OpenFal to connect the newly installed app.',
+            install: 'Get ComfyUI and choose local processing. Then reopen OpenFal.',
+          })[desktop] || 'Open ComfyUI on this computer, then check again.'
           : busy
             ? 'Keep the app open while your model downloads.'
             : canInstall

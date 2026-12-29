@@ -41,7 +41,8 @@ export function setupRunner(onStatus) {
   let token,
     status,
     timer,
-    session = 0
+    session = 0,
+    openingUntil = 0
   const showError = (e) => {
     $('#setupError').hidden = !e
     $('#setupError').textContent = e?.message || ''
@@ -87,6 +88,9 @@ export function setupRunner(onStatus) {
       $('#token').value = ''
       draw(next)
       if (next.installing) timer = setTimeout(() => refresh(), 1500)
+      else if (next.desktop === 'opening' && Date.now() < openingUntil)
+        timer = setTimeout(() => refresh(), 2000)
+      else openingUntil = 0
     } catch (e) {
       if (active === session) showError(e)
     } finally {
@@ -97,6 +101,22 @@ export function setupRunner(onStatus) {
     choice.select(manual === true)
     $('body > dialog').showModal()
     if (token) refresh()
+  }
+  $('#startComfy').onclick = async (event) => {
+    const button = event.currentTarget
+    if (!local || !token || status?.desktop !== 'start' || button.disabled) return
+    button.disabled = true
+    const active = session
+    try {
+      await request(token, '/start-comfy', {})
+      if (active !== session) return
+      openingUntil = Date.now() + 65000
+      await refresh()
+    } catch (e) {
+      if (active === session) showError(e)
+    } finally {
+      button.disabled = false
+    }
   }
   $('#connect').onclick = open
   $('#close').onclick = () => $('body > dialog').close()
