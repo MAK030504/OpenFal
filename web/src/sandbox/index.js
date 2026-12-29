@@ -7,7 +7,7 @@ import { download } from '../console/store.js'
 import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
 import { comparisonEngine, choicesFor, isPaid, modes, ratios, mediaUrl } from './engine.js'
-import { history, restoreEdits } from './history.js'
+import { history, draftEdits, restoreEdits } from './history.js'
 import { saveAsset, usd, exportJSON } from '../console/store.js'
 import './sandbox.css'
 const modelName = (item) => (item.provider === 'fal' ? item.id : item.title)
@@ -109,11 +109,23 @@ export function mountSandbox(
     recovering = false,
     stopped = false,
     reading = false,
-    quote
-  const all = () => [
-    ...choicesFor(mode.value, runner.status, catalog),
-    ...(runner.status && mode.value === 'text-to-image' ? endpoints : []),
-  ]
+    quote,
+    controller
+  function all() {
+    const options = choicesFor(mode.value, runner.status, catalog)
+    // Reconnecting can resolve an automatic choice without changing the draft,
+    // resetting its strength, or silently selecting a different installed model.
+    if (selected.has('comfyui:') && mode.value.endsWith('-image')) {
+      const model = readyName(runner.status)
+      const automatic = options.find((item) => item.provider === 'comfyui' && item.model === model)
+      if (automatic && !selected.has('comfyui:' + model)) automatic.id = 'comfyui:'
+      else if (!automatic) options.push({
+        id: 'comfyui:', provider: 'comfyui', title: 'Best for this computer', category: mode.value, model: '',
+      })
+    }
+    if (runner.status && mode.value === 'text-to-image') options.push(...endpoints)
+    return options
+  }
   let lookup = 0
   async function localOptions() {
     const ticket = ++lookup
@@ -140,6 +152,9 @@ export function mountSandbox(
     }
   }
   const picks = () => all().filter((x) => selected.has(x.id))
+  const needsSetup = (item) =>
+    (isPaid(item) && !runner.status?.providers?.includes(item.provider)) ||
+    (item.provider === 'comfyui' && !item.model)
   let revision = 0, saving = false, draft
   const snapshot = () => ({
     prompt: prompt.value, mode: mode.value, ratio: ratio.value, seed: seed.value,
@@ -158,12 +173,16 @@ export function mountSandbox(
   })
   $('[data-save]').onclick = async () => {
     const state = snapshot()
+    const journal = edits.journal()
+    const ticket = revision
     saving = true
     update()
     try {
-      await store.saveDraft(state, edits.journal())
-      draft = state
-      notice('Draft saved in this browser. It will reopen next time.')
+      await store.saveDraft(state, journal)
+      draft = { ...state, journal: draftEdits(state.images, journal) }
+      notice(ticket === revision
+        ? 'Draft saved in this browser. It will reopen next time.'
+        : 'Saved the earlier draft. Save again to keep your latest changes.')
     } catch {
       notice('Could not save the draft. Free up space or allow browser storage, then try again.')
     } finally {
@@ -171,9 +190,13 @@ export function mountSandbox(
       update()
     }
   }
-  $('[data-open]').onclick = () => {
-    if (draft) reuse(draft)
+  function openDraft() {
+    if (!draft || busy || reading || saving) return
+    reuse(draft, true)
+    edits.reset(restoreEdits(draft))
+    notice('Opened your saved draft.')
   }
+  $('[data-open]').onclick = openDraft
   const clearPrice = () => {
     quote = undefined
     $('.sb-quote').hidden = true
@@ -198,11 +221,9 @@ export function mountSandbox(
       n = q * Number(count.value)
     $('#composer summary').textContent = q + (photos ? ' look' : ' model') + (q === 1 ? '' : 's') + '　⌄'
     const paid = chosen.filter(isPaid).length * Number(count.value)
-    const setup = chosen.some((item) =>
-      (isPaid(item) && !runner.status?.providers?.includes(item.provider)) ||
-      (item.provider === 'comfyui' && !item.model),
-    )
+    const setup = chosen.find(needsSetup)
     $('#composer button').textContent = setup ? 'Set up' : photos ? 'Apply edits' : 'Run　⌘ ↵'
+    $('#composer button').formNoValidate = !!setup
     $('#sb-price').textContent = setup ? 'Set up estimates' : 'Estimate cost'
     $('#composer summary').title = chosen.map(modelName).join(', ')
     $('#sb-price').hidden = !!missing || !chosen.some((x) => x.provider === 'fal') || busy
@@ -219,23 +240,21 @@ export function mountSandbox(
           ' · ' +
           (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
         : 'Choose models'
-    if (setup && !missing) $('#charges').textContent += paid ? ' · Key required' : ' · Model required'
+    if (setup && !missing) $('#charges').textContent += isPaid(setup) ? ' · Key required' : ' · Model required'
     $('#composer button').disabled = busy || reading || !q || !!missing || n > 16
     $('.sb-attach').hidden = !mode.value.startsWith('image-')
     upload.multiple = !photos
+    $('#sb-options').hidden = !photos && !chosen.some((item) =>
+      item.provider === 'fal' || (item.provider === 'comfyui' && mode.value === 'image-to-image'))
     $('#sb-options').disabled = busy || reading || !q || !!missing
-    $('.sb-picks > label').hidden = photos || !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
+    const usesSeed = !photos && chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
+    $('.sb-picks > label').hidden = !usesSeed
     $('#sb-stop').hidden = !busy || recovering
     for (const input of $('#composer').querySelectorAll('textarea,input,select')) input.disabled = busy || reading
-    seed.disabled = busy || reading || photos
+    seed.disabled = busy || reading || !usesSeed
     $('#meta').disabled = busy || reading
   }
   function showChoices() {
-    if (selected.has('comfyui:') && runner.status?.models?.length) {
-      selected.delete('comfyui:')
-      const model = readyName(runner.status)
-      if (model) selected.add('comfyui:' + model)
-    }
     const q = find.value.trim().toLowerCase()
     const options = all()
     for (const id of selected) {
@@ -371,18 +390,21 @@ export function mountSandbox(
       items,
       schema: modules.schema,
       mode: mode.value,
+      photo: mode.value === photoTask && images.length === 1 ? images[0] : undefined,
+      size: ratios[ratio.value],
       values: adjustments,
       apply: (next) => {
         adjustments = next
         edits.record()
         clearPrice()
-        notice('Model settings updated.')
+        notice(mode.value === photoTask ? 'Crop saved. Apply edits to make the pictures.' : 'Model settings updated.')
       },
     }).catch(() => notice('Could not open settings. Reopen Sandbox.'))
   }
   $('#sb-stop').onclick = () => {
     if (!confirm('Stop unsent runs and request cancellation for active queued jobs? Already started work may still finish and be billed.')) return
     stopped = true
+    controller?.abort()
     notice('Stopping. Already submitted work may finish and incur charges. Check Queue.')
   }
   const upload = $('.sb-attach input')
@@ -436,8 +458,10 @@ export function mountSandbox(
     showImages()
     showChoices()
     toggle(true)
-    prompt.focus()
-    if (!restoring) edits.record()
+    if (!restoring) {
+      prompt.focus()
+      edits.record()
+    }
   }
   async function useInput(tile) {
     if (reading || busy) return
@@ -774,6 +798,11 @@ export function mountSandbox(
   async function run(estimate = false) {
     if (busy || reading) return
     const chosen = picks()
+    const setup = chosen.find(needsSetup)
+    if (setup) {
+      notice(isPaid(setup) ? 'Connect a provider key to continue.' : 'Set up your local image model to continue.')
+      return runner.open(isPaid(setup))
+    }
     if (!chosen.length || (!prompt.value.trim() && mode.value !== photoTask))
       return notice('Enter a prompt and choose a model.')
     if (!$('#composer').reportValidity()) return
@@ -781,22 +810,12 @@ export function mountSandbox(
       return notice('A selected model is unavailable. Choose models again.')
     const repeat = Number(count.value),
       paid = chosen.filter(isPaid)
-    if (
-      chosen.some(
-        (x) =>
-          (x.provider === 'comfyui' && !x.model) ||
-          (isPaid(x) && !runner.status?.providers?.includes(x.provider)),
-      )
-    ) {
-      notice('Connect your computer or choose a service before running.')
-      return runner.open()
-    }
     const round = {
       id: crypto.randomUUID(),
       at: Date.now(),
       mode: mode.value,
       prompt: prompt.value.trim(),
-      seed: mode.value === photoTask ? undefined : seed.valueAsNumber,
+      seed: seed.disabled ? undefined : seed.valueAsNumber,
       ratio: ratio.value,
       repeat,
       images: [...images],
@@ -810,6 +829,8 @@ export function mountSandbox(
       pending: true,
     }
     if (round.mode.startsWith('image-') && !images.length) return notice('Attach an input picture first.')
+    if (round.mode === photoTask && images.length !== 1)
+      return notice('Remove extra pictures or choose one new picture to compare edits.')
     const fees = paid.length * repeat
     if (
       estimate &&
@@ -836,12 +857,14 @@ export function mountSandbox(
     if (estimate) clearPrice()
     busy = true
     stopped = false
+    controller = new AbortController()
     update()
     $('#composer details').open = false
     try {
       await restored
       const work = requests(round, chosen, quote)
-      if (round.mode === photoTask) for (const { tile } of work) delete tile.seed
+      for (const { item, tile } of work)
+        if (round.seed == null || ['imagineart', 'replicate'].includes(item.provider)) delete tile.seed
       round.results = work.map((entry) => entry.tile)
       if (!estimate) {
         resetSearch()
@@ -877,13 +900,14 @@ export function mountSandbox(
             return
           }
           tile.input = requestFields(prepared.input)
+          if (prepared.input.seed == null) delete tile.seed
           tile.warnings = prepared.warnings
           if (estimate) {
             tile.price = await engine.estimate(prepared)
             return
           }
           updateTile({ state: 'Running…' })
-          const url = await engine.execute(prepared, updateTile, () => stopped)
+          const url = await engine.execute(prepared, updateTile, () => stopped, controller.signal)
           if (
             (item.provider === 'browser' && round.mode !== photoTask) ||
             item.provider === 'comfyui' ||
@@ -903,7 +927,7 @@ export function mountSandbox(
             })
           updateTile({ url, state: 'Completed', elapsed: (performance.now() - started) / 1000 })
         } catch (e) {
-          updateTile({ state: e.message, failed: true })
+          updateTile({ state: stopped && e.name === 'AbortError' ? 'Stopped' : e.message, failed: true })
         }
       })
       if (estimate) {
@@ -912,7 +936,7 @@ export function mountSandbox(
         const cost = total(round.results)
         const lines = $('.sb-quote')
         render(html`${round.results.map((tile) => html`<li>
-          <div>${tile.label} · Seed ${tile.seed}
+          <div>${tile.label}${tile.seed == null ? '' : ' · Seed ' + tile.seed}
             ${tile.failed ? html`<br>${tile.state}` : nothing}
             ${tile.warnings?.length ? html`<br>${tile.warnings.join(' · ')}` : nothing}
           </div>
@@ -936,6 +960,7 @@ export function mountSandbox(
         notice('Results are visible in this tab. Storage is full or unavailable.')
       }
     } finally {
+      controller = undefined
       busy = false
       update()
       draw()
@@ -949,7 +974,7 @@ export function mountSandbox(
   prompt.onkeydown = (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault()
-      $('#composer').requestSubmit()
+      $('#composer').requestSubmit($('#composer button'))
     }
   }
   prompt.value = defaults
@@ -976,10 +1001,7 @@ export function mountSandbox(
           const stored = await store.draft()
           if (!draft && stored && !saving) {
             draft = stored
-            if (ticket === opening && !revision && !handoff && !busy && !reading) {
-              reuse(draft, true)
-              edits.reset(restoreEdits(draft))
-            }
+            if (ticket === opening && !revision && !handoff) openDraft()
           }
         } catch {
           notice('Could not reopen your saved draft. Check browser storage.')
