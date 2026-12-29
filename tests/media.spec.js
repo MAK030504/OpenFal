@@ -218,9 +218,9 @@ test('audio edits undo, branch and reopen from a saved project with byte-identic
   const start = root.getByLabel('Start (s)')
   await start.fill('1')
   await start.press('Tab')
-  await root.locator('[data-undo]').click()
+  await root.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(start).toHaveValue('0')
-  await root.locator('[data-redo]').click()
+  await root.getByRole('button', { name: 'Redo', exact: true }).click()
   await expect(start).toHaveValue('1')
   await root.locator('[data-fade]').check()
   await root.getByLabel('Project name').fill('Tea')
@@ -234,9 +234,9 @@ test('audio edits undo, branch and reopen from a saved project with byte-identic
   await expect(root.locator('[data-fade]')).toBeChecked()
   expect(await save(page, '.mf [data-export]')).toEqual(take)
   await root.locator('[data-all]').click()
-  await root.locator('[data-undo]').click()
+  await root.getByRole('button', { name: 'Undo', exact: true }).click()
   await root.locator('[data-fade]').uncheck()
-  await expect(root.locator('[data-redo]')).toBeDisabled()
+  await expect(root.getByRole('button', { name: 'Redo', exact: true })).toBeDisabled()
 })
 
 test('timed captions keep real selection timing through save, reopen, subtitle export and movie encoding', async ({ page }) => {
@@ -273,4 +273,78 @@ test('timed captions keep real selection timing through save, reopen, subtitle e
   expect(meta.slice(0, 2)).toEqual([1280, 720])
   expect(meta[2]).toBeGreaterThan(2)
   expect(meta[2]).toBeLessThan(3)
+})
+
+test('3D projects restore the measured view, export the texture and make model requirements clear', async ({ page }) => {
+  await page.goto('/#mesh')
+  const root = page.locator('.mf')
+  await expect(root.locator('[data-kind]')).toContainText('Single-view relief')
+  const view = root.locator('[data-fov]')
+  await view.press('End')
+  await expect(view).toHaveValue('90')
+  await root.locator('[data-undo]').click()
+  await expect(view).toHaveValue('40')
+  await root.locator('[data-redo]').click()
+  await root.locator('[data-wire]').check()
+  await root.locator('[data-store]').click()
+  await expect(root.locator('.mf-note')).toContainText('Saved on this device')
+  await page.reload()
+  await root.getByLabel('Saved projects').selectOption({ index: 1 })
+  await root.locator('[data-open]').click()
+  await expect(view).toHaveValue('90')
+  await expect(root.locator('[data-wire]')).toBeChecked()
+  const png = await save(page, '.mf [data-texture]')
+  expect(png.toString('ascii', 1, 4)).toBe('PNG')
+  const bytes = await save(page, '.mf [data-glb]')
+  const model = checkGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+  expect(model.cameras).toHaveLength(1)
+  expect(model.cameras[0].perspective.yfov).toBeCloseTo(Math.PI / 2)
+  expect(model.meshes[0].primitives[0].mode ?? 4).toBe(4)
+  await root.locator('[data-object]').click()
+  await expect(page.locator('body > dialog')).toBeVisible()
+})
+
+test('Trellis submits a real photo only after approval and opens the returned GLB for texture export', async ({ page }) => {
+  await page.goto('/#mesh')
+  const root = page.locator('.mf')
+  await expect(root.locator('[data-kind]')).toContainText('Single-view relief')
+  // Exercise the signed download and parser using a valid locally exported binary.
+  const glb = await save(page, '.mf [data-glb]')
+  const requests = []
+  await page.route('http://127.0.0.1:8789/**', (route) => {
+    const request = route.request()
+    if (request.url().endsWith('/status')) return route.fulfill({ json: { providers: ['fal'], models: [] } })
+    const data = request.postDataJSON()
+    requests.push(data)
+    return route.fulfill({
+      json: {
+        submit: { request_id: 'mesh-take' },
+        status: { status: 'COMPLETED' },
+        result: { data: { model_mesh: { url: 'https://example.org/view.glb' } } },
+      }[data.action],
+    })
+  })
+  await page.route('https://example.org/view.glb', (route) => route.fulfill({
+    body: glb, contentType: 'model/gltf-binary', headers: { 'Access-Control-Allow-Origin': '*' },
+  }))
+  await root.locator('[type=file]').setInputFiles('web/public/studio-art/figurine.jpg')
+  await root.locator('[data-size]').selectOption('512')
+  await root.locator('[data-object]').click()
+  await expect(page.locator('body > dialog')).toBeVisible()
+  if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
+  await page.locator('#token').fill('local-mesh-test-token')
+  await page.locator('#pair button').click()
+  await expect(page.locator('#hardware')).toBeVisible()
+  await page.locator('#close').click()
+  page.once('dialog', (d) => d.dismiss())
+  await root.locator('[data-object]').click()
+  await expect(root.locator('[data-stop]')).toBeHidden()
+  expect(requests).toHaveLength(0)
+  page.once('dialog', (d) => d.accept())
+  await root.locator('[data-object]').click()
+  await expect(root.locator('[data-kind]')).toContainText('Trellis object')
+  expect(requests.map((q) => q.action)).toEqual(['submit', 'status', 'result'])
+  expect(requests[0]).toMatchObject({ endpoint: 'fal-ai/trellis', input: { texture_size: 512, image_url: expect.stringMatching(/^data:image\/jpeg/) } })
+  expect(await save(page, '.mf [data-original]')).toEqual(glb)
+  await expect(root.locator('[data-texture]')).toBeVisible()
 })

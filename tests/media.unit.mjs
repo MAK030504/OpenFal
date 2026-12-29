@@ -110,3 +110,21 @@ test('a stop while a 3D submission is in flight cancels exactly the accepted job
   assert.deepEqual(calls.map((r) => r.action), ['submit', 'cancel'])
   assert.equal(calls[1].requestId, 'accepted')
 })
+
+test('Trellis settings and texture identity follow the typed endpoint and Three.js maps', async () => {
+  const { objectRequest, textures } = await import('../web/src/media/object.js')
+  const image = 'https://example.org/input.png'
+  assert.deepEqual(objectRequest(image, 1024, '0'), { image_url: image, texture_size: 1024, seed: 0 })
+  assert.deepEqual(objectRequest(image, 2048, ''), { image_url: image, texture_size: 2048 })
+  assert.throws(() => objectRequest(image, 4096, ''), /size/)
+  assert.throws(() => objectRequest(image, 512, '1.2'), /seed/)
+  const { Mesh, MeshStandardMaterial, Texture, Group } = await import('three')
+  const group = new Group()
+  const color = new Texture({ width: 8, height: 8 })
+  const normal = new Texture({ width: 32, height: 32 })
+  group.add(new Mesh(undefined, new MeshStandardMaterial({ map: color, normalMap: normal })))
+  group.add(new Mesh(undefined, new MeshStandardMaterial({ map: color })))
+  const images = textures(group)
+  assert.deepEqual(images.map((r) => r.label), ['Color', 'Normals'])
+  assert.equal(images[0].image, color.image)
+})
