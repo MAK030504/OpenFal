@@ -433,7 +433,10 @@ ${result.error || ''}</pre>
             </div>`
           : ''
       }`
-    const keys = html`<p>
+    const keys = html`<div class="oc-actions">
+        <a href="#teams">Team members and access →</a>
+        <a href="#platform/keys">Hosted keys →</a>
+      </div><p>
         Issue an endpoint-specific key. It permits submission only and expires when this runner stops. Copy it
         before closing this view.
       </p>

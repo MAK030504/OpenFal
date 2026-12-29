@@ -1,6 +1,7 @@
 import { releaseInput } from './release-check.mjs'
 import { webhooks } from './webhooks.mjs'
 import { EventEmitter } from 'node:events'
+import { teamService } from './teams.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -43,6 +44,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
   `)
   if (!all('PRAGMA table_info(jobs)').some(c => c.name === 'worker'))
     db.exec('ALTER TABLE jobs ADD COLUMN worker TEXT')
+  const teams = teamService({ db, all, one, run })
   let drained = !!one("SELECT name FROM drained_workers WHERE name='local'")
   let trial, active = false,
     closed = false,
@@ -268,6 +270,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       run('DELETE FROM recovery_checks WHERE id=?', id)
       return { id }
     },
+    teams: teams.manage,
     issue({ name, label }) {
       if (!one('SELECT name FROM apps WHERE name=?', slug.parse(name))) throw Error('Unknown endpoint.')
       const secret = randomBytes(32).toString('base64url')
@@ -335,9 +338,10 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     position(id){
       return all("SELECT id FROM jobs WHERE status='queued' ORDER BY submitted,rowid").findIndex(row=>row.id===id)
     },
-    hasKey: (secret) => keys.has(secret),
+    hasKey: (secret) => keys.has(secret) || (secret?.startsWith('team_') && teams.hasKey(secret)),
     call(input, secret) {
       if (secret !== undefined) {
+        if (secret?.startsWith('team_') && !keys.has(secret)) return teams.authorize(input, secret, actions)
         const k = keys.get(secret)
         if (!k || !input || input.action !== 'submit' || input.rev !== undefined || k.name !== input.name)
           throw Error('Key is restricted to submitting to its endpoint.')
