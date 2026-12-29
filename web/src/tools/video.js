@@ -9,9 +9,10 @@ const read = (file) =>
     reader.readAsDataURL(file)
   })
 
-export function mountVideo(root, runner) {
+export function mountVideo(root, runner, signal) {
   const host = root.querySelector('.ft-local-video')
   const prompt = root.querySelector('[name=prompt]')
+  const storageKey = 'openfal.ltx.request'
   let report,
     message = '',
     busy = false,
@@ -19,6 +20,27 @@ export function mountVideo(root, runner) {
     video,
     tracking = false,
     revision = 0
+  try {
+    id = sessionStorage.getItem(storageKey)
+    if (id) message = 'You have a previous request. Resume tracking to check the result.'
+  } catch {
+    message = 'Keep this tab open. This browser cannot remember the request after a refresh.'
+  }
+  // Remember only the runner-owned job number. Frames and prompts stay out of storage.
+  function remember(next) {
+    const previous = id
+    id = next
+    try {
+      if (next) sessionStorage.setItem(storageKey, next)
+      else if (sessionStorage.getItem(storageKey) === previous) sessionStorage.removeItem(storageKey)
+    } catch {
+      message += ' Keep this tab open. Browser storage is unavailable.'
+    }
+  }
+  signal?.addEventListener('abort', () => {
+    revision++
+    tracking = false
+  }, { once: true })
   const settings = () => new FormData(host.querySelector('form'))
   const frames = () => Array.from(host.querySelectorAll('input[type=file]'), (el) => el.files[0])
   function stop() {
@@ -27,8 +49,30 @@ export function mountVideo(root, runner) {
     message = 'Tracking stopped. The render may continue in ComfyUI.'
     draw()
   }
+  async function cancel() {
+    if (!id || busy || video) return
+    if (!runner?.status?.comfy) return runner?.open()
+    revision++
+    tracking = false
+    busy = true
+    message = 'Stopping this video…'
+    draw()
+    try {
+      const result = await runner.localVideo({ action: 'cancel', id })
+      if (result.state === 'cancelled') {
+        message = 'Video cancelled.'
+        remember()
+      } else message = 'The job may have finished. Resume tracking to check the result.'
+    } catch (error) {
+      message = error.message
+    } finally {
+      busy = false
+      draw()
+    }
+  }
   const track = async () => {
-    if (tracking || !id) return
+    if (tracking || !id || signal?.aborted) return
+    if (!runner?.status?.comfy) return runner?.open()
     tracking = true
     draw()
     const job = id,
@@ -40,9 +84,10 @@ export function mountVideo(root, runner) {
         if (result.state === 'completed') {
           video = result.video
           message = 'Ready. Your MP4 is also in ComfyUI output.'
+          remember()
           return
         }
-        message = 'Rendering in ComfyUI…'
+        message = 'Waiting for the video in ComfyUI…'
         draw()
         await new Promise((r) => setTimeout(r, 2000))
       }
@@ -57,7 +102,7 @@ export function mountVideo(root, runner) {
     }
   }
   const submit = async (run) => {
-    if (busy || tracking) return
+    if (busy || tracking || (run && id)) return
     if (!runner?.status?.comfy) {
       runner?.open()
       message = 'Connect to the OpenFal runner with ComfyUI enabled.'
@@ -87,7 +132,7 @@ export function mountVideo(root, runner) {
       message = report.ready
         ? 'All required ComfyUI nodes and files were found.'
         : 'Install the missing items listed below. Nothing was uploaded.'
-      if (!run || !report.ready || !host.isConnected) return
+      if (!run || !report.ready || !host.isConnected || signal?.aborted) return
       if (
         !confirm(
           'Send this prompt and ' +
@@ -97,7 +142,7 @@ export function mountVideo(root, runner) {
       )
         return
       const images = await Promise.all(chosen.map(read))
-      if (!host.isConnected) return
+      if (!host.isConnected || signal?.aborted) return
       message = 'Sending job to ComfyUI…'
       draw()
       const result = await runner.localVideo({
@@ -108,9 +153,9 @@ export function mountVideo(root, runner) {
         seed: Number(data.get('seed')),
         images,
       })
-      id = result.id
       video = undefined
       message = 'Job submitted.'
+      remember(result.id)
       void track()
     } catch (e) {
       message = e.message
@@ -120,6 +165,7 @@ export function mountVideo(root, runner) {
     }
   }
   function draw() {
+    if (signal?.aborted) return
     render(
       html`<details>
         <summary>Advanced · LTX 2.5 · Manual setup and model terms</summary>
@@ -168,7 +214,7 @@ export function mountVideo(root, runner) {
               Reset
             </button>
             <button type="button" @click=${() => submit(false)}>Check ComfyUI files</button>
-            <button class="black">Generate locally</button>
+            <button ?disabled=${!!id} class="black">Generate locally</button>
           </fieldset>
         </form>
         <p>
@@ -187,7 +233,14 @@ export function mountVideo(root, runner) {
             : nothing
         }
         ${id ? html`<p>Job · ${id}</p>` : nothing}
-        ${tracking ? html`<button @click=${stop}>Stop tracking</button>` : id && !video ? html`<button ?disabled=${busy} @click=${track}>Resume tracking</button>` : nothing}
+        ${tracking ? html`<button @click=${stop}>Stop tracking</button>` : id ? html`<button ?disabled=${busy} @click=${track}>Resume tracking</button>` : nothing}
+        ${id ? html`<button ?disabled=${busy} @click=${cancel}>Cancel video</button>
+          ${!tracking ? html`<button ?disabled=${busy} @click=${() => {
+            if (!confirm('Forget this request? The job can still finish in ComfyUI.')) return
+            message = 'Request forgotten. Check ComfyUI before starting another video.'
+            remember()
+            draw()
+          }}>Forget request</button>` : nothing}` : nothing}
         ${video ? html`<video controls src=${video}></video><a class="button" href=${video} download="openfal-ltx.mp4">Download MP4</a>` : nothing}
       </details>`,
       host,

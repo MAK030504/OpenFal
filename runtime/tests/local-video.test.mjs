@@ -118,3 +118,27 @@ test('only videos from this runner can be retrieved and history distinguishes fa
     video: 'test.mp4',
   })
 })
+test('LTX cancels only this runner’s job and retains tracking if a safe stop is unavailable', async () => {
+  const owned = new Set(['mine'])
+  const commands = []
+  let version = '0.41.0'
+  const cancel = (id) =>
+    localVideo({ action: 'cancel', id }, {
+      owned,
+      call: async (url) =>
+        url.endsWith('/queue')
+          ? { queue_running: [[1, 'mine']] }
+          : { system: { comfyui_version: version } },
+      post: async (url, data) => commands.push([url, data]),
+    })
+  await assert.rejects(cancel('theirs'), /Unknown/)
+  assert.deepEqual(commands, [])
+  await assert.rejects(cancel('mine'), /safely stop/)
+  assert(owned.has('mine'))
+  assert.deepEqual(commands, [['/queue', { delete: ['mine'] }]])
+  version = '0.42.0'
+  assert.deepEqual(await cancel('mine'), { state: 'cancelled' })
+  assert.deepEqual(commands.at(-1), ['/interrupt', { prompt_id: 'mine' }])
+  assert(!owned.has('mine'))
+  await assert.rejects(cancel('mine'), /Unknown/)
+})

@@ -417,7 +417,7 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
     root,
   )
   mountClip(root, signal)
-  mountVideo(root, runner)
+  mountVideo(root, runner, signal)
   mountWan(root, runner, signal)
   if (ugc) setupReel(root, signal, usePrompt)
 }

@@ -290,7 +290,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       { once: true },
     )
     mountClip(root, signal)
-    mountVideo(root, runner)
+    mountVideo(root, runner, signal)
     startWan = mountWan(root, runner, signal)
     const extra = document.createElement('details')
     extra.className = 'fg-more'
