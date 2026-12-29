@@ -1,5 +1,6 @@
 import { html, render, nothing } from 'lit-html'
 import { compatibleFields, fieldSpec, parseField } from '../models/schema.js'
+import { cropSettings, photoTask } from './photos.js'
 
 // A shared prompt and reference set can never be replaced with a hidden per-model URL.
 const shared = new Set(['prompt', 'seed', 'width', 'height', 'image_size', 'aspect_ratio', 'image', 'images'])
@@ -43,9 +44,11 @@ export async function settings(root, { items, schema, mode, values, apply }) {
         const config =
           item.provider === 'fal'
             ? (await schema.load(item.id)).input
-            : local
-              ? { properties: { strength: { type: 'number', minimum: 0.05, maximum: 1, default: 0.65 } } }
-              : { properties: {} }
+            : mode === photoTask
+              ? cropSettings
+              : local
+                ? { properties: { strength: { type: 'number', minimum: 0.05, maximum: 1, default: 0.65 } } }
+                : { properties: {} }
         return { item, config, fields: editableFields(config) }
       } catch {
         return { item, error: 'Settings unavailable. Reconnect and try again.' }
@@ -101,8 +104,8 @@ export async function settings(root, { items, schema, mode, values, apply }) {
   }
   render(
     html`<form @submit=${save}>
-      <h2>Model settings</h2>
-      <p>The prompt, shape and seed are shared. Leave a setting blank to use the provider default.</p>
+      <h2>${mode === photoTask ? 'Crop settings' : 'Model settings'}</h2>
+      <p>${mode === photoTask ? 'Adjust the crop for each look. Leave the boxes empty for a centered crop.' : 'The prompt, shape and seed are shared. Leave a setting blank to use the provider default.'}</p>
       ${specs.map(
         ({ item, config, fields, error }) =>
           html`<fieldset>

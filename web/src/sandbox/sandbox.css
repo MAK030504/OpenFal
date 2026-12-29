@@ -692,3 +692,36 @@ main > #sandbox {
     padding: 10px 0;
   }
 }
+
+#sandbox .sb-project {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+#sandbox .sb-project button {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-height: 30px;
+}
+#sandbox .sb-panel.folded .sb-project {
+  display: none;
+}
+#sandbox .sb-project [data-save] {
+  background: #f2edff;
+  color: #5228a1;
+}
+@media (max-width: 480px) {
+  #sandbox .sb-project button {
+    padding-inline: 6px;
+    min-height: 34px;
+  }
+  #sandbox .sb-submit #charges {
+    flex: 1;
+    min-width: 120px;
+  }
+}
+@media (hover: none) {
+  #sandbox .sb-frame .sb-quick {
+    opacity: 1;
+  }
+}

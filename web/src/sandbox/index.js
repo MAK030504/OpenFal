@@ -1,4 +1,7 @@
 import { settings } from './controls.js'
+import { editorHistory } from '../workflows/edits.js'
+import { photoTask } from './photos.js'
+import { fileData } from '../console/file-data.js'
 import { download } from '../console/store.js'
 import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
@@ -28,13 +31,21 @@ export function mountSandbox(
 ) {
   root.innerHTML = `
   <div class="sb-top"><h1>Sandbox</h1><label>Show Metadata <input id="meta" type="checkbox" checked></label></div>
-  <div class="sb-notice"><span>Browser previews run on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a><button aria-label="Dismiss breakdown" type="button">×</button></div>
+  <div class="sb-notice"><span>Compare one prompt across models, or pick Color and crop to edit your photo on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a><button aria-label="Dismiss breakdown" type="button">×</button></div>
   <div id="comparison"></div>
   <div class="sb-panel">
-  <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button><button type="button" id="sb-options">Model settings</button></div>
+  <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button>
+    <div class="sb-project">
+      <button type="button" data-undo title="Undo (Ctrl or ⌘ Z)">Undo</button>
+      <button type="button" data-redo title="Redo (Ctrl or ⌘ Shift Z)">Redo</button>
+      <button type="button" data-save title="Save this draft in this browser (Ctrl or ⌘ S)">Save draft</button>
+      <button type="button" data-open hidden>Open draft</button>
+      <button type="button" id="sb-options">Model settings</button>
+    </div>
+  </div>
   <form id="composer">
     <div class="sb-input">
-    <textarea required aria-label="Shared prompt" placeholder="Write one prompt for both models" rows="2" maxlength="2000"></textarea>
+    <textarea required aria-label="Shared prompt" placeholder="Write one prompt for the selected models" rows="2" maxlength="2000"></textarea>
     <div id="sb-images"></div>
     <div class="sb-line"><select aria-label="Task" id="sb-mode"></select>
     <label class="sb-attach" hidden>＋ Images<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" aria-label="Input images"></label>
@@ -112,26 +123,74 @@ export function mountSandbox(
       if (ticket === lookup) {
         endpoints = []
         showChoices()
+        notice('Could not load your local models. Reconnect your computer and reopen the model list.')
       }
     }
   }
   const picks = () => all().filter((x) => selected.has(x.id))
+  let revision = 0, saving = false, draft
+  const snapshot = () => ({
+    prompt: prompt.value, mode: mode.value, ratio: ratio.value, seed: seed.value,
+    repeat: Number(count.value), images: [...images], ids: [...selected],
+    settings: structuredClone(adjustments), metadata: $('#meta').checked,
+  })
+  const edits = editorHistory(root, {
+    read: snapshot,
+    apply: (state) => reuse(state, true),
+    changed: () => revision++,
+    // Compare references directly. Serializing several MB on each keystroke stalls typing.
+    equal({ images: a, ...left }, { images: b, ...right }) {
+      return a.length === b.length && a.every((url, i) => url === b[i]) &&
+        JSON.stringify(left) === JSON.stringify(right)
+    },
+  })
+  $('[data-save]').onclick = async () => {
+    const state = snapshot()
+    saving = true
+    update()
+    try {
+      await store.saveDraft(state)
+      draft = state
+      notice('Draft saved in this browser. It will reopen next time.')
+    } catch {
+      notice('Could not save the draft. Free up space or allow browser storage, then try again.')
+    } finally {
+      saving = false
+      update()
+    }
+  }
+  $('[data-open]').onclick = () => {
+    if (draft) reuse(draft)
+  }
   const clearPrice = () => {
     quote = undefined
     notice('')
   }
   function update() {
+    const photos = mode.value === photoTask
+    if (photos) count.value = '1'
+    count.hidden = photos
+    prompt.required = !photos
+    prompt.placeholder = photos ? 'Optional caption for this comparison' : 'Write one prompt for the selected models'
+    prompt.setAttribute('aria-label', photos ? 'Comparison caption' : 'Shared prompt')
+    find.placeholder = photos ? 'Search color treatments' : 'Search models and providers'
+    $('#sb-options').textContent = photos ? 'Crop settings' : 'Model settings'
+    $('[data-open]').hidden = !draft
+    $('[data-open]').disabled = $('[data-save]').disabled = busy || reading || saving
+    edits.lock(busy || reading)
     const chosen = picks(),
       q = selected.size,
       missing = q - chosen.length,
       n = q * Number(count.value)
-    $('summary').textContent = q + ' model' + (q === 1 ? '' : 's') + '　⌄'
+    $('summary').textContent = q + (photos ? ' look' : ' model') + (q === 1 ? '' : 's') + '　⌄'
     const paid = chosen.filter(isPaid).length * Number(count.value)
     $('summary').title = chosen.map(modelName).join(', ')
     $('#sb-price').hidden = !!missing || !chosen.some((x) => x.provider === 'fal') || busy
     $('#charges').textContent = missing
       ? 'Reconnect or remove ' + missing + ' unavailable choice' + (missing === 1 ? '' : 's')
-      : q
+      : photos
+        ? !q ? 'Choose a look' : images.length === 1 ? 'Local processing' : 'Add one picture'
+        : q
         ? count.value +
           '× on ' +
           q +
@@ -140,12 +199,19 @@ export function mountSandbox(
           ' · ' +
           (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
         : 'Choose models'
+    const needsKey = chosen.some((item) => isPaid(item) && !runner.status?.providers?.includes(item.provider))
+    const needsModel = chosen.some((item) => item.provider === 'comfyui' && !item.model)
+    if (needsKey || needsModel) $('#charges').textContent += needsKey ? ' · Key needed' : ' · Model needed'
+    $('#composer button').textContent = needsKey || needsModel ? 'Set up to run' : photos ? 'Apply edits' : 'Run　⌘ ↵'
     $('#composer button').disabled = busy || reading || !q || !!missing || n > 16
     $('.sb-attach').hidden = !mode.value.startsWith('image-')
-    $('#sb-options').disabled = busy || !q || !!missing
-    $('.sb-picks > label').hidden = !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
+    upload.multiple = !photos
+    $('#sb-options').disabled = busy || reading || !q || !!missing
+    $('.sb-picks > label').hidden = photos || !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
     $('#sb-stop').hidden = !busy
-    for (const input of $('#composer').querySelectorAll('textarea,input,select')) input.disabled = busy
+    for (const input of $('#composer').querySelectorAll('textarea,input,select')) input.disabled = busy || reading
+    seed.disabled = busy || reading || photos
+    $('#meta').disabled = busy || reading
   }
   function showChoices() {
     if (selected.has('comfyui:') && runner.status?.models.length) {
@@ -183,6 +249,7 @@ export function mountSandbox(
                         return
                       }
                       e.target.checked ? selected.add(x.id) : selected.delete(x.id)
+                      edits.record()
                       clearPrice()
                       if (x.provider === 'unavailable') showChoices()
                       else update()
@@ -215,7 +282,10 @@ export function mountSandbox(
               aria-label="Remove input ${i + 1}"
               @click=${() => remove(i)}
               @keydown=${(e) => {
-                if (e.key === 'Enter') remove(i)
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  remove(i)
+                }
               }}
               >×</span
             >
@@ -224,10 +294,12 @@ export function mountSandbox(
       $('#sb-images'),
     )
     function remove(i) {
-      if (busy) return
+      if (busy || reading) return
       images.splice(i, 1)
       clearPrice()
       showImages()
+      edits.record()
+      update()
     }
   }
   function toggle(open) {
@@ -238,17 +310,19 @@ export function mountSandbox(
   $('.sb-collapse button').onclick = () => toggle(panel.classList.contains('folded'))
   mode.onchange = () => {
     find.value = ''
-    images = []
+    if (!mode.value.startsWith('image-')) images = []
+    if (mode.value === photoTask && prompt.value === defaults) prompt.value = ''
     showImages()
     adjustments = {}
     selected = new Set(
       all()
         .filter((x) => x.provider === 'browser' || x.provider === 'fal')
-        .slice(0, 1)
+        .slice(0, mode.value === photoTask ? 2 : 1)
         .map((x) => x.id),
     )
     clearPrice()
     showChoices()
+    edits.record()
   }
   find.oninput = showChoices
   $('details').ontoggle = () => {
@@ -264,10 +338,15 @@ export function mountSandbox(
   $('#composer').addEventListener('input', (e) => {
     if (e.target !== find) {
       clearPrice()
-      update()
+      if (e.target !== mode) update()
+      if ([prompt, seed, ratio, count].includes(e.target))
+        edits.record([prompt, seed].includes(e.target) ? e.target : undefined)
     }
   })
-  $('#meta').onchange = () => root.classList.toggle('sb-clean', !$('#meta').checked)
+  $('#meta').onchange = () => {
+    root.classList.toggle('sb-clean', !$('#meta').checked)
+    edits.record()
+  }
   $('#sb-options').onclick = () => {
     const items = picks()
     if (busy || !items.length) return
@@ -278,6 +357,7 @@ export function mountSandbox(
       values: adjustments,
       apply: (next) => {
         adjustments = next
+        edits.record()
         clearPrice()
         notice('Model settings updated.')
       },
@@ -297,14 +377,17 @@ export function mountSandbox(
     try {
       reading = true
       update()
-      if (files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type)) || files.length + images.length > 4)
+      const existing = startMode === photoTask ? [] : images
+      if (files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type)) || files.length + existing.length > 4)
         throw Error('Choose up to four JPG, PNG or WebP images.')
       if (
-        files.reduce((n, f) => n + f.size, 0) + images.reduce((n, v) => n + Math.floor(v.length * 0.75), 0) >
+        files.reduce((n, f) => n + f.size, 0) + existing.reduce((n, v) => n + Math.floor(v.length * 0.75), 0) >
         10 * 1024 * 1024
       )
         throw Error('Use at most 10 MiB of input images.')
-      const data = await Promise.all(files.map(readImage))
+      if (startMode === photoTask && files.length !== 1) throw Error('Choose one picture to compare edits.')
+      const data = await Promise.all(files.map((file) => fileData(file, 10)))
+      if (startMode === photoTask && mode.value === startMode) images = []
       if (mode.value === startMode) images.push(...data)
       showImages()
     } catch (e) {
@@ -312,14 +395,19 @@ export function mountSandbox(
     } finally {
       reading = false
       update()
+      edits.record()
     }
   }
-  function reuse(round) {
-    if (busy) return
+  function reuse(round, restoring = false) {
+    if (busy || reading) return
+    if (typeof round.metadata === 'boolean') {
+      $('#meta').checked = round.metadata
+      root.classList.toggle('sb-clean', !round.metadata)
+    }
     prompt.value = round.prompt
     mode.value = round.mode
     ratio.value = round.ratio
-    seed.value = round.seed
+    seed.value = round.seed ?? 42
     images = [...(round.images || [])]
     count.value = String(round.repeat || 1)
     adjustments = structuredClone(round.settings || {})
@@ -331,6 +419,7 @@ export function mountSandbox(
     showChoices()
     toggle(true)
     prompt.focus()
+    if (!restoring) edits.record()
   }
   async function useInput(tile) {
     if (reading || busy) return
@@ -362,12 +451,13 @@ export function mountSandbox(
     } finally {
       reading = false
       update()
+      edits.record()
     }
   }
   async function gallery(round) {
     if (
       !confirm(
-        'Save finished media, prompts and model settings to a ZIP on this device? Review these files before sharing.',
+        'Save input pictures, finished media, prompts and settings to a ZIP on this device? Review these files before sharing.',
       )
     )
       return
@@ -425,7 +515,7 @@ export function mountSandbox(
         </div>
         <div class="sb-details">
           <span
-            >${tile.requestId ? html`<a href="#jobs" title=${tile.requestId}># ${tile.requestId.slice(0, 8)}</a>` : tile.elapsed == null ? tile.state : 'Seed ' + tile.seed}</span
+            >${tile.requestId ? html`<a href="#jobs" title=${tile.requestId}># ${tile.requestId.slice(0, 8)}</a>` : tile.elapsed == null || tile.seed == null ? tile.state : 'Seed ' + tile.seed}</span
           >
           <span>${tile.elapsed == null ? '' : tile.elapsed.toFixed(1) + 's'}</span>
           <span
@@ -455,7 +545,7 @@ export function mountSandbox(
               <p>
                 ${round.demo ? 'Browser examples' : round.results.length + ' runs · ' + new Date(round.at).toLocaleString()}
               </p>
-              <small>Prompt</small>
+              <small>${round.mode === photoTask ? 'Caption' : 'Prompt'}</small>
               <p class="sb-prompt">${round.prompt}</p>
               ${
                 round.images?.length
@@ -516,7 +606,8 @@ export function mountSandbox(
   async function run(estimate = false) {
     if (busy || reading) return
     const chosen = picks()
-    if (!chosen.length || !prompt.value.trim()) return notice('Enter a prompt and choose a model.')
+    if (!chosen.length || (!prompt.value.trim() && mode.value !== photoTask))
+      return notice('Enter a prompt and choose a model.')
     if (!$('#composer').reportValidity()) return
     if (chosen.length !== selected.size)
       return notice('A selected model is unavailable. Choose models again.')
@@ -526,7 +617,7 @@ export function mountSandbox(
       chosen.some(
         (x) =>
           (x.provider === 'comfyui' && !x.model) ||
-          (isPaid(x) && !runner.status?.providers.includes(x.provider)),
+          (isPaid(x) && !runner.status?.providers?.includes(x.provider)),
       )
     ) {
       notice('Connect your computer or choose a service before running.')
@@ -537,7 +628,7 @@ export function mountSandbox(
       at: Date.now(),
       mode: mode.value,
       prompt: prompt.value.trim(),
-      seed: seed.valueAsNumber,
+      seed: mode.value === photoTask ? undefined : seed.valueAsNumber,
       ratio: ratio.value,
       repeat,
       images: [...images],
@@ -582,7 +673,7 @@ export function mountSandbox(
           const tile = {
             label: modelName(item),
             state: 'Waiting',
-            seed: round.seed + i,
+            seed: round.seed == null ? undefined : round.seed + i,
             price: isPaid(item) ? (quote?.[item.id] ?? null) : 0,
           }
           work.push({ item, tile })
@@ -607,7 +698,7 @@ export function mountSandbox(
         }
         try {
           notice((estimate ? 'Checking price · ' : 'Preparing · ') + tile.label)
-          const prepared = await engine.prepare(item, { ...round, seed: tile.seed })
+          const prepared = await engine.prepare(item, { ...round, seed: tile.seed ?? 0 })
           if (stopped) {
             tile.state = 'Skipped'
             continue
@@ -619,7 +710,7 @@ export function mountSandbox(
           updateTile({ state: 'Running…', warnings: prepared.warnings })
           const url = await engine.execute(prepared, updateTile, () => stopped)
           if (
-            item.provider === 'browser' ||
+            (item.provider === 'browser' && round.mode !== photoTask) ||
             item.provider === 'comfyui' ||
             item.provider === 'replicate' ||
             item.provider === 'imagineart'
@@ -690,6 +781,7 @@ export function mountSandbox(
     }
   }
   prompt.value = defaults
+  edits.reset()
   let opening = 0
   return {
     contract: 1,
@@ -706,6 +798,20 @@ export function mountSandbox(
     async open(handoff) {
       $('details').open = false
       const ticket = ++opening
+      if (ticket === 1 && store.draft) {
+        try {
+          const stored = await store.draft()
+          if (!draft && stored && !saving) {
+            draft = stored
+            if (ticket === opening && !revision && !handoff && !busy && !reading) {
+              reuse(draft, true)
+              edits.reset()
+            }
+          }
+        } catch {
+          notice('Could not reopen your saved draft. Check browser storage.')
+        }
+      }
       if (!catalog.length)
         try {
           catalog = await modules.catalog.index()
@@ -732,6 +838,7 @@ export function mountSandbox(
         } else notice('The Sandbox accepts image and video tasks. Only the prompt was copied.')
       }
       showChoices()
+      if (handoff) edits.record()
     },
   }
 }

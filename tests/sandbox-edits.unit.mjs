@@ -1,0 +1,42 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { choicesFor, comparisonEngine, isPaid } from '../web/src/sandbox/engine.js'
+import { photoTask } from '../web/src/sandbox/photos.js'
+
+test('a local photo comparison maps the crop settings for each look without a prompt, runner or key', async () => {
+  const engine = comparisonEngine({})
+  const [mono, warm] = choicesFor(photoTask, null, [])
+  assert(!isPaid(mono))
+  const settings = {
+    images: ['photo'], seed: 0, ratio: '9:16', mode: photoTask,
+    settings: { [mono.id]: { zoom: 160 }, [warm.id]: { x: 30, y: 60 } },
+  }
+  const { input } = await engine.prepare(mono, settings)
+  assert.deepEqual(input, { width: 576, height: 1024, src: 'photo', style: 'Monochrome', zoom: 160 })
+  assert.deepEqual((await engine.prepare(warm, settings)).input,
+    { width: 576, height: 1024, src: 'photo', style: 'Warm', x: 30, y: 60 })
+  await assert.rejects(engine.prepare(mono, { ...settings, images: [] }), /one picture/)
+  await assert.rejects(engine.prepare(mono, { ...settings, images: ['a', 'b'] }), /one picture/)
+  settings.settings[mono.id].zoom = 500
+  await assert.rejects(engine.prepare(mono, settings), /zoom/)
+})
+
+test('a local job cancellation failure tells the user to check the queue', async () => {
+  let stopped = false
+  const calls = []
+  const runner = { async control({ action }) {
+    calls.push(action)
+    if (action === 'submit') return { id: 'one' }
+    if (action === 'result') {
+      stopped = true
+      return { status: 'queued' }
+    }
+    throw Error('No connection')
+  } }
+  const engine = comparisonEngine({ runner })
+  await assert.rejects(
+    engine.execute({ item: { provider: 'deployment' } }, () => {}, () => stopped),
+    /Could not cancel this job/,
+  )
+  assert.deepEqual(calls, ['submit', 'result', 'cancel'])
+})

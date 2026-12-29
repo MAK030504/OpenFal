@@ -1,9 +1,11 @@
 import { modelOptions } from './controls.js'
+import { cropSettings, editPhoto, looks, photoTask } from './photos.js'
 import { displayName } from '../model-choice.js'
 import { compatibleFields, fieldSpec, validateInput } from '../models/schema.js'
 
 export const modes = {
   'text-to-image': 'Text to Image',
+  [photoTask]: 'Color and crop',
   'image-to-image': 'Edit Images',
   'text-to-video': 'Text to Video',
   'image-to-video': 'Image to Video',
@@ -31,6 +33,7 @@ export const fixed = [
 ]
 export function choicesFor(category, status, catalog) {
   if (!Object.hasOwn(modes, category)) return []
+  if (category === photoTask) return looks
   const choices = fixed.filter((item) => item.category === category)
   if (category.endsWith('-image')) {
     const checkpoints = status?.models?.length ? status.models : ['']
@@ -129,7 +132,8 @@ export function comparisonEngine({
 }) {
   async function prepare(item, config) {
     const { prompt, images, ratio, seed, mode } = config
-    if (!prompt?.trim() || prompt.length > 2000) throw Error('Enter a prompt of up to 2,000 characters.')
+    if (mode !== photoTask && (!prompt?.trim() || prompt.length > 2000))
+      throw Error('Enter a prompt of up to 2,000 characters.')
     if (
       !Object.hasOwn(ratios, ratio) ||
       !Object.hasOwn(modes, mode) ||
@@ -139,6 +143,13 @@ export function comparisonEngine({
     )
       throw Error('Invalid aspect ratio, operation or seed.')
     if (item.category !== mode) throw Error('Select a model for this task.')
+    if (mode === photoTask) {
+      const look = looks.find((entry) => entry.id === item.id)
+      if (!look || images.length !== 1) throw Error('Choose one picture and a color treatment.')
+      const [width, height] = ratios[ratio]
+      const crop = modelOptions(cropSettings, config.settings?.[item.id])
+      return { item, input: { width, height, src: images[0], style: look.title, ...crop }, warnings: [] }
+    }
     if (item.provider === 'fal') {
       const { input: s } = await schema.load(item.id)
       return { ...parameters(s, { ...config, options: config.settings?.[item.id] }), item }
@@ -174,6 +185,7 @@ export function comparisonEngine({
     return { item, input, warnings: [] }
   }
   async function execute({ item, input }, onUpdate, stopped) {
+    if (item.category === photoTask) return editPhoto(input, stopped)
     if (item.provider === 'browser') return runner.render(input)
     if (item.provider === 'deployment') {
       if (stopped()) throw Error('Stopped before submission.')
@@ -184,7 +196,14 @@ export function comparisonEngine({
         if (job.status === 'completed') return mediaUrl({ image: job.image })
         if (!['queued', 'running'].includes(job.status)) throw Error(job.error || job.status)
         if (stopped()) {
-          if (job.status === 'queued') await runner.control({ action: 'cancel', id }).catch(() => {})
+          if (job.status === 'queued') {
+            try {
+              await runner.control({ action: 'cancel', id })
+            } catch {
+              throw Error('Could not cancel this job. Check the queue on your computer.')
+            }
+            throw Error('Cancelled before rendering.')
+          }
           throw Error('Tracking stopped. Check your local queue.')
         }
         onUpdate({ state: job.status === 'running' ? 'Rendering on this computer' : 'Queued locally' })

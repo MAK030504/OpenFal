@@ -41,21 +41,30 @@ export async function readResult(url, limit = 32 * 1024 * 1024) {
 }
 export async function saveResult(tile) {
   const blob = await readResult(tile.url, 64 * 1024 * 1024)
-  download(blob, 'result-' + tile.seed + '.' + ext[blob.type])
+  const suffix = tile.seed ?? tile.label.replace(/[^a-z0-9]+/gi, '-')
+  download(blob, 'result-' + suffix + '.' + ext[blob.type])
 }
 
 export async function packageGallery(round) {
   const files = {},
+    references = [],
     tiles = [],
     manifest = []
   let remaining = 96 * 1024 * 1024
+  for (const [i, url] of (round.images || []).entries()) {
+    const blob = await readResult(url, remaining)
+    remaining -= blob.size
+    const name = 'input-' + (i + 1) + '.' + ext[blob.type]
+    files[name] = new Uint8Array(await blob.arrayBuffer())
+    references.push(name)
+  }
   for (const [i, tile] of round.results.entries()) {
     if (!tile.url) continue
     const blob = await readResult(tile.url, remaining)
     remaining -= blob.size
     const name = 'output-' + (i + 1) + '.' + ext[blob.type]
     files[name] = new Uint8Array(await blob.arrayBuffer())
-    const caption = escape(tile.label) + ' · Seed ' + escape(tile.seed)
+    const caption = escape(tile.label) + (tile.seed == null ? '' : ' · Seed ' + escape(tile.seed))
     const media = blob.type.startsWith('video/')
       ? '<video controls src="' + name + '"></video>'
       : '<img src="' + name + '" alt="">'
@@ -72,6 +81,9 @@ export async function packageGallery(round) {
     JSON.stringify(
       {
         prompt: round.prompt,
+        references,
+        seed: round.seed,
+        repeat: round.repeat || 1,
         ratio: round.ratio,
         mode: round.mode,
         models: round.ids,
