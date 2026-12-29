@@ -74,3 +74,42 @@ test('no credential, unconfirmed action, invalid ID and arbitrary web targets ne
   await assert.rejects(call({ action: 'constructor' }))
   assert.deepEqual(requests, [])
 })
+
+test('resources use scoped SDK methods, and skill instructions remain plain data', async () => {
+  const { requests, call } = service()
+  const project = 'test-project'
+  const mutate = (action, fields) => call({ project, action, confirmed: true, ...fields })
+  await mutate('newChat', { name: 'Draft' })
+  await mutate('addMemory', { text: 'Use warm light' })
+  await mutate('pinMemory', { id: 'note', pinned: true })
+  await call({ action: 'previewDocument', project, id: 'asset' })
+  const skill = { name: 'light', description: 'Light guide', text: 'Use the hosted sandbox to arrange images.' }
+  await mutate('skill', skill)
+  await mutate('skill', { ...skill, id: 'light' })
+  await mutate('removeSkill', { id: 'light' })
+  assert.match(requests[0].url, /projects\/test-project\/conversations$/)
+  assert.deepEqual(requests[0].body, { title: 'Draft' })
+  assert.equal(requests[1].body.kind, 'preference')
+  assert.deepEqual(requests[2].body, { pinned: true })
+  assert.match(requests[3].url, /projects\/test-project\/documents\/asset$/)
+  assert.equal(requests[4].body.body, skill.text)
+  assert.equal(requests[5].method, 'PATCH')
+  assert.equal(requests[6].method, 'DELETE')
+  assert.equal(requests[6].url, requests[5].url)
+})
+
+test('media references and the sequencer preference use separate, approved SDK calls', async () => {
+  const { requests, call } = service()
+  const file = { type: 'input_file', file_url: 'https://v3.fal.media/files/movie.mp4', mime_type: 'video/mp4' }
+  const cmd = { action: 'send', chat: 'chat', text: 'Cut this clip', key: crypto.randomUUID(), confirmed: true }
+  await assert.rejects(call({ ...cmd, files: [{ ...file, file_url: 'https://fal.media.invalid/a' }] }))
+  await assert.rejects(call({ action: 'sequenceSetting', enabled: true }), /Review/)
+  await call({ ...cmd, files: [file] })
+  assert.deepEqual(requests[0].body.input[0].content[1], file)
+  await call({ action: 'sequenceSetting' })
+  await call({ action: 'sequenceSetting', confirmed: true, enabled: false })
+  assert.match(requests[1].url, /agent\/preferences$/)
+  assert.match(requests[2].url, /agent\/preferences\/general$/)
+  assert.equal(requests[2].method, 'PATCH')
+  assert.deepEqual(requests[2].body, { sequencerEnabled: false })
+})

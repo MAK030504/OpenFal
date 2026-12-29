@@ -1,7 +1,7 @@
 import UndoManager from 'undo-manager'
 
 // Keep media bytes outside the command stack. Each edit restores just its controls.
-export function editHistory(host, read, restore, limit = 60) {
+export function editHistory(host, read, restore, limit = 60, { signal, equal } = {}) {
   const manager = new UndoManager()
   manager.setLimit(limit)
   const undo = host.querySelector('[data-undo]') || host.querySelector('[data-undo-caption]')
@@ -18,7 +18,7 @@ export function editHistory(host, read, restore, limit = 60) {
   }
   const capture = () => {
     const before = previous, after = read()
-    if (JSON.stringify(before) === JSON.stringify(after)) return
+    if (equal ? equal(before, after) : JSON.stringify(before) === JSON.stringify(after)) return
     manager.add({ redo: () => apply(after), undo: () => apply(before) })
     previous = after
   }
@@ -37,7 +37,7 @@ export function editHistory(host, read, restore, limit = 60) {
     event.preventDefault()
     if (key === 'y' || event.shiftKey) manager.redo()
     else manager.undo()
-  })
+  }, { signal })
   refresh()
   return { capture, reset }
 }

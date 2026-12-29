@@ -7,7 +7,7 @@ const storage = new Dexie('openfal-model-inputs')
 storage.version(1).stores({ saved: 'id' })
 
 // Drafts can contain local files. Only a deliberate Save writes to IndexedDB.
-export function inputProject({ id, form, read, restore, remember }) {
+export function inputProject({ id, form, read, restore, remember = () => {}, panel, signal, equal, ready }) {
   const box = document.createElement('div')
   box.className = 'input-project'
   box.innerHTML = `
@@ -15,7 +15,9 @@ export function inputProject({ id, form, read, restore, remember }) {
     <button type="button" data-save>Save inputs</button><button type="button" data-open disabled>Reopen</button>
     <button type="button" data-delete disabled>Forget</button><button type="button" data-export>Export inputs</button>
     <small role="status">Saved inputs include your files and stay in this browser.</small>`
-  form.querySelector('#fields').after(box)
+  if (panel) panel.append(box)
+  else form.querySelector('#fields').after(box)
+  signal?.addEventListener('abort', () => box.remove(), { once: true })
   const note = box.querySelector('small')
   const open = box.querySelector('[data-open]')
   const forget = box.querySelector('[data-delete]')
@@ -24,11 +26,12 @@ export function inputProject({ id, form, read, restore, remember }) {
     note.textContent = 'Browser storage is unavailable. Export your inputs to keep them.'
   })
   const apply = (value) => {
+    if (signal?.aborted) return
     restore(value)
     remember(value)
     note.textContent = 'Inputs restored. Review your files before you run.'
   }
-  const history = editHistory(form, read, apply, 24)
+  const history = editHistory(form, read, apply, 24, { signal, equal })
   function capture() {
     try {
       const value = read()
@@ -41,12 +44,14 @@ export function inputProject({ id, form, read, restore, remember }) {
   }
   const action = (fn) => async () => {
     try {
+      ready?.()
       await fn()
     } catch (e) {
       note.textContent = 'Could not finish. ' + e.message
     }
   }
-  form.addEventListener('input', capture)
+  // Playground updates include async file reads and button actions.
+  if (!panel) form.addEventListener('input', capture, { signal })
   box.querySelector('[data-save]').onclick = action(async () => {
     const input = read()
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Enter an input object.')
@@ -70,8 +75,34 @@ export function inputProject({ id, form, read, restore, remember }) {
     note.textContent = 'Saved copy removed. Your current edits are still open.'
   })
   box.querySelector('[data-export]').onclick = action(() => {
+    if (panel) {
+      exportJSON(read(), 'playground-inputs')
+      note.textContent = 'Choose Import inputs to reopen the file.'
+      return
+    }
     exportJSON(read(), 'model-input')
     note.textContent = 'To reuse this file, paste its contents into JSON mode.'
   })
+  if (panel) {
+    const file = document.createElement('input')
+    file.type = 'file'
+    file.accept = '.json'
+    file.hidden = true
+    const load = document.createElement('button')
+    load.type = 'button'
+    load.textContent = 'Import inputs'
+    load.onclick = () => file.click()
+    file.onchange = action(async () => {
+      const entry = file.files[0]
+      file.value = ''
+      if (!entry) return
+      if (entry.size > 12 * 1024 * 1024) throw Error('Choose a smaller Playground file.')
+      const data = JSON.parse(await entry.text())
+      if (signal?.aborted) return
+      apply(data)
+      history.capture()
+    })
+    note.before(load, file)
+  }
   return capture
 }

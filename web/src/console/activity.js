@@ -1,18 +1,11 @@
 import { liveQuery } from 'dexie'
 import { html, nothing } from 'lit-html'
-import { db, list, when, periodStart, usage, micros, day, usd } from './store.js'
+import { db, when, periodStart, usd } from './store.js'
+import { balance, resetAt, validAmount } from './reservations.js'
 import { validPrice } from '../sandbox/engine.js'
 
 export const tile = (title, value, detail = '') =>
   html`<div class="oc-stat"><small>${title}</small><b>${value}</b><small>${detail}</small></div>`
-
-function nextReset(period) {
-  const start = periodStart(period)
-  if (period !== 'Monthly') return start + (period === 'Daily' ? 1 : 7) * day
-  const d = new Date(start)
-  d.setUTCMonth(d.getUTCMonth() + 1)
-  return d.getTime()
-}
 
 function estimator({ runner, handle }) {
   return html`<details class="oc-panel">
@@ -53,7 +46,16 @@ function estimator({ runner, handle }) {
 
 export function spending(ctx) {
   const { paint, signal, root, note, handle } = ctx
-  let policies = [], rows = [], updated, editing, timer
+  let policies = [], rows = [], active = [], updated, editing, timer
+  const change = (p, state, resume) => handle(async () => {
+    if (resume && !confirm('Allow new requests under this rule until the period resets? Other locks still apply.')) return
+    await db.transaction('rw', db.policies, async () => {
+      const now = await db.policies.get(p.id)
+      if (!now || JSON.stringify(now) !== JSON.stringify(p) || periodStart(p.period) !== state.start)
+        throw Error('The rule or period changed. Check the latest totals.')
+      await db.policies.update(p.id, { acknowledged: null, released: resume ? state.start : null })
+    })
+  })
   const close = () => {
     root.querySelector('dialog')?.close()
     editing = null
@@ -67,8 +69,8 @@ export function spending(ctx) {
     const button = form.querySelector('[type=submit]')
     button.disabled = true
     try {
-      if (![reserve, limit].every(value => value > 0 && Number.isFinite(value)))
-        throw Error('Enter two positive amounts.')
+      if (![reserve, limit].every(validAmount))
+        throw Error('Enter positive amounts with up to six decimal places.')
       await db.transaction('rw', db.policies, async () => {
         const other = (await db.policies.toArray()).filter(p => p.id !== editing.id)
         if (other.some(p => p.id === id)) throw Error('There is already a rule for this provider and period.')
@@ -86,8 +88,10 @@ export function spending(ctx) {
   }
   function show() {
     if (signal.aborted) return
-    const triggered = policies.filter(p => micros(usage(p, rows)) >= micros(p.limit))
-    const locked = policies.filter(p => p.lock && micros(usage(p, rows) + p.reserve) > micros(p.limit))
+    const now = Date.now()
+    const totals = policies.map(p => ({ p, state: balance(p, rows, now) }))
+    const triggered = totals.filter(t => t.state.triggered)
+    const locked = totals.filter(t => t.state.blocked)
     const edit = (policy = {}) => {
       editing = policy
       show()
@@ -103,24 +107,29 @@ export function spending(ctx) {
         ${tile('Active', policies.length)}${tile('Triggered', triggered.length)}${tile('Locks', locked.length)}
       </div>
       <div class="oc-note" data-blocked=${!!locked.length} role="status">
-        ${locked.length ? 'New submissions blocked for ' + [...new Set(locked.map(p => p.provider))].join(', ') : 'No active locks'}
+        ${locked.length ? 'New submissions blocked for ' + [...new Set(locked.map(t => t.p.provider))].join(', ') : 'No active locks'}
         · Updated ${when(updated)}
       </div>
-      <p>Checks apply before each recorded submission, including training. Existing requests continue.
-        Failed attempts count. Deleting logs changes these totals. Other clients and provider bills are separate.</p>
-      ${policies.map(p => html`<details class="oc-rule">
-        <summary>${p.provider} · ${p.period} · ${usd.format(usage(p, rows))} / ${usd.format(p.limit)}
-          <span>${locked.includes(p) ? 'Blocked' : triggered.includes(p) ? 'Alert reached' : p.lock ? 'Lock enabled' : 'Alert only'}</span>
+      <p>Each recorded submission, including training, uses your reserve or the saved provider estimate, whichever is higher.
+        Failed attempts count. Deleting a log keeps the reserve. Actual charges may differ.
+        <a href="#usage">Compare with billing →</a></p>
+      <p><a href="#teams/alerts">Team, member and key limits</a> count local app requests.
+        <a href="#agent">Agent approvals</a> control when a plan needs your permission.
+        These rules only apply to this browser. Existing requests continue.</p>
+      ${totals.map(({ p, state }) => html`<details open class="oc-rule">
+        <summary>${p.provider} · ${p.period} · ${usd.format(state.used)} / ${usd.format(p.limit)}
+          <span>${state.released ? 'Unlocked until reset' : state.blocked ? 'Blocked' :
+            state.acknowledged ? 'Alert silenced until reset' : state.triggered ? 'Alert reached' : p.lock ? 'Lock enabled' : 'Alert only'}</span>
         </summary>
-        <p>${usd.format(p.reserve)} reserved per request. Resets ${when(nextReset(p.period))} in your time zone.
-          ${rows.filter(r => r.provider === p.provider && ['queued', 'running', 'in_progress', 'in_queue'].includes(r.state)).length}
-          active in this browser.</p>
+        <meter aria-label=${p.provider + ' ' + p.period + ' reserves'} min="0" max=${p.limit}
+          value=${Math.min(state.used, p.limit)}></meter>
+        <p>${usd.format(p.reserve)} reserved per request. Resets ${when(state.reset)} in your time zone.
+          ${active.filter(r => r.provider === p.provider).length} active in this browser.</p>
         <div class="oc-actions">
+          ${p.lock && !state.released ? html`<button @click=${change(p, state, true)}>Unlock until reset</button>` : nothing}
+          ${state.released || state.acknowledged ? html`<button @click=${change(p, state, false)}>Re-arm now</button>` : nothing}
           <button @click=${() => edit(p)}>Edit alert</button>
-          <button @click=${handle(async () => {
-            if (confirm('Remove the ' + p.period.toLowerCase() + ' spending rule for ' + p.provider + '?'))
-              await db.policies.delete(p.id)
-          })}>Remove</button>
+          <button @click=${handle(() => db.policies.delete(p.id))}>Remove</button>
         </div>
       </details>`)}
       ${estimator(ctx)}
@@ -130,7 +139,7 @@ export function spending(ctx) {
           <label>Provider<select name="provider">
             ${['fal','replicate','imagineart'].map(name => html`<option ?selected=${editing.provider === name}>${name}</option>`)}
           </select></label>
-          <label>Period · resets at midnight UTC<select name="period">
+          <label>Period · resets at midnight UTC, weeks begin Monday<select name="period">
             ${['Daily','Weekly','Monthly'].map(name => html`<option ?selected=${editing.period === name}>${name}</option>`)}
           </select></label>
           <label>Threshold (USD)<input type="number" required step="0.000001" min="0.000001" name="limit" .value=${String(editing.limit ?? '')} /></label>
@@ -147,12 +156,18 @@ export function spending(ctx) {
     const dialog = root.querySelector('dialog')
     if (dialog && !dialog.open) dialog.showModal()
     clearTimeout(timer)
-    timer = setTimeout(show, nextReset('Daily') - Date.now() + 10)
+    timer = setTimeout(show, resetAt('Daily') - Date.now() + 10)
   }
-  const observer = liveQuery(() => Promise.all([db.policies.toArray(), list('runs')])).subscribe({
-    next([rules, history]) {
+  const observer = liveQuery(() => db.transaction('r', db.policies, db.reservations, db.runs, () =>
+    Promise.all([
+      db.policies.toArray(),
+      db.reservations.toArray(),
+      db.runs.where('state').anyOf('queued', 'running', 'in_progress', 'in_queue', 'cancel requested').toArray(),
+    ]))).subscribe({
+    next([rules, ledger, running]) {
       policies = rules
-      rows = history
+      rows = ledger
+      active = running
       updated = Date.now()
       show()
     },

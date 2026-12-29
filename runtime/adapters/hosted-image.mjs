@@ -3,19 +3,17 @@ import { readImage } from '../transport.mjs'
 import { prepareFiles } from '../control/attachments.mjs'
 import { createQueue } from './fal-queue.mjs'
 
-const models = {
-  fal: ['fal-ai/flux/schnell', 'fal-ai/flux-pro/kontext'],
-  replicate: ['black-forest-labs/flux-schnell', 'black-forest-labs/flux-kontext-pro'],
-  imagineart: ['imagineart-1.5', 'imagineart-2.0-edit'],
-}
+import { models, checkRoute, replicateClient, imagineClient } from './image-routes.mjs'
+
 const secret = { fal: 'FAL_KEY', replicate: 'REPLICATE_API_TOKEN', imagineart: 'IMAGINEART_API_KEY' }
 const requestId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
 const base = z.object({ provider: z.enum(Object.keys(models)), edit: z.boolean() })
 const check = base.extend({ requestId })
 const schema = z.discriminatedUnion('action', [
-  base.extend({ action: z.literal('price') }).strict(),
+  base.extend({ action: z.literal('catalog') }).strict(),
+  base.extend({ action: z.literal('price'), promptLength: z.number().int().positive().max(2000).optional() }).strict(),
   base.extend({
-    action: z.literal('submit'), confirmed: z.literal(true), prompt: z.string().trim().min(1).max(2000),
+    action: z.literal('submit'), model: z.string().optional(), confirmed: z.literal(true), prompt: z.string().trim().min(1).max(2000),
     image: z.string().regex(/^data:image\/(png|jpeg|webp);base64,/).optional(),
   }).strict(),
   check.extend({ action: z.literal('status') }).strict(),
@@ -68,19 +66,7 @@ async function replicate(key, action, model, prompt, file, id) {
     // Published per-output prices, 2026-12-29, https://replicate.com/black-forest-labs/{flux-schnell,flux-kontext-pro}
     return { rate: model === models.replicate[0] ? 'USD 0.003 per image' : 'USD 0.04 per image', listed: true }
   }
-  const { default: Replicate } = await import('replicate')
-  // The SDK retries rejected fetches and 429s, including POSTs. Keep a single
-  // attempt for each SDK call, including the separate file upload.
-  const sent = new Map()
-  const client = new Replicate({
-    auth: key, fileEncodingStrategy: 'upload',
-    async fetch(url, init) {
-      if (url.origin !== 'https://api.replicate.com') throw Error()
-      if (!sent.has(url.href))
-        sent.set(url.href, fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(60000) }))
-      return sent.get(url.href)
-    },
-  })
+  const client = await replicateClient(key)
   if (action === 'submit') {
     const input = file ? { prompt, input_image: file } : { prompt, num_outputs: 1 }
     const job = await client.predictions.create({ model, input })
@@ -101,8 +87,7 @@ async function replicate(key, action, model, prompt, file, id) {
 }
 
 async function imagineart(key, action, model, prompt, file, id) {
-  const { Imagine } = await import('@imagineartofficial/sdk')
-  const client = new Imagine({ apiKey: key, maxRetries: 0, baseURL: 'https://api.imagine.art/v1' })
+  const client = await imagineClient(key)
   if (action === 'price') {
     const entry = (await client.models.cost())['image/generate'][model]
     if (entry.formula || !Number.isFinite(entry.base) || entry.base < 0) throw Error()
@@ -136,7 +121,17 @@ export async function hostedImage(input, env) {
   const key = env[secret[provider]]
   if (!key) throw Error('Set ' + secret[provider] + ' on the paired computer and reconnect.')
   const model = models[provider][Number(edit)]
+  if (parsed.data.model !== undefined && parsed.data.model !== model)
+    throw Error('This model has changed. Check the account and rate again before submitting.')
   const file = image && prepareFiles({ image_url: image }).image_url
+  if (file?.size > 8 * 1024 * 1024) throw Error('Use a reference up to 8 MiB.')
+  if (action === 'catalog' || action === 'price' || action === 'submit') {
+    // A rejection here predates every upload and provider POST. Any transport
+    // failure after this point must remain unconfirmed until reconciled.
+    const route = await checkRoute(provider, edit, key, prompt?.length ?? parsed.data.promptLength)
+      .catch(error => { throw Object.assign(error, { notSubmitted: true }) })
+    if (action === 'catalog') return route
+  }
   try {
     const result = await clients[provider](key, action, model, prompt, file, id)
     if (action === 'price') return { ...result, model }

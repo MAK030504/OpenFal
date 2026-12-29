@@ -12,9 +12,9 @@ test('local subject masks retain color, fine alpha edges and transparent backgro
   assert.equal(meta.license, 'Apache-2.0')
   assert.equal(meta.records.length, 4)
   assert((await readFile('web/src/tools/subject-worker.js', 'utf8')).includes(meta.revision))
-  for (const { source, sha256, removed, edge, solid, seconds } of meta.records) {
+  for (const { source, fixture, sha256, removed, edge, solid, seconds } of meta.records) {
     assert(seconds > 0)
-    const bytes = await readFile('web/public/example-cuts/' + source.split('/').pop().replace('.jpg', '.png'))
+    const bytes = await readFile(fixture || 'web/public/example-cuts/' + source.split('/').pop().replace('.jpg', '.png'))
     assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256)
     const orig = await loadImage(source),
       img = await loadImage(bytes)

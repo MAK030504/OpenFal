@@ -46,7 +46,7 @@ test('story editor restores local photo, prompts and encoded clip without render
   const action = (name) => clip.getByRole('button', { name, exact: true })
   await clip.locator('summary').click()
   await page.getByLabel('Video prompt').fill('A hillside')
-  await clip.getByLabel('Scene photos').setInputFiles('web/public/portrait.jpg')
+  await clip.getByLabel('Scene photos').setInputFiles('docs/real-runs/subjects/portrait.jpg')
   await clip.getByLabel('Frame shape').selectOption('9:16')
   await action('Undo').click()
   await expect(clip.getByLabel('Frame shape')).toHaveValue('16:9')

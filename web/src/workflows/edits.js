@@ -122,5 +122,7 @@ export function workflowEdits(root, editor, options) {
   root.addEventListener('click', (e) => {
     if (e.target.closest('[data-arrange], [data-undo-layout]')) remember()
   })
+  // editorHistory leaves the hosted dialog's own shortcuts alone and locks
+  // structural changes for the duration of a run.
   return changes
 }

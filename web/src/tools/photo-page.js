@@ -4,9 +4,9 @@ import 'img-comparison-slider/dist/styles.css'
 import { guides } from './photo-guides.js'
 import { block, orderedTools } from './directory.js'
 
-const base = (id) => (id === 'portrait' ? './portrait.jpg' : './studio-art/' + id + '.jpg')
+const base = (id) => './studio-art/' + id + '.jpg'
 
-function example(slug, [key, tag, title, detail], open) {
+function example(slug, [key, tag, title, detail, backdrop], open) {
   const resize = slug === 'resize-image'
   const before = slug === 'image-upscaler' ? './edits/' + key + '.webp' : base(key)
   const after =
@@ -22,8 +22,8 @@ function example(slug, [key, tag, title, detail], open) {
                 class="ft-crop"
               />`
           : html`<img-comparison-slider aria-label=${title} value="50">
-              <img loading="lazy" slot="first" src=${before} alt=${'Before · ' + tag} />
-              <img loading="lazy" slot="second" src=${after} alt=${'After · ' + title} />
+              <img loading="lazy" slot="first" style=${backdrop ? 'background:#fdd2ab' : ''} src=${backdrop ? after : before} alt=${'Before · ' + tag} />
+              <img loading="lazy" slot="second" style=${backdrop ? 'background:#d3e8fa' : ''} src=${after} alt=${'After · ' + title} />
               <span slot="handle">‹　›</span>
             </img-comparison-slider>`
       }

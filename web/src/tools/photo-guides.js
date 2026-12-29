@@ -74,7 +74,7 @@ export const guides = {
         'Slide across the product to see the tabletop and wall disappear. Put the transparent PNG on a different color for each product page.',
       ],
       [
-        'portrait',
+        'headshot',
         'Portraits',
         'Check the detail around hair',
         'Look closely at the edge of the hair and the neckline. Try reducing the edge trim to keep a little more of a soft outline.',
@@ -86,10 +86,11 @@ export const guides = {
         'A strong silhouette helps separate a small toy from its surroundings. Crop away competing subjects if the automatic selection keeps the wrong object.',
       ],
       [
-        'headshot',
+        'product-shot',
         'Reusing a cutout',
-        'Build a consistent collection',
-        'Save the PNG to Assets for later designs. Keep the source photo as well so you can try another crop or adjust the trim.',
+        'Try a different background',
+        'Compare the same transparent bottle over two colors. Save the cutout to Assets to reuse it in a new design.',
+        'backdrop',
       ],
     ],
     steps: ['Pick the subject', 'Fine-tune the edge', 'Save a cutout'],

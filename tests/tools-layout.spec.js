@@ -73,7 +73,7 @@ for (const tool of generators.filter((item) => !item.video)) {
       await root.locator('.fg-examples button').first().click()
       await expect(prompt).not.toHaveValue('')
       const ref = root.getByLabel('Reference image', { exact: true })
-      await ref.setInputFiles('web/public/portrait.jpg')
+      await ref.setInputFiles('docs/real-runs/subjects/portrait.jpg')
       await expect(root.locator('.fg-doc')).toHaveAttribute(
         'href',
         '#detail/' + encodeURIComponent(tool.reference) + '/api',
@@ -259,7 +259,7 @@ for (const [slug, spec] of Object.entries(moviePages))
           await expect(panel.locator('output')).toHaveText('$0.20')
         }
         if (!named.needsImage) await form.getByText('Optional first frame').click()
-        await form.getByLabel('Reference image').setInputFiles('web/public/portrait.jpg')
+        await form.getByLabel('Reference image').setInputFiles('docs/real-runs/subjects/portrait.jpg')
         await expect(root.locator('.fg-doc')).toHaveAttribute(
           'href',
           '#detail/' + encodeURIComponent(named.reference) + '/api',
@@ -287,7 +287,7 @@ for (const [slug, spec] of Object.entries(moviePages))
           await prompt.focus()
           await prompt.press('Tab')
           await expect(prompt).toHaveValue(/toy robot/)
-          await root.getByLabel('Product photo', { exact: true }).setInputFiles('web/public/portrait.jpg')
+          await root.getByLabel('Product photo', { exact: true }).setInputFiles('docs/real-runs/subjects/portrait.jpg')
           await expect(root.locator('.fm-reference')).toContainText('portrait.jpg')
           await root.getByText('Remove photo', { exact: true }).click()
           await expect(root.locator('.fm-reference')).toContainText('Attach a photo')
@@ -359,7 +359,7 @@ test('ugc · review preserves the reference in a local draft for either provider
   for (const [index, key] of ['reference_image_urls', 'image_urls'].entries()) {
     await page.goto('/#tools/ugc')
     await page.getByLabel('Video model', { exact: true }).selectOption({ index })
-    await page.getByLabel('Product photo', { exact: true }).setInputFiles('web/public/portrait.jpg')
+    await page.getByLabel('Product photo', { exact: true }).setInputFiles('docs/real-runs/subjects/portrait.jpg')
     await page.getByLabel('Video prompt', { exact: true }).fill('Turn the bottle toward the window.')
     await page.getByRole('button', { name: 'Review in Playground' }).click()
     await expect(page.locator('#fields [data-field=prompt] textarea')).toHaveValue(

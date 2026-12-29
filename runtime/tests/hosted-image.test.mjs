@@ -1,3 +1,4 @@
+import { imageCatalogResponse } from './image-catalog.fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { hostedImage } from '../adapters/hosted-image.mjs'
@@ -21,7 +22,7 @@ function transport(t, handler) {
       method, url: endpoint.href, auth: new Headers(headers).get('authorization'),
       data: typeof body === 'string' ? JSON.parse(body) : body,
     })
-    return handler(endpoint, method)
+    return imageCatalogResponse(url) || handler(endpoint, method)
   })
   return calls
 }
@@ -83,7 +84,7 @@ for (const edit of [false, true]) {
     assert.equal(price.model, model)
     assert.equal(price.listed, true)
     assert.deepEqual(await run(submission), { request_id: 'a1', model })
-    if (edit) assert.equal(calls[0].data.get('content').size, 3)
+    if (edit) assert.equal(calls.find(c => c.url === endpoint + 'files').data.get('content').size, 3)
     assert.deepEqual(calls.at(-1).data, { input: edit ? { prompt, input_image: file } : { prompt, num_outputs: 1 } })
     assert.deepEqual(await run(status), { state: 'completed', image })
     processing = true
@@ -111,7 +112,7 @@ for (const edit of [false, true]) {
     const run = operation('imagineart', edit)
     assert.deepEqual(await run({ action: 'price' }), { model, rate: '10 credits per image (base rate)' })
     assert.deepEqual(await run(submission), { request_id: 'a1', model })
-    if (edit) assert.deepEqual(calls[1].data, { content_type: 'image/png', content_length: 3 })
+    if (edit) assert.deepEqual(calls.find(c => c.url === endpoint + 'assets/files/uploads').data, { content_type: 'image/png', content_length: 3 })
     assert.deepEqual(calls.at(-1).data, { model, input: edit ? { prompt, image_urls: [file] } : { prompt } })
     assert.deepEqual(await run(status), { state: 'completed', image, credits: 10 })
     await assert.rejects(run(cancel), /Only local checks/)
@@ -142,9 +143,10 @@ test('SDK errors and ambiguous receipts hide provider content and do not retry p
       await assert.rejects(operation(provider, false)(submitted), error => {
         assert.match(error.message, code === 401 ? /HTTP 401/ : /billing/)
         assert.doesNotMatch(error.message, /fixture/)
+        assert.notEqual(error.notSubmitted, true)
         return true
       })
-      assert.equal(calls.length - before, 1)
+      assert.equal(calls.slice(before).filter(c => c.method === 'POST').length, 1)
     }
   }
 })
@@ -155,5 +157,5 @@ test('invalid rate or output never triggers an upload, generation or untrusted d
   await assert.rejects(operation('fal', false)({ action: 'price' }), /Rate unavailable/)
   await assert.rejects(operation('imagineart', true)({ action: 'price' }), /Rate unavailable/)
   await assert.rejects(operation('replicate', true)(status), /same request ID/)
-  assert.deepEqual(calls.map(c => c.method), ['GET', 'GET', 'GET'])
+  assert.deepEqual(calls.map(c => c.method), ['GET', 'GET', 'GET', 'GET', 'GET'])
 })

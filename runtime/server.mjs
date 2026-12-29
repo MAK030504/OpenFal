@@ -25,7 +25,7 @@ import { inference } from './inference.mjs'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
-import { checkpointDir, hardware, install, recommend, installationChoice } from './models.mjs'
+import { checkpointDir, hardware, install, recommend, installationChoice, imagePackBytes } from './models.mjs'
 import { createProviders } from './providers.mjs'
 import { selectModules } from './modules.mjs'
 
@@ -57,11 +57,13 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     checkpointDir,
     ...createProviders(selected, env),
     inference: (input, signal) => inference(input, undefined, selected['fal-queue'], env, signal),
-    install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
+    install: (model, directory, report, signal) => install(model, directory, report, selected.huggingface.download, signal),
     ...overrides,
   }
   const video = createWan(overrides.wan)
+  const imageConnection = randomBytes(16).toString('hex')
   const state = { installing: false, progress: 0 }
+  let imageDownload
   let busy = false
   async function status() {
     const [directory, { comfy, devices, models }] = await Promise.all([
@@ -71,8 +73,12 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const hw = await deps.hardware(devices, directory)
     const providers = deps.configured()
     if (comfy) providers.unshift('comfyui')
-    const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state }
-    if (providers.some(id => ['fal', 'imagineart', 'replicate'].includes(id))) result.hostedImages = 1
+    const result = { ...hw, comfy, models, providers, ...recommend(hw, models, await imagePackBytes(directory)), ...state }
+    if (providers.some(id => ['fal', 'imagineart', 'replicate'].includes(id))) {
+      result.hostedImages = 1
+      result.imageCatalog = 1
+      result.imageConnection = imageConnection
+    }
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
@@ -309,6 +315,13 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         }
       }
       if (req.url === '/install') {
+        if (input.action === 'cancel') {
+          if (!imageDownload || input.ticket !== state.downloadTicket)
+            return reply(409, { error: 'This download has ended. Refresh to check the current model.' })
+          imageDownload.abort()
+          return reply(202, { stopping: true })
+        }
+        if (input.action && input.action !== 'install') return reply(400, { error: 'Unknown model action.' })
         if (input.id !== 'z-image' && input.acceptLicense !== true)
           return reply(400, { error: 'Accept the model license before installing.' })
         const { directory, result } = await status()
@@ -320,18 +333,32 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
             error: 'Open ComfyUI Desktop, then restart this app to locate your model folder.',
           })
         if (!model) return reply(409, { error: 'Refresh the device check before installing.' })
-        Object.assign(state, { installing: true, progress: 0, error: undefined })
+        const controller = new AbortController()
+        imageDownload = controller
+        Object.assign(state, {
+          installing: true, progress: 0, error: undefined, installingModel: model.id,
+          downloadTicket: randomBytes(16).toString('hex'),
+        })
         void deps
           .install(model, directory, (n) => {
             state.progress = n
-          })
+          }, controller.signal)
           .catch((e) => {
+            if (controller.signal.aborted) {
+              state.error = model.files
+                ? 'Download stopped. Select the model again to continue from the saved files.'
+                : 'Download stopped. Select the model again to restart.'
+              return
+            }
             state.error =
               e?.code === 'ENOSPC'
                 ? 'Free disk space and try the download again.'
                 : e?.message || 'Connection interrupted. Select Download again to resume.'
           })
           .finally(() => {
+            imageDownload = null
+            delete state.downloadTicket
+            delete state.installingModel
             state.installing = false
           })
         return reply(202, state)
@@ -351,7 +378,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         busy = false
       }
     } catch (e) {
-      return reply(400, { error: e.message || 'Request failed.' })
+      return reply(400, {
+        error: e.message || 'Request failed.',
+        ...(req.url === '/hosted-image' && e.notSubmitted === true && { notSubmitted: true }),
+      })
     }
   })
   attachRealtime(server, control, token, trusted)

@@ -29,7 +29,7 @@ npm ci --prefix runtime
 node runtime/server.mjs
 ```
 
-3. Leave the terminal open. Paste its private token into the studio's image runner control. Anyone with the token and access to the runner can request downloads or spend your API credits. Ctrl+C stops it. Restarting generates a new token.
+3. Leave the terminal open. Paste its private token into the studio's image runner control. Anyone with the token and access to the runner can request downloads or spend your API credits. Ctrl+C stops it. Restarting generates a new token. For automation, use **Dashboard → MCP server** to grant access to a single endpoint. The [operator guide](../docs/operator.md#client-and-team-access) explains limits, revocation and team roles.
 4. Review the suggested checkpoint, size and licence. If you agree, confirm the download. Wait for verification, then select the installed checkpoint. If it is missing, refresh ComfyUI and reconnect.
 
 The helper searches for a ComfyUI installation in your home folder, Documents, the current folder and runtime/.local. For portable installs or multiple copies, specify the folder containing **models/checkpoints** before starting the helper. On macOS or Linux run `export COMFYUI_DIR="/path/to/ComfyUI"`. In PowerShell run `$env:COMFYUI_DIR="C:\path\to\ComfyUI"`. Set `COMFYUI_URL` if the local HTTP port differs.
@@ -95,7 +95,7 @@ The launcher uses [Clack](https://github.com/bombshell-dev/clack) (MIT). The key
 
 ### Advanced setup
 
-Set the desired environment variable in the runner terminal before startup. Use **FAL_KEY** for fal, **REPLICATE_API_TOKEN** for Replicate or **IMAGINEART_API_KEY** for ImagineArt. The shared provider routes send text prompts to paid services. Keep keys out of frontend builds, Git commits and the pairing field. There is no automatic paid fallback.
+Set the desired environment variable in the runner terminal before startup. Use **FAL_KEY** for fal, **REPLICATE_API_TOKEN** for Replicate or **IMAGINEART_API_KEY** for ImagineArt. Playground sends the approved prompt and optional reference image to the selected provider. Check the rate before confirming. Use **Recover a provider request** with the original ID if the connection drops. Keep keys out of frontend builds, Git commits and the pairing field. There is no automatic paid fallback.
 
 The helper listens on 127.0.0.1:8789. For another trusted Pages host, set **STUDIO_ORIGIN** to the exact HTTPS origin without a path. If your browser blocks local network access from Pages, launch the app locally using its main README. Keep both services on loopback.
 

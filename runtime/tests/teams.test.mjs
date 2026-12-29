@@ -113,3 +113,26 @@ test('limits persist across restart and deletion, check each submission and rese
   assert.equal(live(second),false)
   assert.throws(() => submit(second), /expired/)
 })
+
+test('a burst across keys competes for the last team slot while another team still has access', async t => {
+  const { admin, snapshot, submit, issue, team, call } = await setup(t)
+  const first = issue(), key = snapshot().grants[0].id, second = issue()
+  admin('limit', { id: team, period: 'Daily', threshold: 1, block: true })
+  const other = admin('create', { name: 'Independent' }).team
+  admin('member', { team: other, name: 'Aya', role: 'creator' })
+  const member = admin('list', { team: other }).members[0].id
+  const independent = admin('issue', { team: other, id: member, name: 'Independent key',
+    endpoint: 'posters', days: 1 }).secret
+  const results = await Promise.allSettled([first, second, independent].map(async secret => submit(secret)))
+  assert.equal(results.slice(0, 2).filter(r => r.status === 'fulfilled').length, 1)
+  assert.match(results.slice(0, 2).find(r => r.status === 'rejected').reason.message, /paused/)
+  assert.equal(results[2].status, 'fulfilled')
+  assert.equal(snapshot().limits[0].used, 1)
+  assert.equal(admin('list', { team: other }).usage[0].requests, 1)
+  const job = results[2].value.id
+  assert.throws(() => call({ action: 'result', id: job }, first), /cannot/)
+  admin('revoke', { id: key })
+  admin('unlimit', { id: team, period: 'Daily' })
+  assert.throws(() => submit(first), /revoked/)
+  assert.ok(submit(second).id)
+})

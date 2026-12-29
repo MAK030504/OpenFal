@@ -103,7 +103,7 @@ function mount(host, tool, runner, signal) {
   const trial = op === 'image-upscaler' ? 'Resize sample 2×' : 'Try the sample'
   const size = op === 'image-extender' || op === 'resize-image'
   host.innerHTML = `<div class="ft-work">
-    <div class="ft-photo"><img src="./portrait.jpg" alt="Original"><img hidden alt="Processed"><span>Original</span><span hidden class="ft-right">Upscaled</span><i hidden aria-hidden="true">◂　▸</i>
+    <div class="ft-photo"><img src="./studio-art/headshot.jpg" alt="Original"><img hidden alt="Processed"><span>Original</span><span hidden class="ft-right">Upscaled</span><i hidden aria-hidden="true">◂　▸</i>
     <input hidden type="range" min="0" max="100" value="50" aria-label="Compare with original"><button hidden type="button" class="ft-pause">Pause demo</button></div>
     <form>
       <input hidden type="file" accept="image/png,image/webp,image/jpeg" aria-label="Upload image">
@@ -460,7 +460,7 @@ function mount(host, tool, runner, signal) {
       await before.decode()
       if (cancelled()) return
       if (op === 'background-remover') {
-        compare('./example-cuts/portrait.png', 'Cutout')
+        compare('./example-cuts/headshot.png', 'Cutout')
         photo.classList.add('ft-sample')
         play.hidden = false
         animate(!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -477,7 +477,8 @@ function mount(host, tool, runner, signal) {
       canvas.height = 200
       const ctx = canvas.getContext('2d')
       ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(before, 0, 0, 160, 200)
+      const width = before.naturalHeight * canvas.width / canvas.height
+      ctx.drawImage(before, (before.naturalWidth - width) / 2, 0, width, before.naturalHeight, 0, 0, 160, 200)
       const small = canvas.toDataURL()
       const result = await transform(small, op, { factor: 'AI 3×', cancelled })
       if (cancelled()) return

@@ -21,14 +21,14 @@ const hosted = html`<div class="oc-actions">
 const title = html`<div class="oc-title"><h1>Teams & access</h1></div>
   <p>Choose who can run your local apps, limit requests and see what each person uses.</p>`
 
-export async function teams({ runner, handle, note, paint, signal }) {
+export async function teams({ runner, handle, note, paint, signal, id }) {
   if (!runner.status) return paint(html`${title}<section class="oc-panel">
     <h2>Connect this computer</h2>
     <p>Pair with the owner account on the machine hosting the apps to manage teams.</p>
     <button class="oc-main" @click=${runner.open}>Connect runner</button>
   </section>${hosted}`)
 
-  let data, secret, active = 'Members', period = 'Monthly', busy = false
+  let data, secret, active = id === 'alerts' ? 'Alerts' : 'Members', period = 'Monthly', busy = false
   const call = (change, fields) => runner.control({ action:'teams', team:data?.team, change, ...fields })
   const run = fn => handle(async event => {
     if (busy || signal.aborted) return

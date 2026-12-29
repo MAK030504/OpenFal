@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import io
+import json
 from pathlib import Path
 import posixpath
 import re
@@ -40,7 +41,7 @@ For a paid provider, close the launcher first. Open **Start with provider.{suffi
 
 [Launcher and model setup](runtime/README.md){screens} · [Source guide]({guide})
 
-An independent ImagineArt project. [Apache 2.0 license](LICENSE) · [Node.js license](NODE-LICENSE.txt) · [Browser notices](site/third-party-notices.txt)
+An independent ImagineArt project. [Apache 2.0 license](LICENSE) · [Node.js license](NODE-LICENSE.txt) · [Browser notices](site/third-party-notices.txt) · [Runtime notices](runtime/NOTICE-packages.txt)
 
 The [original README and credits](PROJECT-README.txt) refer to the source checkout. External models and tools have their own terms.
 """.encode()
@@ -61,6 +62,33 @@ def check_guides(archive, source):
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(guide), path))
                 if root + target not in files:
                     raise ValueError(f'Broken portable link in {guide}: {href}')
+
+
+def check_notices(archive, source, native, packaged):
+    root = NAME + '/runtime/'
+    supplemental = root + 'NOTICE-packages.txt'
+    credits = archive.read(supplemental)
+    if source.read(supplemental) != credits:
+        raise ValueError('Missing runtime credits')
+    credits = credits.decode('utf-8')
+    for name, digest in packaged.items():
+        if sha256(archive.read(NAME + '/' + name)).digest() != digest:
+            raise ValueError('Missing package notice ' + name)
+    # The native binary ships its dependency inventory separately from its JS wrapper.
+    platform = root + 'node_modules/@napi-rs/canvas-' + native + '/'
+    inventory = json.loads(archive.read(platform + 'sbom.cdx.json'))
+    binding = json.loads(archive.read(platform + 'package.json'))
+    if not archive.read(root + 'node_modules/@napi-rs/canvas/LICENSE') or not inventory['components']:
+        raise ValueError('Missing native canvas notices')
+    component = inventory['metadata']['component']
+    if (component['name'], component['version']) != (binding['name'], binding['version']):
+        raise ValueError('Native canvas inventory does not match the platform package')
+    for item in inventory['components']:
+        if item.get('purl', '').startswith('pkg:generic/') and '/+/' + item['version'] + '/' not in credits:
+            raise ValueError('Review native notices for ' + item['name'])
+        if any(term.get('expression') == 'MPL-2.0' for term in item.get('licenses', [])):
+            if item['name'] + '-' + item['version'] + '.crate' not in credits:
+                raise ValueError('Missing MPL source for ' + item['name'])
 
 
 def engine(platform, cache):
@@ -129,6 +157,7 @@ def create(directory, platform, cache):
         native = system+'-'+cpu+{'linux':'-gnu','win32':'-msvc'}.get(system,'')
         if NAME == 'OpenFal' and not list((deps/'@napi-rs'/('canvas-'+native)).glob('*.node')):
             raise ValueError('Missing canvas library for '+platform)
+        packaged_notices = {}
         for item in sorted(deps.rglob('*')):
             if not item.is_file() or item.is_symlink():
                 continue
@@ -139,12 +168,18 @@ def create(directory, platform, cache):
                 continue
             # The server and web landscape renderer share simplex-noise.
             duplicate = relative.parts[0] == 'simplex-noise'
-            add(('' if duplicate else 'runtime/')+'node_modules/'+relative.as_posix(),item.read_bytes(),item.name=='xdg-open')
+            path = ('' if duplicate else 'runtime/') + 'node_modules/' + relative.as_posix()
+            data = item.read_bytes()
+            if re.match(r'license|licence|notice|copying|copyright|unlicense|sbom[.]', item.name, re.I):
+                packaged_notices[path] = sha256(data).digest()
+            add(path, data, item.name == 'xdg-open')
+            del data
     with ZipFile(filename) as result:
         if result.testzip() or not all(NAME+'/'+f in result.namelist() for f in ['site/index.html','runtime/launch.mjs']):
             raise ValueError('Invalid release archive')
         with ZipFile(directory / f'{NAME}-source.zip') as source:
             check_guides(result, source)
+            check_notices(result, source, native, packaged_notices)
     print(sha256(filename.read_bytes()).hexdigest(), filename.name, flush=True)
 
 

@@ -122,11 +122,13 @@ export function setupChooser($, install) {
     const installed = status?.comfy ? status.models : []
     const busy = pending || status?.installing
     const canInstall = !busy && status?.comfy && r && !ready && status.diskGB != null
+    const downloadLabel = canInstall && (r.resume && !r.gb ? 'Verify ' + r.name :
+      (r.resume ? 'Resume ' : 'Download ') + r.name + ' · ' + r.gb + ' GB')
     const restricted = optionalDownloads(status)
     const target = $('#recommend')
     target.replaceChildren()
     $('#availableModels').replaceChildren(
-      ...(canInstall ? [pick('Download ' + r.name + ' · ' + r.gb + ' GB', () => start(r, false))] : []),
+      ...(canInstall ? [pick(downloadLabel, () => start(r, false))] : []),
       ...installed.map((name) => pick(displayName(name), () => go(name))),
       ...restricted.map((m) =>
         pick(displayName(m.name) + ' · ' + m.gb + ' GB · Restricted license', () => {
@@ -146,7 +148,7 @@ export function setupChooser($, install) {
     $('#startComfy').disabled = pending
     $('#checkAgain').hidden = !!busy || !!canInstall || !!ready
     $('#reviewModel').hidden = !canInstall
-    $('#reviewModel').textContent = canInstall ? 'Download ' + r.name + ' · ' + r.gb + ' GB' : ''
+    $('#reviewModel').textContent = canInstall ? downloadLabel : ''
     $('#reviewModel').onclick = () => canInstall && start(r, false)
     $('#modelSummary').textContent = ready
       ? displayName(ready) + ' is ready on this computer.'
@@ -178,6 +180,18 @@ export function setupChooser($, install) {
       if (measured) progress.value = status.progress
       progress.setAttribute('aria-label', 'Model download')
       target.append(progress, measured ? ' Downloading · ' + Math.round(progress.value) + '%' : ' Preparing download…')
+      const ticket = status?.downloadTicket
+      if (ticket) {
+        const cancel = pick('Stop download', async () => {
+          cancel.disabled = true
+          try {
+            await install({ action: 'cancel', ticket })
+          } finally {
+            cancel.disabled = false
+          }
+        })
+        target.append(cancel)
+      }
       $('#installReview').open = true
     } else if (chosen) {
       const link = document.createElement('a')

@@ -18,6 +18,7 @@ const hosted = 'fal-ai/flux/schnell'
 
 export async function agent(context) {
   const { paint, runner, handle, note, signal, samples } = context
+  if (context.id === 'hosted') return (await import('./agent-hosted.js')).hosted(context)
   let projects = (await list('projects')).map(projectFrom)
   let project = projects[0] || projectFrom()
   let chat = project.chats.find((c) => c.id === project.active)
@@ -39,6 +40,7 @@ export async function agent(context) {
   }
   const flush = () => { if (timer) persist().catch(storeError) }
   signal.addEventListener('abort', flush, { once: true })
+  document.querySelector('body > dialog')?.addEventListener('close', show, { signal })
   window.addEventListener('pagehide', flush, { signal })
   const act = (fn) => handle(async (event) => {
     if (waiting || running.has(project.id)) return
@@ -164,6 +166,7 @@ export async function agent(context) {
     const current = chat.plan
     paint(html`<div class="oc-agent">
       <div class="oc-title"><h1>Agent</h1>
+        <a href="#agent/hosted">Hosted chat · paid key</a>
         <select aria-label="Project" ?disabled=${busy} @change=${choose}>
           <option value="">New project</option>
           ${projects.map((p) => html`<option value=${p.id} ?selected=${p.id === project.id}>${p.name}</option>`)}
@@ -298,6 +301,10 @@ export async function agent(context) {
           </form>
         </div>
         <aside class="oc-panel ag-media"><h3>Chat media</h3>
+          <button @click=${handle(async () => {
+            const { sequence } = await import('./agent-sequence.js')
+            sequence(signal, media.map(turn => ({ url: turn.image, label: turn.prompt.slice(0, 50) })))
+          })}>Edit video sequence</button>
           ${media.length ? html`<button @click=${handle(() => archive(media.map((turn) => ({ data: turn.image }))))}>Save pictures</button>
             ${media.map((turn, i) => html`<a download=${'picture-' + (i + 1) + '.' + turn.image.split(';')[0].split('/').at(-1)} href=${turn.image}><img src=${turn.image} alt=${turn.prompt}>Download picture</a>`)}
           ` : html`<p>Finished pictures appear here.</p>`}

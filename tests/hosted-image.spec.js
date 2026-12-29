@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test'
 
 const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-async function pair(page, provider, respond) {
+async function pair(page, provider, respond, capabilities = {}) {
   await page.route('https://**', route => route.abort())
   await page.route('http://127.0.0.1:8789/**', route => {
     const req = route.request()
     if (req.headers().authorization !== 'Bearer test-pair') return route.fulfill({ status: 401, json: {} })
     if (req.url().endsWith('/status'))
-      return route.fulfill({ json: { providers: ['fal', 'replicate', 'imagineart'], hostedImages: 1, models: [] } })
+      return route.fulfill({ json: { providers: ['fal', 'replicate', 'imagineart'], hostedImages: 1, models: [], ...capabilities } })
     if (!req.url().endsWith('/hosted-image')) return route.abort()
     return route.fulfill({ json: respond(req.postDataJSON()) })
   })
@@ -74,4 +74,74 @@ test('check an existing ID by pressing Enter and confirm queue cancellation', as
   await page.getByRole('button', { name: 'Cancel request', exact: true }).click()
   await expect(page.locator('#status')).toContainText('Stopped', { timeout: 8000 })
   expect(calls.map(c => c.action)).toEqual(['status', 'cancel'])
+})
+
+test('saved image inputs stay with their provider and restore without a paid submit', async ({ page }) => {
+  const submitted = []
+  await pair(page, 'fal', body => { submitted.push(body); return {} })
+  const fields = page.locator('#pg-fields')
+  const panel = fields.locator('.hosted-controls')
+  await panel.locator('input[type=file]').setInputFiles({
+    name: 'source.png', mimeType: 'image/png', buffer: Buffer.from(image.split(',')[1], 'base64'),
+  })
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
+  await fields.locator('[data-save]').click()
+  await expect(fields.locator('[data-open]')).toBeEnabled()
+  await panel.getByRole('button', { name: 'Remove image' }).click()
+  await fields.locator('[data-undo]').click()
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
+  await fields.locator('[data-redo]').click()
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveCount(0)
+  await page.goto('/#playground/replicate')
+  await expect(fields.locator('[data-open]')).toBeDisabled()
+  await page.goto('/#playground/fal')
+  await fields.locator('[data-open]').click()
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
+  expect(submitted.filter(b => b.action === 'submit')).toEqual([])
+})
+
+test('inspect an account model and saved edit without submitting or sharing the image', async ({ page }) => {
+  const calls = []
+  await pair(page, 'imagineart', body => {
+    calls.push(body)
+    return { model: body.edit ? 'imagineart-2.0-edit' : 'imagineart-1.5', min: 3, max: 178, cancel: false }
+  }, { imageCatalog: 1, imageConnection: 'connected' })
+  const panel = page.locator('#pg-fields .hosted-controls')
+  await panel.getByRole('button', { name: 'Check text model access' }).click()
+  await expect(panel).toContainText('imagineart-1.5 · 3–178')
+  await page.evaluate(async data => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('openfal-console-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const tx = database.transaction('assets', 'readwrite')
+    tx.objectStore('assets').put({ id: 'sun', at: Date.now(), data, name: 'Sunrise', folder: 'Photos' })
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error) })
+    database.close()
+  }, image)
+  await panel.getByRole('button', { name: 'Use a saved image' }).click()
+  await panel.getByRole('button', { name: 'Sunrise · Photos' }).click()
+  await expect(panel.locator('img')).toHaveAttribute('src', image)
+  await panel.getByRole('button', { name: 'Check image edit access' }).click()
+  await expect(panel).toContainText('imagineart-2.0-edit · 3–178')
+  await expect(panel).toContainText('may still incur charges')
+  expect(calls).toEqual([false, true].map(edit => ({ action: 'catalog', provider: 'imagineart', edit })))
+})
+
+test('a model removed after pricing does not block a later retry as an uncertain charge', async ({ page }) => {
+  const calls = []
+  await pair(page, 'fal', body => {
+    calls.push(body)
+    if (body.action === 'price') return { model: 'fal-ai/flux/schnell', rate: 'USD 0.003 per image' }
+    return { error: 'Model unavailable. No generation was sent.', notSubmitted: true }
+  }, { imageCatalog: 1, imageConnection: 'connected' })
+  page.on('dialog', d => d.accept())
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await page.locator('#run').click()
+    await expect.poll(() => calls.length).toBe(2 * attempt)
+    await expect(page.locator('#error')).toContainText('No generation was sent')
+    await expect(page.locator('#error')).not.toContainText('may still charge')
+    expect(calls.at(-1).model).toBe('fal-ai/flux/schnell')
+  }
 })

@@ -17,15 +17,29 @@ export function hostedControls(root, runner, resume, update) {
   progress.className = 'hosted-controls'
   root.querySelector('.result .body').append(progress)
   let provider, previous = [], image, reading = false, problem = '', view = 0
+  let account, inspection, assets, sourceName
+  const connectionId = status => status?.imageConnection || status
   const draw = () => {
     render(html`
       <label>Optional image to edit
         <input type="file" accept="image/png,image/jpeg,image/webp" @change=${pick} />
       </label>
-      ${image ? html`<img src=${image} width="84" alt="Edit reference" />` : ''}
+      <button type="button" @click=${saved}>${assets ? 'Close saved images' : 'Use a saved image'}</button>
+      ${assets ? html`<div>
+        ${assets.length ? assets.map(a => html`<button type="button" @click=${() => use(a)}>
+          ${a.name} · ${a.folder}</button>`) : 'No images saved here yet.'}
+        <a href="#assets">Open Assets</a>
+      </div>` : ''}
+      ${image ? html`<img src=${image} width="84" alt="Edit reference" />
+        ${sourceName ? html`<small>${sourceName} · Stays here until you approve sending it to ${provider}.</small>` : ''}` : ''}
       ${image || problem ? html`<button type="button" @click=${() => replaceImage()}>Remove image</button>` : ''}
       ${reading ? 'Opening image…' : ''}
       ${problem ? html`<p role="alert">${problem}</p>` : ''}
+      ${account?.imageCatalog === 1 && account.providers.includes(provider) ? html`
+        <button type="button" @click=${inspect} ?disabled=${reading || inspection?.pending}>
+          Check ${image ? 'image edit' : 'text model'} access</button>
+        <small aria-live="polite">${inspection?.message || 'Checks the account without sending your prompt or image.'}</small>
+      ` : ''}
       <details>
         <summary>Recover a provider request</summary>
         ${previous.map(row => html`<button type="button" @click=${event => resume(event, {
@@ -45,8 +59,54 @@ export function hostedControls(root, runner, resume, update) {
         <small>Checking uses your connected account without starting another job.</small>
       </details>`, panel)
   }
-  function replaceImage(next) {
+  async function inspect() {
+    const current = inspection = { pending: true, message: 'Checking the connected account…' }
+    draw()
+    try {
+      const result = await runner.hosted({ provider, edit: !!image, action: 'catalog' })
+      current.message = result.model + ' · ' + result.min + '–' + result.max + ' characters. ' +
+        (result.cancel ? 'Can request cancellation.' : 'Stopping checks leaves this job running and may still incur charges.')
+    } catch (error) {
+      current.message = error.message
+    } finally {
+      current.pending = false
+      if (current === inspection) draw()
+    }
+  }
+  async function saved() {
+    if (assets) assets = undefined
+    else {
+      const ticket = view
+      const rows = []
+      try {
+        await db.assets.orderBy('at').reverse().limit(12).each(({ id, name, folder }) => {
+          rows.push({ id, name, folder })
+        })
+      } catch {
+        inspection = { message: 'Could not open your library. Choose a file instead.' }
+      }
+      if (ticket !== view) return
+      assets = rows
+    }
+    draw()
+  }
+  async function use(asset) {
+    const ticket = view
+    const row = await db.assets.get(asset.id).catch(() => null)
+    if (ticket !== view) return
+    if (!row || !/^data:image\/(png|jpeg|webp);base64,/.test(row.data) || row.data.length > 11184840) {
+      replaceImage()
+      problem = 'Choose a saved PNG, JPEG or WebP up to 8 MiB.'
+      draw()
+      update()
+      return
+    }
+    replaceImage(row.data, row.name)
+  }
+  function replaceImage(next, name) {
     view++
+    assets = inspection = undefined
+    sourceName = name
     image = next
     reading = false
     problem = ''
@@ -58,6 +118,7 @@ export function hostedControls(root, runner, resume, update) {
     const file = event.target.files[0]
     if (!file) return
     const ticket = ++view
+    assets = inspection = sourceName = undefined
     reading = true
     image = undefined
     problem = ''
@@ -96,7 +157,9 @@ export function hostedControls(root, runner, resume, update) {
     get blocked() { return reading || !!problem },
     select(next) {
       panel.hidden = !next
-      if (provider === next) return
+      if (provider === next && connectionId(account) === connectionId(runner.status)) return
+      account = runner.status
+      inspection = assets = sourceName = undefined
       view++
       provider = next
       image = undefined
@@ -112,6 +175,7 @@ export function hostedControls(root, runner, resume, update) {
     reset(image) { if (provider) replaceImage(image) },
     async run({ provider: chosen, prompt, image }, recovery, show) {
       const base = { provider: chosen, edit: recovery ? !!recovery.edit : !!image }
+      const connection = runner.status
       let requestId = recovery?.id, stop = false, cancel = false, cancelling = false
       if (recovery && !/^[a-z0-9_-]{1,128}$/i.test(requestId)) throw Error('Check the provider request ID.')
       const controls = () => {
@@ -128,23 +192,30 @@ export function hostedControls(root, runner, resume, update) {
       }
       try {
         if (!requestId) {
-          const connection = runner.status, version = view
+          const version = view
           show('Checking cost…')
-          const price = await runner.hosted({ ...base, action: 'price' })
-          if (provider !== chosen || runner.status !== connection || root.hidden ||
+          const price = await runner.hosted({
+            ...base, action: 'price', ...(connection.imageCatalog === 1 && { promptLength: prompt.length }),
+          })
+          if (provider !== chosen || connectionId(runner.status) !== connectionId(connection) || root.hidden ||
             view !== version || root.querySelector('#prompt').value.trim() !== prompt || !confirm(
             'Send your prompt' + (image ? ' and reference image' : '') + ' to ' + chosen +
             ' for ' + price.model + '?\n' + price.rate +
             (price.listed ? ' · published rate, Dec 2026' : '') +
             '. The connected provider account will be billed.' +
+            (chosen === 'imagineart' ? '\nYou can stop checks, but ImagineArt keeps running the job.' : '') +
             (image ? '\nAnyone with the uploaded image link may be able to view it.' : '')))
             throw new DOMException('Cancelled', 'AbortError')
           show(image ? 'Uploading and submitting…' : 'Submitting…')
-          const receipt = await runner.hosted({ ...base, action: 'submit', confirmed: true, prompt, image }, price.model)
+          const receipt = await runner.hosted({
+            ...base, action: 'submit', confirmed: true, prompt, image,
+            ...(connection.imageCatalog === 1 && { model: price.model }),
+          }, price.model)
           requestId = receipt.request_id
         }
         controls()
         for (let i = 0; i < 200; i++) {
+          if (connectionId(connection) !== connectionId(runner.status)) throw Error('Connection changed. Reconnect the original account.')
           if (stop && !cancel) throw Object.assign(Error('Work may still be billed.'), { state: 'Checks stopped' })
           const action = cancel ? 'cancel' : 'status'
           cancel = false

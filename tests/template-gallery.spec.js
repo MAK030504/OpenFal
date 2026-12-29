@@ -74,7 +74,7 @@ for (const width of [390, 1440]) {
       .getByLabel('Left photo')
       .setInputFiles({ name: 'bad.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('bad') })
     await expect(root.getByRole('status')).toContainText('cannot be read')
-    await root.getByLabel('Left photo').setInputFiles('web/public/portrait.jpg')
+    await root.getByLabel('Left photo').setInputFiles('docs/real-runs/subjects/portrait.jpg')
     await root.getByLabel('Right photo').setInputFiles('web/public/studio-art/relight.jpg')
     const still = root.getByAltText('Combined first frame')
     await expect(still).toBeVisible()
