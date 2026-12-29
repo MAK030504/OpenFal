@@ -30,7 +30,9 @@ const setup = html`<details class="oc-panel">
 </details>`
 
 export async function showHooks({ runner, paint, note, handle, id, signal }, bar) {
-  const intro = html`${bar}<p>Choose which job and worker updates to send to another app and check what arrived.</p>`
+  const intro = html`${bar}<p>Choose which job and worker updates to send to another app and check what arrived.</p>
+    <p>On Pages, receiving a result needs a public HTTPS address that reaches your runner.
+      You can also <a href="#jobs">check the queue</a> without a public address.</p>`
   if (!runner.status) return paint(html`${intro}
     <div class="oc-panel">
       <h2>Connect this computer</h2>
@@ -47,7 +49,7 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
     const request = ++version
     const next = await call('hooks', { query, delivery, before: pages.at(-1) })
     if (request !== version || signal.aborted) return
-    const detail = open && next.events.some(e => e.idx === open) && await call('hookDetail', { idx: open })
+    const detail = open && next.events.some(e => e.idx === open) && await call('hookDetail', { idx: open, metadataOnly: true })
     if (request !== version || signal.aborted) return
     if (!detail) open = undefined
     data = next
@@ -68,7 +70,10 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
     }
   })
   const preferences = () => html`<form class="oc-panel" @submit=${handle(async e => {
-    await call('selectHooks', { kinds: new FormData(e.target).getAll('kind') })
+    const form = new FormData(e.target)
+    await call('selectHooks', {
+      kinds: form.getAll('kind'), days: Number(form.get('days')), retries: form.has('retries'),
+    })
     await refresh()
     note('Saved. Your choices apply to future notifications.')
   })}>
@@ -80,8 +85,32 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
       <input type="checkbox" name="kind" value=${kind} .checked=${data.selection.includes(kind)} />
       ${labels[kind] || kind}
     </label>`)}</div>
+    ${data.signed ? html`<label><input type="checkbox" name="retries" .checked=${data.retries} />
+      My receiver ignores repeat delivery IDs. Retry temporary failures twice.</label>
+      <p>Retries wait one second, then three. Replay sends once with the same ID. Neither runs the job again.</p>`
+      : html`<p>To retry automatically, first set up signed updates in Advanced.</p>`}
+    ${data.receive ? html`<label>Keep new incoming results
+      <select name="days">
+        ${[0,1,7,30].map(days => html`<option value=${days} .selected=${days === data.days}>
+          ${days ? days === 1 ? 'One day' : days + ' days' : 'Until I delete them'}</option>`)}
+      </select>
+    </label>
+    <p>Expired results are removed while the runner is on or when it next starts. Delivery IDs stay to prevent repeats.</p>` : nothing}
     <button class="oc-main">Save choices</button>
   </form>`
+
+  const reveal = idx => handle(async () => {
+    if (details.payload) {
+      details.payload = null
+      return draw()
+    }
+    const request = ++version
+    const result = await call('hookDetail', { idx })
+    if (request !== version || signal.aborted || idx !== open) return
+    if (!result.payload) return refresh()
+    details = result
+    draw()
+  })
 
   function history(e) {
     return html`<div class="oc-panel">
@@ -94,12 +123,14 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
         </div>`)}` : html`<p>No outgoing attempts recorded.</p>`}
       ${['failed','interrupted'].includes(e.delivery) ? html`<p>Check the receiver before resending.
         A lost connection can hide a successful delivery.</p>` : nothing}
-      ${details.payload ? html`<details>
-        <summary>Advanced · Verified result</summary>
-        <pre>${JSON.stringify(details.payload, null, 2)}</pre>
-      </details>` : nothing}
+      ${e.gateway && !e.saved ? html`<p>${e.expires && e.expires <= Date.now() ? 'This saved result expired.' : 'No saved result remains.'}
+        Use the original request ID in Queue to check whether the provider still has a copy.</p>` : nothing}
+      ${e.saved ? html`<p>${e.expires ? 'Result expires ' + when(e.expires) + '.' : ''}
+        On shared screens, keep results hidden. Download history excludes the result.</p>` : nothing}
+      ${details.payload ? html`<pre>${JSON.stringify(details.payload, null, 2)}</pre>` : nothing}
       <div class="oc-actions">
-        ${details.payload ? html`<button @click=${() => exportJSON(details.payload, 'result-' + e.id)}>Download result</button>
+        ${e.saved ? html`<button @click=${reveal(e.idx)}>${details.payload ? 'Hide result' : 'Show verified result'}</button>
+          ${details.payload ? html`<button @click=${() => exportJSON(details.payload, 'result-' + e.id)}>Download result</button>` : nothing}
           <button @click=${handle(async () => {
             if (!confirm('Remove the saved result from this computer? The delivery record will remain.')) return
             await call('forgetHook', { idx: e.idx })

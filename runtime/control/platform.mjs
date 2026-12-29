@@ -176,7 +176,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
           `SELECT j.id,name,rev,submitted,started,finished,status,error,worker,c.state AS recovery,c.checked
            FROM jobs j LEFT JOIN recovery_checks c USING(id) ORDER BY submitted DESC,j.rowid DESC LIMIT 200`,
         ),
-        events: all('SELECT * FROM events ORDER BY idx DESC LIMIT 100'),
+        events: hooks.recent(),
         webhook: hooks.enabled,
         keys: Array.from(keys.values(), (k) => ({ ...k })),
         inputSchema,
