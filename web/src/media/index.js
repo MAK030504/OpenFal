@@ -4,6 +4,8 @@ import { voices, speechEngine, speechLimits } from './speech.js'
 import { download } from '../console/store.js'
 import { projectShelf } from './projects.js'
 import { editHistory } from './history.js'
+import { transcript } from './transcribe.js'
+import { mediaRequest } from './provider.js'
 import './media.css'
 export function mountMedia(host, route, id, runner, overrides = {}) {
   const lang = id === 'british' ? 'british' : 'american'
@@ -116,6 +118,15 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     try {
       const selection = await mod.mount(stage, blob, next.signal, state)
       if (next.signal.aborted) return
+      if (!tts) {
+        const saveCaptions = transcript(stage, { runner, selection, action, status, draft: state?.captions })
+        const snapshot = selection.snapshot
+        selection.snapshot = () => {
+          const project = snapshot()
+          project.state.captions = saveCaptions()
+          return project
+        }
+      }
       asset?.abort()
       asset = next
       out.replaceChildren(stage)
@@ -259,7 +270,37 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     })
   } else if (!mesh) {
     controls.innerHTML =
-      '<label>Audio file<input type="file" accept="audio/*"></label><p>MP3, WAV, Ogg or another browser-supported recording. Up to 64 MiB, 15 minutes, mono or stereo.</p><button data-example>Open voice sample</button><p><a href="#speech">Generate speech →</a></p>'
+      `<label>Audio file<input type="file" accept="audio/*"></label><p>MP3, WAV, Ogg or another browser-supported recording. Up to 64 MiB, 15 minutes, mono or stereo.</p><button data-example>Open voice sample</button><p><a href="#speech">Generate speech →</a></p>
+      <details data-sound><summary>Music and effects</summary>
+        <p>Make a new take with your paid provider key. Save current edits first.</p>
+        <label>Generate<select data-kind><option value="effect">Sound effect · Stable Audio</option><option value="music">Instrumental · ACE Step</option></select></label>
+        <label>Describe the sound<textarea rows="3" data-description placeholder="Wind through dry grass, distant church bell"></textarea></label>
+        <label>Duration (seconds)<select data-duration><option>10</option><option>15</option><option>30</option></select></label>
+        <div class="mf-bars"><button data-generate>Generate · paid key</button><a href="#jobs">Queue</a></div>
+      </details>`
+    const sound = $('[data-sound]')
+    const kind = $('[data-kind]')
+    const description = $('[data-description]')
+    const duration = $('[data-duration]')
+    kind.onchange = () => {
+      description.placeholder = kind.value === 'music' ? 'Jazz, slow tempo, warm bass, brushed drums' : 'Wind through dry grass, distant church bell'
+    }
+    $('[data-generate]').onclick = () => action(async (signal) => {
+      const music = kind.value === 'music'
+      const prompt = description.value.trim()
+      if (!prompt) throw Error('Describe the sound you want to make.')
+      const data = await mediaRequest(runner, {
+        endpoint: music ? 'fal-ai/ace-step' : 'fal-ai/stable-audio-3/small/sfx/text-to-audio',
+        input: {
+          ...(music ? { tags: prompt, lyrics: '[instrumental]' } : { prompt, output_format: 'wav' }),
+          duration: Number(duration.value),
+        },
+        signal, status,
+      })
+      if (!data || signal.aborted) return
+      if (!data.audio?.url) throw Error('Missing audio file. Check the result in Queue.')
+      await showAudio(await readResult(data.audio.url, signal), signal)
+    })
     $('[data-example]').onclick = () =>
       action(async (signal) => {
         const result = await fetch('./examples/openfal-voice.wav', { signal })
@@ -289,9 +330,17 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       action, status,
       snapshot: () => {
         if (!getSelection) throw Error('Open a recording before saving.')
-        return getSelection.snapshot()
+        return { ...getSelection.snapshot(), sound: { open: sound.open, kind: kind.value, description: description.value, duration: duration.value } }
       },
-      restore: ({ blob, state }, signal) => showAudio(blob, signal, state),
+      restore: async ({ blob, state, sound: settings }, signal) => {
+        await showAudio(blob, signal, state)
+        if (signal.aborted || !settings) return
+        sound.open = settings.open
+        kind.value = settings.kind
+        kind.onchange()
+        description.value = settings.description
+        duration.value = settings.duration
+      },
     })
     $('[data-reset]').onclick = reset
     reset()

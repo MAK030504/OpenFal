@@ -59,3 +59,54 @@ test('media edits restore the original, branch after undo, and drop history on a
   history.reset()
   assert(undo.disabled && redo.disabled)
 })
+
+test('timed Whisper chunks export a valid UTF-8 subtitle track and respect the WAV range', async () => {
+  const { captions, webvtt } = await import('../web/src/media/captions.js')
+  const words = captions([
+    { timestamp: [0.251, 1.5], text: 'Tea & <milk>' },
+    { timestamp: [1.502, null], text: 'شكراً' },
+  ], 2.25)
+  assert.equal(webvtt(words), 'WEBVTT\n\n1\n00:00:00.251 --> 00:00:01.500\nTea &amp; &lt;milk&gt;\n\n2\n00:00:01.502 --> 00:00:02.250\nشكراً\n')
+  assert.throws(() => captions([{ timestamp: [0, 0], text: 'invalid' }], 5), /range/)
+  assert.throws(() => captions([{ timestamp: [1, 2], text: 'after' }, { timestamp: [0, 1], text: 'before' }], 2), /order/)
+})
+
+test('paid jobs require a configured provider and approval before submitting once through the queue', async () => {
+  const { mediaRequest } = await import('../web/src/media/provider.js')
+  const calls = []
+  const runner = {
+    open: (manual) => calls.push(manual),
+    async inference(body) {
+      calls.push(body)
+      return { submit: { request_id: 'one' }, status: { status: 'COMPLETED' }, result: { data: { audio: { url: 'https://example.org/one' } } } }[body.action]
+    },
+  }
+  const params = { endpoint: 'fal-ai/ace-step', input: { tags: 'soft jazz', duration: 10 }, status() {}, approve: () => false, signal: new AbortController().signal }
+  await mediaRequest(runner, params)
+  assert.deepEqual(calls, [true])
+  runner.status = { providers: ['fal'] }
+  await mediaRequest(runner, params)
+  assert.deepEqual(calls, [true])
+  const result = await mediaRequest(runner, { ...params, approve: () => true })
+  assert.equal(result.audio.url, 'https://example.org/one')
+  assert.deepEqual(calls.slice(1).map((r) => r.action), ['submit', 'status', 'result'])
+  assert.deepEqual(calls[1].input, params.input)
+})
+
+test('a stop while a 3D submission is in flight cancels exactly the accepted job', async () => {
+  const { mediaRequest } = await import('../web/src/media/provider.js')
+  const abort = new AbortController()
+  const calls = []
+  const runner = {
+    status: { providers: ['fal'] },
+    async inference(body) {
+      calls.push(body)
+      if (body.action === 'submit') abort.abort()
+      return { request_id: 'accepted' }
+    },
+  }
+  const params = { endpoint: 'fal-ai/trellis', input: { image_url: 'https://example.org/picture' }, status() {}, approve: () => true, signal: abort.signal }
+  await assert.rejects(mediaRequest(runner, params), { name: 'AbortError' })
+  assert.deepEqual(calls.map((r) => r.action), ['submit', 'cancel'])
+  assert.equal(calls[1].requestId, 'accepted')
+})
