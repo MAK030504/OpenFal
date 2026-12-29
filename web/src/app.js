@@ -1,3 +1,5 @@
+import { inputProject } from './models/input-project.js'
+import { checkDraft, sameDraft } from './playground/draft.js'
 import { hostedControls } from './playground/hosted.js'
 import { mountPlayground } from './playground/index.js'
 import { mountHistory } from './history/index.js'
@@ -170,6 +172,52 @@ function params() {
   }
   return body
 }
+let draftScope, draftEvents, captureInputs, restoring = false
+const filePending = () => (comfy() && readingFile) || (managed() && hosted.blocked)
+function snapshot() {
+  return {
+    provider, prompt: $('#prompt').value, seed: cloud() ? '42' : $('#seed').value, ratio: ratio(),
+    model: comfy() ? $('#checkpoint').value : '', quality: $('#imageQuality').value,
+    strength: $('#strength').value,
+    image: (managed() ? hosted.image : comfy() ? reference : '') || '',
+  }
+}
+function restoreInputs(data) {
+  checkDraft(data, provider, managed(), runner.status?.models || [])
+  restoring = true
+  try {
+    $('#prompt').value = data.prompt
+    $('#seed').value = data.seed
+    $('#input').elements.ratio.value = data.ratio
+    $('#imageQuality').value = data.quality
+    $('#strength').value = $('output').value = data.strength
+    if (comfy()) {
+      $('#checkpoint').value = data.model
+      $('#file').value = ''
+      setReference(data.image || null)
+    } else if (managed()) hosted.reset(data.image || undefined)
+    else update()
+  } finally {
+    restoring = false
+  }
+}
+function recordInputs() {
+  if (restoring) return
+  const scope = JSON.stringify([provider, managed(), comfy() && runner.status?.models])
+  if (draftScope !== scope) {
+    draftScope = scope
+    draftEvents?.abort()
+    draftEvents = new AbortController()
+    captureInputs = inputProject({
+      id: 'playground:' + provider, form: $('#input'), panel: $('#pg-fields'),
+      read: snapshot, restore: restoreInputs, signal: draftEvents.signal, equal: sameDraft,
+      ready() {
+        if (filePending()) throw Error('Finish opening the reference or remove it first.')
+        checkDraft(snapshot(), provider, managed(), runner.status?.models || [])
+      },
+    })
+  } else if (!filePending() && (cloud() || ($('#seed').validity.valid && /^\d+$/.test($('#seed').value)))) captureInputs()
+}
 function ready() {
   const s = runner.status
   if (browser()) return true
@@ -214,6 +262,7 @@ function update() {
         (managed() ? ' Set confirmed to true only after reviewing charges.' : '') +
         (body.image ? ' Replace the image placeholder with a data URL.' : '')
   $('#request pre').textContent = JSON.stringify(body, null, 2)
+  recordInputs()
 }
 function select(providerId) {
   if (provider !== providerId) drawing?.abort()
@@ -443,7 +492,7 @@ async function run(e, recovery) {
   update()
   try {
     let options
-    if (sprite()) {
+    if (sprite() || comfy()) {
       drawing = new AbortController()
       $('#stopDrawing').hidden = false
       options = {
@@ -456,7 +505,7 @@ async function run(e, recovery) {
     const cloudResult = managed()
       ? await hosted.run(body, recovery, message => { $('#status').textContent = message }) : null
     const image = cloudResult ? cloudResult.image : browser()
-      ? await runner.render(body, options) : (await runner.generate(body)).image
+      ? await runner.render(body, options) : (await runner.generate(body, drawing?.signal)).image
     if (!/^data:image\/(png|webp|jpeg);base64,/.test(image))
       throw new Error('Unexpected output format from runner.')
     const result = new window.Image()
@@ -487,7 +536,7 @@ async function run(e, recovery) {
     }
   } catch (e) {
     if (e.name === 'AbortError') {
-      $('#status').textContent = 'Stopped'
+      $('#status').textContent = body.provider === 'comfyui' ? 'Stop requested on this computer' : 'Stopped'
       return
     }
     error(models[body.provider][0] + ' · ' + e.message)
@@ -534,13 +583,13 @@ $('#file').onchange = (e) => {
 $('#remove').onclick = () => setReference(null)
 $('#reset').onclick = () => {
   example = 0
-  hosted.reset()
   $('#seed').value = 42
   $('#imageQuality').value = 'full'
   $('#input').elements.ratio.value = 'wide'
   $('#prompt').value = sprite() ? spritePrompts[0] : examples[0]
   $('#strength').value = $('output').value = 0.65
   $('#error').hidden = true
+  hosted.reset()
   setReference(null)
 }
 $('#change').onclick = () => {

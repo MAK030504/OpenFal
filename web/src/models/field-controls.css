@@ -16,15 +16,15 @@
 #detail .nested-edit { margin: -8px 0 12px; padding: 5px 9px; font-size: 12px; }
 #detail #fields input[type=range] { width: 100%; accent-color: #6739de; padding: 0; margin: 0; }
 #detail #fields input[type=color] { width: 50px; padding: 2px; }
-#detail .input-project {
+:is(#playground, #detail) .input-project {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
   padding: 9px 0;
 }
-#detail .input-project button { padding: 4px 8px; font-size: 12px; }
-#detail .input-project small { width: 100%; color: #52525b; font-size: 12px; }
+:is(#playground, #detail) .input-project button { padding: 4px 8px; font-size: 12px; }
+:is(#playground, #detail) .input-project small { width: 100%; color: #52525b; font-size: 12px; }
 @media (max-width: 730px) {
   #detail #remoteBody:not(.inputs-open) :is(.input-project, .nested-edit, .delivery-options, .pg-media) { display: none; }
 }

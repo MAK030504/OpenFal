@@ -75,3 +75,27 @@ test('check an existing ID by pressing Enter and confirm queue cancellation', as
   await expect(page.locator('#status')).toContainText('Stopped', { timeout: 8000 })
   expect(calls.map(c => c.action)).toEqual(['status', 'cancel'])
 })
+
+test('saved image inputs stay with their provider and restore without a paid submit', async ({ page }) => {
+  const submitted = []
+  await pair(page, 'fal', body => { submitted.push(body); return {} })
+  const fields = page.locator('#pg-fields')
+  const panel = fields.locator('.hosted-controls')
+  await panel.locator('input[type=file]').setInputFiles({
+    name: 'source.png', mimeType: 'image/png', buffer: Buffer.from(image.split(',')[1], 'base64'),
+  })
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
+  await fields.locator('[data-save]').click()
+  await expect(fields.locator('[data-open]')).toBeEnabled()
+  await panel.getByRole('button', { name: 'Remove image' }).click()
+  await fields.locator('[data-undo]').click()
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
+  await fields.locator('[data-redo]').click()
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveCount(0)
+  await page.goto('/#playground/replicate')
+  await expect(fields.locator('[data-open]')).toBeDisabled()
+  await page.goto('/#playground/fal')
+  await fields.locator('[data-open]').click()
+  await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
+  expect(submitted.filter(b => b.action === 'submit')).toEqual([])
+})
