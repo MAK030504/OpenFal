@@ -1,7 +1,7 @@
 import { html } from 'lit-html'
 import { metrics, series } from './metrics.js'
 
-export function charts({ root, signal, note }, local = false) {
+export function charts({ root, signal, note, id }, local = false) {
   const palette = ['#b390ff', '#75bcff', '#a9cf5b', '#ee9861', '#e85d8d']
   let chart, generation = 0, metric = 'requests', group = local ? 'state' : 'provider'
   signal.addEventListener('abort', () => chart?.destroy(), { once: true })
@@ -39,7 +39,8 @@ export function charts({ root, signal, note }, local = false) {
       <div class="oc-title">
         <h3>Daily activity</h3>
         <select aria-label="Measure" @change=${e => { metric = e.target.value; refresh() }}>
-          ${Object.entries(metrics).filter(([key]) => !local || key !== 'estimate').map(([value, [name]]) =>
+          ${Object.entries(metrics).filter(([key]) => !(local && key === 'estimate') &&
+            !((local || id === 'fleet') && key === 'charge')).map(([value, [name]]) =>
             html`<option value=${value} ?selected=${metric === value}>${name}</option>`)}
         </select>
         <select aria-label="Group by" @change=${e => { group = e.target.value; refresh() }}>

@@ -28,3 +28,15 @@ test('Wait for the first observed start after entering the queue', () => {
   events.push({ at: 1300, state: 'in_progress' })
   assert.equal(waiting({events}), 1)
 })
+
+test('Prefer recorded quotes over reserves and count zero-dollar charges as confirmed', () => {
+  const rows = [
+    { provider: 'fal', at: 10, billable: true, quote: { total: .20 }, estimate: .40 },
+    { provider: 'fal', at: 30, recovered: true, charge: { total: 0 } },
+    { provider: 'fal', at: 50, billable: true, charge: { total: .13 } },
+  ]
+  assert.deepEqual(series(rows, 'estimate', 'provider').datasets[0].data, [.20])
+  const charged = series(rows, 'charge', 'provider')
+  assert.equal(charged.measured, 2)
+  assert.deepEqual(charged.datasets[0].data, [.13])
+})

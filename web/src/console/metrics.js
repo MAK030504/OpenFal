@@ -1,3 +1,5 @@
+import { quoted } from '../models/charges.js'
+
 // Queue times are observed intervals, never inferred from end-to-end latency.
 export function waiting(row) {
   if (Number.isFinite(row.waitMs)) return row.waitMs / 1000
@@ -18,7 +20,8 @@ export const metrics = {
   duration: ['Mean completion time (s)', r => r.state === 'completed' && r.ended >= r.at ? (r.ended - r.at) / 1000 : null, 'mean'],
   waiting: ['Mean queue wait (s)', waiting, 'mean'],
   failed: ['Failed requests', r => Number(r.state === 'failed')],
-  estimate: ['Estimated spend (USD)', r => (r.billable && r.estimate > 0 || r.executionMs != null && r.estimate != null) ? r.estimate : null],
+  estimate: ['Estimated spend (USD)', r => r.executionMs != null ? r.estimate : r.billable || r.recovered ? quoted(r) : null],
+  charge: ['Confirmed charges (USD)', r => r.charge?.total],
 }
 
 export function series(rows, metric, group) {
