@@ -256,7 +256,7 @@ export function hosted(root, { runner, modules, snapshot, findAsset = (id) => db
       <button data-stop-stream ?hidden=${!streaming} @click=${() => job?.abort()}>Stop watching · jobs may continue</button>
       <fieldset ?disabled=${busy}>
         ${!ready() ? html`<p>Connect a key with workflow read and write access to open or create hosted copies.</p>
-          <button @click=${() => { runner.open(true); document.querySelector('body > dialog').addEventListener('close', draw, { once: true }) }}>Connect a fal key</button>` :
+          <button @click=${() => { modules.operations.connect(); document.querySelector('body > dialog')?.addEventListener('close', draw, { once: true }) }}>Connect a fal key</button>` :
           html`<div class="wfv-save"><label>Search your workflows<input data-query></label>
             <button @click=${action(() => find())}>Search</button></div>
             ${results.map((r) => html`<button @click=${action(() => open(r.user_nickname + '/' + r.name))}>${r.title} · ${r.name}</button>`)}

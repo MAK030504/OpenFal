@@ -216,7 +216,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     )
     const node = element(id)
     const setup = node.querySelector('[data-setup]')
-    if (setup) setup.onclick = () => runner.open(!!kind.paid)
+    if (setup) setup.onclick = () => kind.paid ? modules.operations.connect() : runner.open()
     if (kind.frames || kind.narration) {
       const labels = [
         'Prompt',
@@ -300,7 +300,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       if (model) select.value = model
     }
     const key = node.querySelector('[data-key]')
-    if (key) key.onclick = () => runner.open(true)
+    if (key) key.onclick = () => modules.operations.connect()
     if (['asset', 'deployment', 'fal'].includes(type) || kind.provider === 'fal') {
       const select = node.querySelector('select')
       const fallback = type === 'fal' ? 'fal-ai/flux/schnell' : kind.initial || ''
@@ -878,7 +878,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         (node.type === 'deployment' && !runner.status) ||
         (kinds[node.type].paid && !runner.status?.providers.includes(provider))
       ) {
-        runner.open(!!kind.paid)
+        if (kind.paid) modules.operations.connect()
+        else runner.open()
         return note('Finish setup to run ' + kinds[node.type].title + ', then try again.')
       }
       if (['comfyui', 'localEdit'].includes(node.type) && !runner.status.models.includes(node.model)) {
@@ -914,7 +915,6 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       )
     )
       return
-    completed = undefined
     edits.record()
     edits.lock(true)
     revision++
@@ -936,11 +936,13 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     $('[data-undo]').inert = $('[data-redo]').inert = true
     $('.wf-board').inert = true
     runView.start(steps)
-    clearResults()
-    let stopDetail
+    let stopDetail, reused = 0
     try {
+      // Keep the previous results and resumable job IDs until storage accepts the new run.
+      let keeping = await memory.replace(graph, reusable(steps), false, !changes)
       if (!changes) requests.clear()
-      let keeping = await memory.replace(graph, reusable(steps))
+      completed = undefined
+      clearResults()
       if (keeping) $('[data-clear-progress]').hidden = false
       let warning = ''
       const { results, errors } = await execute(steps, cache, registry, {
@@ -957,6 +959,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         stopped: () => stopped,
         signal: controller.signal,
         report: (node, state, phase) => {
+          if (!phase && state === 'Reused') reused++
           if (phase === 'Stopped') stopDetail = state
           runView.report(node, state, phase)
           note(kinds[node.type].title + ' · ' + state)
@@ -975,7 +978,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           ' output' +
           (count === 1 ? '' : 's') +
           ' · ' +
-          (steps.length - work.length) +
+          reused +
           ' reused' +
           (errors.length ? ' · ' + errors.map((e) => e.error).join(' · ') : '') +
           (stopDetail ? ' · ' + stopDetail : '') + warning,
