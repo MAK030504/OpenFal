@@ -904,3 +904,12 @@
     padding-inline: 9px;
   }
 }
+
+.fg-compose > .ft-revisions {
+  grid-column: 1/-1;
+  margin: 6px 0;
+  justify-content: center;
+}
+.fg-compose [hidden] { display: none !important; }
+.fg-compose [data-follows] { align-self: center; }
+.fg-compose [name="textOnly"] { width: auto; vertical-align: middle; }

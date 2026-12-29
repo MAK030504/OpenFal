@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
     const id = new URL(route.request().url()).searchParams.get('endpoint_id')
     const properties = {
       prompt: { type: 'string' },
+      seed: { type: 'integer' },
       aspect_ratio: { type: 'string' },
       image_url: { type: 'string' },
       resolution: { type: 'string' },
@@ -120,6 +121,8 @@ test('paid generator uses separate quote and generation approvals, then tracks t
     input: { prompt: 'Studio shot', image_url: expect.stringMatching(/^data:image\/jpeg/), resolution: '2K' },
   })
   await expect(form).toContainText('job123')
+  expect(calls[0].input).toEqual(calls[1].input)
+  await expect(form.getByText('Check charge')).toHaveAttribute('href', /^#requests\//)
 })
 test('reference video protects the original file, fills local controls and transfers to the hosted form', async ({
   page,
@@ -172,4 +175,46 @@ test('API reference switches queue examples, navigates to fields and exports its
   expect(download.suggestedFilename()).toBe('kling-v4-text-to-image-input.json')
   const content = await (await download.createReadStream()).toArray()
   expect(JSON.parse(Buffer.concat(content).toString()).properties.prompt).toMatchObject({ type: 'string' })
+})
+
+test('text-only video opens the actual text endpoint and a new reference locks frame shape', async ({ page }) => {
+  await page.goto('/#tools/grok-imagine-free')
+  const form = page.locator('.fg-compose')
+  await form.getByLabel('Video prompt').fill('A cloud crosses a ridge')
+  await form.getByText('Model options and cost estimate').click()
+  await form.getByLabel('Use text only').check()
+  await form.locator('.fg-ratios label').nth(1).click()
+  const tool = generators.find((t) => t.slug === 'grok-imagine-free')
+  const reference = page.locator('.fg-doc')
+  await expect(reference).toHaveAttribute('href', '#detail/' + encodeURIComponent(tool.endpoint) + '/api')
+  await form.getByLabel('Use text only').uncheck()
+  await form.getByLabel('Reference image').setInputFiles('web/public/portrait.jpg')
+  await expect(form.getByText('Remove image')).toBeVisible()
+  await expect(reference).toHaveAttribute('href', '#detail/' + encodeURIComponent(tool.reference) + '/api')
+  await expect(form.locator('.fg-ratios')).toBeHidden()
+  await expect(form.getByText('Shape follows the first frame')).toBeVisible()
+})
+
+test('saving a generator preserves edits and output bytes after reloading without submitting again', async ({ page }) => {
+  await page.goto('/#tools/kling-image-4')
+  const form = page.locator('.fg-compose')
+  const output = page.locator('.fg-output img')
+  await form.getByLabel('Generation engine').selectOption('browser')
+  await form.getByLabel('Image prompt').fill('Morning lake')
+  await form.locator('.fg-ratios label').nth(1).click()
+  await form.getByText('Generate image', { exact: true }).click()
+  await expect(output).toBeVisible()
+  const bytes = await output.getAttribute('src')
+  await form.getByText('Undo', { exact: true }).click()
+  await expect(output).toHaveCount(0)
+  await form.getByText('Redo', { exact: true }).click()
+  await expect(output).toHaveAttribute('src', bytes)
+  await form.getByText('Save edit', { exact: true }).click()
+  await expect(form).toContainText('Saved in this browser')
+  await page.reload()
+  await form.getByText('Reopen edit', { exact: true }).click()
+  await expect(output).toHaveAttribute('src', bytes)
+  await expect(form.getByLabel('Image prompt')).toHaveValue('Morning lake')
+  await expect(form.locator('[name=ratio]:checked')).toHaveValue('4:3')
+  await expect(form.getByLabel('Generation engine')).toHaveValue('browser')
 })

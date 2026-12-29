@@ -3,7 +3,10 @@ import { html, render, nothing } from 'lit-html'
 import { falOperations, falSchema } from '../models/fal.js'
 import { resultActions, validateUpload } from '../models/attachments.js'
 import { comparisonEngine, choicesFor, isPaid } from '../sandbox/engine.js'
-import { endpointFor, samples, quickDefaults } from './generator-catalog.js'
+import { db } from '../console/store.js'
+import { editSession } from './edit-session.js'
+import { followsFrame, generatorRequest } from './generator-contract.js'
+import { endpointFor, samples } from './generator-catalog.js'
 import { mountWan } from './wan-panel.js'
 import { mountVideo } from './video.js'
 import { mountClip } from './clip.js'
@@ -22,12 +25,17 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     explicit = false,
     inputFile,
     source,
+    picture,
+    localJob,
+    seed,
+    result,
+    edits,
     reading = 0,
     loading = false,
     working = false,
     requestId,
     stop = false
-  const endpoint = () => endpointFor(tool, source)
+  const endpoint = () => endpointFor(tool, source, textOnly?.checked)
   const $ = (selector) => root.querySelector(selector)
   const promptExamples = html`<div class="fg-examples">
     ${tool.examples.map(
@@ -37,8 +45,9 @@ export function generator(root, tool, runner, openModel, signal, tools) {
           @click=${() => {
             if (working) return
             prompt.value = samples[example]
+            edits.capture()
             prompt.focus()
-            notice('')
+            refresh()
           }}
         >
           ${video ? ['A paper boat drifting through sunlight', 'Blue dye suspended in clear water', 'Clouds racing over a quiet orchard'][i] : example}
@@ -68,6 +77,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   function usePrompt(text) {
     if (working || signal.aborted) return false
     prompt.value = text
+    edits.capture()
     prompt.focus({ preventScroll: true })
     prompt.scrollIntoView({ block: 'center' })
     notice(
@@ -115,6 +125,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
               <div class="fg-ratios">
                 ${aspects.map((r, i) => html`<label><input type="radio" name="ratio" value=${r} ?checked=${!i} />${video ? html`<i style=${'aspect-ratio:' + r.replace(':', '/')}></i>` : ['Square', 'Wide', 'Tall'][i]}<span>${r}</span></label>`)}
               </div>
+              ${video ? html`<small data-follows hidden>Shape follows the first frame</small>` : nothing}
               <button class="fg-generate" type="submit">Generate ${video ? 'video' : 'image'}</button>
             </div>
             ${video ? promptExamples : nothing}
@@ -144,12 +155,14 @@ export function generator(root, tool, runner, openModel, signal, tools) {
                 : nothing
             }
             <div class="fg-options">
+              ${tool.needsImage ? html`<label><input type="checkbox" name="textOnly" /> Use text only</label>` : nothing}
               <button type="button" data-advanced>Review in Playground</button>${colab}
             </div>
           </fieldset>
           <p role="status" aria-live="polite"></p>
           <div class="fg-job" hidden>
-            <code></code><a href="#jobs">Open Queue</a><button type="button">Stop tracking</button>
+            <code></code><a href="#jobs">Open Queue</a><a href="#requests" data-charge>Check charge</a>
+            <button type="button">Cancel request</button>
           </div>
         </form>
         ${variants ? gallery() : nothing}
@@ -172,6 +185,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     prompt = form.elements.prompt,
     provider = form.elements.engine,
     checkpoint = form.elements.model,
+    textOnly = form.elements.textOnly,
     file = $('.fg-attachment input'),
     attach = $('.fg-attachment label'),
     remove = $('.fg-attachment button'),
@@ -188,11 +202,19 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     if (variants) disposeGallery = initGallery(root, signal, usePrompt)
   }
   function refresh() {
-    if (!explicit && !working && runner.status?.comfy) {
+    if (!explicit && !working && runner.status?.comfy && !runner.status.providers?.includes('fal')) {
       if (video) provider.value = 'wan'
       else if (readyName(runner.status) && !source) provider.value = 'comfyui'
     }
-    if (video && tool.needsImage) $('.fg-ratios').hidden = true
+    if (textOnly) {
+      textOnly.closest('label').hidden = !!source
+      attach.hidden = textOnly.checked
+    }
+    if (video) {
+      const locked = provider.value === 'fal' && followsFrame(tool) && endpoint() === tool.reference
+      $('.fg-ratios').hidden = locked
+      $('[data-follows]').hidden = !locked
+    }
     const selected = checkpoint.value
     const models = runner.status?.models || []
     checkpoint.replaceChildren(
@@ -213,7 +235,9 @@ export function generator(root, tool, runner, openModel, signal, tools) {
           ? 'Procedural preview. No AI or uploads.'
           : provider.value === 'comfyui'
             ? 'Uses your own installed checkpoint.'
-            : 'Provider fees apply. Confirm before sending any input.',
+            : runner.status?.providers?.includes(provider.value)
+              ? 'Provider fees apply. Confirm before sending any input.'
+              : 'Requires your ' + provider.value + ' key. Choose Generate to open setup. Provider fees apply.',
       )
   }
   function syncFile() {
@@ -236,18 +260,24 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   async function change(next) {
     if (working) return
     const version = ++reading
-    source = inputFile = undefined
     file.value = ''
-    syncFile()
     loading = !!next
-    if (!next) return
+    if (!next) {
+      source = inputFile = picture = undefined
+      syncFile()
+      return edits.capture()
+    }
     notice('Reading reference…')
     try {
-      const data = await read(next)
+      let size
+      const data = await read(next, (info) => { size = info })
       if (version !== reading || signal.aborted) return
       source = data
       inputFile = next
+      picture = size
+      if (textOnly) textOnly.checked = false
       syncFile()
+      edits.capture()
     } catch (e) {
       if (version === reading) notice(e.message)
     } finally {
@@ -267,12 +297,19 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     change(e.dataTransfer.files[0])
   }
   remove.onclick = () => change()
+  if (textOnly) textOnly.onchange = () => {
+    explicit = true
+    refresh()
+  }
   provider.onchange = () => {
     explicit = true
     refresh()
   }
-  form.oninput = () => {
-    if (!working) notice('')
+  form.oninput = (event) => {
+    if (!working && !loading) {
+      if (event.target === prompt) edits.capture()
+      if (runner.status?.providers?.includes(provider.value)) notice('')
+    }
   }
   document.querySelector('body > dialog')?.addEventListener('close', refresh, { signal })
   if (video) {
@@ -310,9 +347,103 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       if (child !== heading && child !== extraField) extraField.append(child)
   }
   refresh()
-  job.querySelector('button').onclick = () => {
+  const output = $('.fg-output')
+  const original = [...output.childNodes]
+  let preview
+  signal.addEventListener('abort', () => {
+    localJob?.abort()
+    output.querySelector('video')?.pause()
+    if (preview) URL.revokeObjectURL(preview)
+  }, { once: true })
+  function display(next) {
+    if (result === next) return
+    output.querySelector('video')?.pause()
+    if (preview) URL.revokeObjectURL(preview)
+    preview = undefined
+    result = next
+    disposeGallery?.()
+    output.hidden = false
+    if (!next) return output.replaceChildren(...original)
+    const url = next instanceof Blob ? (preview = URL.createObjectURL(next)) : next
+    const media = document.createElement(video ? 'video' : 'img')
+    if (video) {
+      media.controls = true
+      media.playsInline = true
+    } else media.alt = 'Generated result'
+    media.onerror = () => notice('Preview failed. Check your connection or open the result directly.')
+    media.src = url
+    const actions = resultActions(url, video ? 'video' : 'img')
+    if (url.startsWith('https://')) {
+      const open = document.createElement('a')
+      open.href = url
+      open.textContent = 'Open result'
+      open.target = '_blank'
+      open.rel = 'noopener noreferrer'
+      // Keep this separate from the action bar, which redraws after downloads.
+      output.replaceChildren(media, actions, open)
+    } else output.replaceChildren(media, actions)
+  }
+  edits = editSession({
+    key: 'generator/' + slug, form, host: form, notice, busy: () => working || loading,
+    changed: (bar, saved, history) => {
+      bar.hidden = !saved && !prompt.value && !inputFile && !result && !history
+    },
+    read: () => ({
+      prompt: prompt.value, engine: provider.value, model: checkpoint.value, ratio: form.elements.ratio.value,
+      textOnly: textOnly?.checked, source, inputFile, picture, result,
+    }),
+    restore: (state) => {
+      explicit = true
+      prompt.value = state.prompt
+      provider.value = state.engine
+      form.elements.ratio.value = state.ratio
+      if (textOnly) textOnly.checked = state.textOnly
+      source = state.source
+      const previous = inputFile
+      inputFile = state.inputFile
+      picture = state.picture
+      if (previous === inputFile) refresh()
+      else syncFile()
+      if (state.model && provider.value === 'comfyui') checkpoint.value = state.model
+      display(state.result)
+      job.hidden = true
+    },
+    serialize: async (state) => {
+      // Copy a signed download while it is valid. Never store a temporary URL.
+      if (typeof state.result !== 'string' || !state.result.startsWith('https://')) return state
+      notice('Saving your result on this device…')
+      const response = await fetch(state.result, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+      if (!response.ok || Number(response.headers.get('content-length')) > 64 * 1024 * 1024)
+        throw Error('Could not save this result. Open it directly to download a copy.')
+      const file = await response.blob()
+      if (!file.size || file.size > 64 * 1024 * 1024 || !file.type.startsWith(video ? 'video/' : 'image/'))
+        throw Error('Open the result directly to download a copy. This browser saves media up to 64 MiB.')
+      return { ...state, result: file }
+    },
+  })
+  form.addEventListener('change', (event) => {
+    if (event.target !== file && !working && !loading) edits.capture()
+  })
+  const cancel = job.querySelector('button')
+  const charge = job.querySelector('[data-charge]')
+  cancel.onclick = () => {
+    if (!working || stop || !confirm(localJob ? 'Stop this local render?' :
+        'Ask the provider to cancel this request? Work that has already started may be billed.')) return
     stop = true
-    notice('Tracking stopped. Your provider can still finish this job.')
+    cancel.disabled = true
+    localJob?.abort()
+    notice('Requesting cancellation…')
+  }
+  function showJob(id, endpoint) {
+    job.hidden = false
+    job.querySelector('code').textContent = id || 'Local render'
+    cancel.hidden = cancel.disabled = false
+    charge.hidden = !id
+    charge.href = '#requests'
+    if (id) db.runs.filter((row) => row.external === id && row.endpoint === endpoint).first()
+      .then((row) => {
+        if (row && requestId === id) charge.href = '#requests/' + row.id
+      }).catch(() => {})
   }
   async function run(action) {
     if (working) return
@@ -321,7 +452,8 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       mode = (source ? 'image' : 'text') + '-to-' + (video ? 'video' : 'image'),
       dest = provider.value
     if (!text) return notice('Enter a prompt first.')
-    if (!source && tool.needsImage) return notice('Add the first frame before you run this model.')
+    if (!source && tool.needsImage && !textOnly.checked && dest === 'fal')
+      return notice('Choose a starting image or select Use text only in Model options.')
     if (dest === 'wan') {
       $('.ft-wan').scrollIntoView({ block: 'center' })
       return startWan({ image: source, ratio: form.elements.ratio.value })
@@ -329,7 +461,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     if (source && !['fal', 'comfyui'].includes(dest))
       return notice('This engine only accepts text. Remove the reference or switch engines.')
     if (action !== 'advanced' && dest !== 'browser' && !runner.status?.providers?.includes(dest)) {
-      runner.open()
+      runner.open(dest !== 'comfyui')
       return
     }
     const item =
@@ -344,7 +476,8 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       prompt: text,
       images: source ? [source] : [],
       ratio: form.elements.ratio.value,
-      seed: crypto.getRandomValues(new Uint32Array(1))[0] >>> 1,
+      // Quotes are linked to an exact payload, including the random seed.
+      seed: seed ??= crypto.getRandomValues(new Uint32Array(1))[0] >>> 1,
     }
     working = true
     stop = false
@@ -352,18 +485,10 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     form.querySelectorAll('fieldset').forEach((f) => (f.disabled = true))
     notice('Preparing inputs…')
     try {
-      let definition
-      const service =
-        dest === 'fal'
-          ? comparisonEngine({
-              runner,
-              operations: ops,
-              schema: { load: async (id) => (definition = await schema.load(id)) },
-            })
-          : engine
-      const config = await service.prepare(item, data)
+      let config = await engine.prepare(item, data)
+      if (dest === 'fal')
+        config = generatorRequest(tool, await schema.load(item.id), config, data.ratio, picture)
       if (signal.aborted) return
-      if (definition) Object.assign(config.input, quickDefaults(tool, definition.input, data.ratio))
       validateUpload(form, config.input)
       if (action === 'advanced') return openModel(item.id, config.input)
       const warnings = config.warnings.join(' · ')
@@ -381,7 +506,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       )
         return notice('Cancelled before sending inputs.')
       if (action === 'quote') {
-        const n = await service.estimate(config)
+        const n = await engine.estimate(config)
         return notice(n === null ? 'No complete quote available.' : 'Estimated cost · $' + n.toFixed(6))
       }
       if (
@@ -393,37 +518,42 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       job.hidden = true
       requestId = undefined
       notice('Generating…')
-      const url = await service.execute(
-        config,
-        (update) => {
+      edits.capture()
+      seed = undefined
+      let url
+      if (dest === 'comfyui') {
+        localJob = new AbortController()
+        showJob()
+        url = (await runner.generate(config.input, localJob.signal)).image
+      } else {
+        url = await engine.execute(config, (update) => {
+          if (signal.aborted) return
           if (update.requestId) {
             requestId = update.requestId
-            job.hidden = false
-            job.querySelector('code').textContent = requestId
-            job.querySelector('button').hidden = false
+            showJob(requestId, item.id)
           }
-          notice(update.state)
-        },
-        () => signal.aborted || stop,
-      )
-      if (signal.aborted || stop) return
-      const media = document.createElement(video ? 'video' : 'img')
-      if (video) {
-        media.controls = true
-        media.playsInline = true
-      } else media.alt = 'Generated result'
-      media.src = url
-      const current = $('.fg-output')
-      disposeGallery?.()
-      current.hidden = false
-      current.replaceChildren(media, resultActions(url, video ? 'video' : 'img'))
-      notice('Ready. ' + warnings)
+          if (!stop) notice(update.state)
+        }, () => {
+          // Leaving the page detaches tracking. Only Cancel asks fal to stop.
+          if (!stop) signal.throwIfAborted()
+          return stop
+        })
+      }
+      if (signal.aborted) return
+      if (!url) throw Error('The model returned no media.')
+      display(url)
+      edits.capture()
+      notice((stop ? 'Finished before cancellation. ' : 'Ready. ') + warnings)
     } catch (e) {
-      notice(e.message + (requestId ? ' Check the request in Queue before trying again.' : ''))
+      if (signal.aborted) return
+      notice(localJob?.signal.aborted ? 'Stop requested. Check the local queue before retrying.'
+        : e.message + (requestId && !/Queue/.test(e.message) ? ' Check the request in Queue before trying again.' : ''))
     } finally {
       working = false
       form.querySelectorAll('fieldset').forEach((f) => (f.disabled = false))
-      job.querySelector('button').hidden = true
+      if (localJob) job.hidden = true
+      localJob = undefined
+      cancel.hidden = true
     }
   }
   form.onsubmit = (e) => {

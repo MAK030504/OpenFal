@@ -6,7 +6,7 @@ import UndoManager from 'undo-manager'
 const edits = new Dexie('openfal-tool-edits-v1')
 edits.version(1).stores({ drafts: 'key' })
 
-export function editSession({ key, host, form, read, restore, notice, busy = () => false, changed }) {
+export function editSession({ key, host, form, read, restore, serialize, notice, busy = () => false, changed }) {
   const history = new UndoManager()
   history.setLimit(16)
   const bar = document.createElement('div')
@@ -24,7 +24,7 @@ export function editSession({ key, host, form, read, restore, notice, busy = () 
     redo.disabled = !history.hasRedo()
     reopen.disabled = remove.disabled = writing
     save.disabled = writing || unavailable
-    changed?.(bar, !reopen.hidden)
+    changed?.(bar, !reopen.hidden, history.hasUndo() || history.hasRedo())
   }
   history.setCallback(refresh)
   const set = (snapshot) => {
@@ -80,7 +80,15 @@ export function editSession({ key, host, form, read, restore, notice, busy = () 
   save.onclick = persist(async () => {
     if (!reopen.hidden && !confirm('Replace this tool’s saved edit on this device?')) return
     const saved = latest
-    await edits.drafts.put({ key, snapshot: saved })
+    let snapshot = saved
+    if (serialize) {
+      try {
+        snapshot = await serialize(saved)
+      } catch (error) {
+        return notice(error.message)
+      }
+    }
+    await edits.drafts.put({ key, snapshot })
     reopen.hidden = remove.hidden = false
     dirty = saved !== latest
     notice('Saved in this browser. Use Reopen edit to continue.')
