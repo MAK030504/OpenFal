@@ -207,10 +207,10 @@ Cloud text-to-image works without ComfyUI. For manual setup set the relevant env
 
 ### Local API
 
-The [runner guide](runtime/README.md) covers setup and troubleshooting. The local service exposes `GET /status`, `POST /upscale`, `POST /local-video`, `POST /check-comfy`, `POST /install` and `POST /generate`. With the temporary pairing token in a shell variable named `OPENFAL_TOKEN`, check the hardware and available models without generating an image.
+The [runner guide](runtime/README.md) covers setup and troubleshooting. The local service exposes `GET /status`, `POST /upscale`, `POST /local-video`, `POST /check-comfy`, `POST /install` and `POST /generate`. With the temporary pairing token in a shell variable named `STUDIO_TOKEN`, check the hardware and available models without generating an image.
 
 ```sh
-curl -H "Authorization: Bearer $OPENFAL_TOKEN" http://127.0.0.1:8789/status
+curl -H "Authorization: Bearer $STUDIO_TOKEN" http://127.0.0.1:8789/status
 ```
 
 For generation, inspect **Request** and POST the JSON to `http://127.0.0.1:8789/generate` using the same authorization header and `Content-Type: application/json`. Replace any image placeholder with a data URL. Success returns an `image` data URL. The image runner processes one generation at a time. Hosted catalog requests use a separate authenticated `POST /inference` route with `endpoint`, `action` and either `input` for submission or `requestId` for status, result or cancellation. It uses the [official fal JS client](https://github.com/fal-ai/fal-js).

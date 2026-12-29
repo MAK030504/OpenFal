@@ -21,12 +21,14 @@ const groups = [
 ]
 export function mountLanding({samples,connect,models=snapshot,carousel=EmblaCarousel}) {
 const page = document.createElement('div')
+const selection = `Explore a selection of ${models.length} image, video, audio and 3D endpoints.`
 page.className='fal-front'
 page.innerHTML=`
   <div class="fal-nav">
     <a class="fal-wordmark" href="#home"><img src="./logo-on-light.svg" alt="OpenFal"></a>
     <button class="fal-menu" aria-expanded="false" aria-controls="fal-links" aria-label="Toggle navigation">■</button>
     <div id="fal-links">
+      <button class="fal-choose" type="button" aria-haspopup="dialog">Choose model</button>
       <details><summary>Products</summary><div><a href="#explore">Model APIs</a><a href="#infrastructure">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
       <a href="${docs}">Docs</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise</a>
       <details><summary>Resources</summary><div><a href="https://fal.ai/blog">Blog ↗</a><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#catalog-guide">Learn</a><a href="https://fal.ai/events">Events ↗</a><a href="https://fal.ai/grants">Grants ↗</a><a href="https://fal.ai/careers">Careers ↗</a><a href="#release-notes">Changelog</a><a href="https://fal.ai/gen-media-report-volume-2">GenMedia Report ↗</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
@@ -42,7 +44,7 @@ page.innerHTML=`
   </section>
   <section class="fal-inset fal-discover">
     <h2>Find the right model for<br>your image or video</h2>
-    <div class="fal-pick"><div class="fal-groups" role="group" aria-label="Model categories"></div><p>Browse the local catalog of ${models.length} image, video, audio and 3D endpoints.</p></div>
+    <div class="fal-pick"><div class="fal-groups" role="group" aria-label="Model categories"></div><p>${selection}</p></div>
     <div class="fal-rail-title"><a href="#explore">Explore all models　↗</a>
       <button aria-label="Previous models">←</button><button aria-label="Next models">→</button>
     </div>
@@ -56,7 +58,7 @@ page.innerHTML=`
       <article><h3>Built for developers</h3><p>See how to create a picture from your own app with a single request.</p><a href="${docs}">Documentation</a><div class="fal-graphic fal-example">
         <div><strong>Z-Image Turbo</strong><br>“Morning haze above an alpine lake”</div>
         <details><summary>Advanced · View command</summary>
-          <p>Start the local runner, then set STUDIO_TOKEN in your terminal before running this example.</p>
+          <p>Start the manual runner with Z-Image Turbo ready. Set STUDIO_TOKEN to the pairing token in your terminal.</p>
           <pre></pre><button type="button">Copy request</button>
         </details>
       </div></article>
@@ -105,6 +107,12 @@ document.addEventListener('keydown', e => {
   close()
 }, options)
 $('.fal-actions button').onclick=connect
+$('.fal-choose').onclick=()=>{
+  close()
+  // The dialog restores focus to its opener. The menu item is now hidden.
+  menu.focus({ preventScroll: true })
+  connect()
+}
 function scrollCost(){
   if(location.hash==='#costs') requestAnimationFrame(()=>$('.fal-costs').scrollIntoView())
 }
@@ -159,7 +167,7 @@ switches('.fal-groups',groups,i=>{
   const explore=$('.fal-rail-title a')
   explore.href=worlds?'#worlds':'#models'
   explore.textContent=worlds?'Explore Worlds ↗':'Explore all models ↗'
-  $('.fal-pick p').textContent=worlds?'Start with a 3D asset, or open Worlds to explore a scene.':'Browse the local catalog of '+models.length+' image, video, audio and 3D endpoints.'
+  $('.fal-pick p').textContent=worlds?'Start with a 3D asset, or open Worlds to explore a scene.':selection
   const list=models.filter(m=>groups[i][1].test(m[1]))
   if(!i)list.sort((a,b)=>rank(a)-rank(b))
   for(const [id,category,name,url] of list.slice(0,14)){

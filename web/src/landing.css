@@ -27,7 +27,7 @@ body.home #home .collage b:after{display:none}
 .fal-actions{margin-left:auto;padding:5px}
 .fal-actions button{background:none}
 .fal-actions a{color:white;background:#111}
-.fal-menu{display:none}
+.fal-menu,.fal-choose{display:none}
 .fal-band{font-size:clamp(22px,2.3vw,42px);font-weight:700;padding:44px 0 24px;text-align:center;letter-spacing:-.045em;overflow:hidden;white-space:nowrap}
 .fal-inset{padding:0 calc(4.76vw - 16px)}
 .fal-inset h2{margin:110px 0 52px;font:600 clamp(36px,4.1vw,78px)/.95 Inter,sans-serif;letter-spacing:-.05em}
@@ -57,7 +57,8 @@ body.home #home .collage b:after{display:none}
 .fal-nav img{width:74px}
 .fal-nav>.fal-wordmark{padding:6px}
 .fal-nav .fal-actions,.fal-menu[aria-expanded=false]+#fal-links{display:none}
-#fal-links{position:absolute;top:48px;right:0;left:0;display:grid;background:white;padding:10px}
+#fal-links{position:absolute;top:48px;right:0;left:0;display:grid;background:white;padding:10px;max-height:calc(100dvh - 68px);overflow:auto}
+#fal-links .fal-choose{display:block;padding:8px 18px;text-align:left;background:#adff00;font:inherit}
 #fal-links details div{position:static;box-shadow:none;padding-left:25px}
 }
 @media(max-width:680px){

@@ -193,7 +193,7 @@ function update() {
   $('#cost').hidden = !cloud()
   $('#cost').textContent = ready()
     ? 'Your prompt goes to ' + models[provider][0] + '. Provider fees apply.'
-    : 'Open Start with provider and choose ' + models[provider][0] + '. Provider fees apply.'
+    : 'Select Choose model, then Use my provider to set up ' + models[provider][0] + '. Provider fees apply.'
   const body = params()
   if (body.image) body.image = '<image data URL>'
   $('#requestLabel').textContent = browser() ? 'Browser parameters' : 'POST /generate'

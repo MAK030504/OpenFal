@@ -63,9 +63,18 @@ export function setupChooser($, install) {
         Number(b === preferred) - Number(a === preferred) ||
         Number(hasKey(b) || false) - Number(hasKey(a) || false),
     )
-    $('#providerGuide').textContent = keys.length
+    const guide = $('#providerGuide')
+    guide.textContent = keys.length
       ? 'Choose a service. Running a model may incur provider fees.'
-      : 'Open Start with provider in the desktop download. Choose your service and paste your key in that window. You can explore the models here first.'
+      : 'If your download includes Start with provider, open it and paste your key in the launcher. '
+    if (!keys.length) {
+      const help = document.createElement('a')
+      help.href = 'https://github.com/imagine-art/OpenFal#provider-keys'
+      help.target = '_blank'
+      help.rel = 'noreferrer'
+      help.textContent = 'Setup for older downloads or source builds ↗'
+      guide.append(help)
+    }
     $('#providerApp').hidden = !!status
     $('#providerList').replaceChildren(
       ...choices.map(([id, title]) => {

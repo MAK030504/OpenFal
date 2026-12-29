@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const sampleSize = JSON.parse(readFileSync('web/src/catalog.json', 'utf8')).length
+const readme = readFileSync('README.md', 'utf8')
 
 const selectors = [
   '#home',
@@ -60,6 +64,8 @@ for (const width of [1440, 390])
     await expect(page.locator('.fal-panel a')).toHaveAttribute('href', '#playground/comfyui')
     await page.keyboard.press('Home')
     await expect(page.locator('.fal-panel a')).toHaveAttribute('href', '#explore')
+    const selection = page.locator('.fal-pick p')
+    await expect(selection).toContainText('a selection of ' + sampleSize)
     const sections = page.locator('.fal-groups button')
     await expect(sections).toHaveCount(6)
     for (const b of await sections.all()) {
@@ -73,6 +79,7 @@ for (const width of [1440, 390])
         return e.decode()
       })
     }
+    await expect(selection).toContainText('a selection of ' + sampleSize)
     const card = page.locator('.fal-cards a').first()
     await page.locator('.fal-window').scrollIntoViewIfNeeded()
     const x = (await card.boundingBox()).x
@@ -88,6 +95,8 @@ for (const width of [1440, 390])
     await expect(request).toBeVisible()
     await expect(request).toContainText('curl http://127.0.0.1:8789/generate')
     await expect(request).toContainText('$STUDIO_TOKEN')
+    await expect(advanced.locator('p')).toContainText('pairing token')
+    expect(readme).toContain('Authorization: Bearer $STUDIO_TOKEN')
     expect(await request.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     await context.grantPermissions(['clipboard-write', 'clipboard-read'])
     await page.getByRole('button', { name: 'Copy request' }).click()
@@ -101,3 +110,43 @@ for (const width of [1440, 390])
     await page.goBack()
     await expect(page.locator('#home')).toBeVisible()
   })
+
+test('phone menu reopens model setup and restores focus when dismissed', async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true })
+  try {
+    await page.route('https://**', (route) => route.abort())
+    await page.goto('/')
+    const dialog = page.getByRole('dialog', { name: 'How do you want to create?' })
+    const toggle = page.locator('.fal-menu')
+    await expect(toggle).toHaveAttribute('aria-label', 'Toggle navigation')
+    const menu = page.locator('#fal-links')
+    const setup = menu.getByRole('button', { name: 'Choose model', exact: true })
+    await page.locator('#close').tap()
+    await expect(dialog).toBeHidden()
+    for (const touch of [false, true]) {
+      if (touch) {
+        await toggle.tap()
+        await setup.tap()
+      } else {
+        await toggle.focus()
+        await page.keyboard.press('Enter')
+        await page.keyboard.press('Tab')
+        await expect(setup).toBeFocused()
+        await page.keyboard.press('Enter')
+      }
+      await expect(dialog).toBeVisible()
+      await expect(dialog.locator(':focus')).toHaveCount(1)
+      await expect(dialog.locator('#automaticChoice')).toHaveAttribute('aria-pressed', 'true')
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      await expect(menu).toBeHidden()
+      if (touch) await page.locator('#close').tap()
+      else await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(toggle).toBeFocused()
+      await expect(menu).toBeHidden()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+    }
+  } finally {
+    await page.close()
+  }
+})
