@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { addEvent } from '../history/lifecycle.js'
+import { videoRecorder } from './video-history.js'
 
 export const db = new Dexie('openfal-console-v1')
 db.version(1).stores({
@@ -158,7 +159,7 @@ export function createRecorder(client, landscape, warn = console.warn) {
       return result
     },
     deviceStatus: client.deviceStatus,
-    localVideo: client.localVideo,
+    localVideo: videoRecorder(client, db.runs, warn),
     upscale: client.upscale,
     checkComfy: client.checkComfy,
     estimate: client.estimate,
