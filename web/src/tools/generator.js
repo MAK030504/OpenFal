@@ -16,7 +16,8 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   const { video, name, slug } = tool
   const schema = falSchema(),
     ops = falOperations(runner)
-  const engine = comparisonEngine({ runner, schema, operations: ops })
+  // This screen has separate controls for stopping updates and cancelling a job.
+  const engine = comparisonEngine({ runner, schema, operations: ops, cancelSubmitted: false })
   const aspects = video ? ['16:9', '9:16', '1:1'] : ['1:1', '4:3', '3:4']
   let startWan,
     explicit = false,
@@ -386,6 +387,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
           ? comparisonEngine({
               runner,
               operations: ops,
+              cancelSubmitted: false,
               schema: { load: async (id) => (definition = await schema.load(id)) },
             })
           : engine
