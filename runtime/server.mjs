@@ -17,6 +17,7 @@ import { workerSettings } from './control/replicas.mjs'
 import { platform } from './control/platform.mjs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { hostedImage } from './adapters/hosted-image.mjs'
 import { inference } from './inference.mjs'
 import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
@@ -68,6 +69,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const providers = deps.configured()
     if (comfy) providers.unshift('comfyui')
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state }
+    if (providers.some(id => ['fal', 'imagineart', 'replicate'].includes(id))) result.hostedImages = 1
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
@@ -202,6 +204,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return reply(200, await control.call(await body(req), owner ? undefined : secret))
       if (owner && req.method === 'POST' && req.url === '/gpu')
         return reply(200, await gpu.call(await body(req)))
+      if (owner && req.url === '/hosted-image' && req.method === 'POST')
+        return reply(200, await hostedImage(await body(req), env))
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result)

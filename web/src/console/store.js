@@ -75,7 +75,7 @@ export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
 }
 export function createRecorder(client, landscape) {
   const quotes = new Map()
-  async function job(provider, endpoint, input, fn, direct = false) {
+  async function job(provider, endpoint, input, fn, { direct = false, hosted = false } = {}) {
     const id = crypto.randomUUID(),
       at = Date.now()
     const billable = !['browser', 'comfyui', 'editor'].includes(provider)
@@ -99,7 +99,8 @@ export function createRecorder(client, landscape) {
     }
     if (endpoint === 'fal-ai/flux-lora-fast-training')
       row.training = { trigger: input.trigger, steps: input.steps }
-    if (!billable || endpoint === provider)
+    if (hosted) row.hostedImage = true
+    if (!billable || endpoint === provider || hosted)
       row.input = {
         prompt: input.prompt,
         width: input.width,
@@ -169,6 +170,30 @@ export function createRecorder(client, landscape) {
       return client.status
     },
     agent: client.agent,
+    async hosted(body, model) {
+      if (body.action === 'submit') {
+        const endpoint = body.provider === 'imagineart' ? 'imagineart/' + model : model
+        return job(body.provider, endpoint, { ...body, model }, () => client.hosted(body), { hosted: true })
+      }
+      const result = await client.hosted(body)
+      if (!body.requestId) return result
+      try {
+        const row = await db.runs.where('provider').equals(body.provider)
+          .filter(r => r.hostedImage && r.external === body.requestId).first()
+        if (row) {
+          if (result.image && !row.asset)
+            row.asset = await saveAsset(result.image, row.input.prompt.slice(0, 70), 'Generated', { request: row.id })
+          addEvent(row, result.state)
+          await db.runs.update(row.id, {
+            asset: row.asset, events: row.events, state: row.state, ended: row.ended,
+            ...(result.image && { outputs: 1 }),
+          })
+        } else if (result.image) await saveAsset(result.image, 'Recovered ' + body.provider)
+      } catch {
+        result.storageWarning = true
+      }
+      return result
+    },
     async train(body) {
       const endpoint = 'fal-ai/flux-lora-fast-training'
       const call = () => client.media({ ...body, kind: 'train' })
@@ -224,7 +249,7 @@ export function createRecorder(client, landscape) {
     },
     generate: (body, signal) => job(body.provider, body.provider, body, () => client.generate(body, signal)),
     async inference(body, signal) {
-      if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal), true)
+      if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal), { direct: true })
       if (body.action === 'submit') return job('fal', body.endpoint, body.input, () => client.inference(body))
       const res = await client.inference(body)
       const state =

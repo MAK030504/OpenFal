@@ -147,6 +147,7 @@ export function setupRunner(onStatus) {
       return status
     },
     media: (body) => request(token, '/media', body),
+    hosted: (body) => request(token, '/hosted-image', body),
     agent: (body) => request(token, '/agent', body),
     sdkGrants: body => request(token, '/sdk/grants', body),
     gpu: (body, signal) => request(token, '/gpu', body, signal),

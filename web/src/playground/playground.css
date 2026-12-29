@@ -576,3 +576,20 @@ main > #playground {
 #playground #checkpoint[hidden] {
   display: none;
 }
+
+#playground .hosted-controls {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#playground .hosted-controls :is(button, input[type=text]) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin: 6px 4px 6px 0;
+}
+#playground .hosted-controls :is(summary, label, small) {
+  display: block;
+  margin: 6px 0;
+}
+#playground .hosted-controls summary { cursor: pointer }
