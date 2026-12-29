@@ -271,3 +271,39 @@
     order: 5;
   }
 }
+
+#worlds .wo-create {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border: 1px solid #dfdfdf;
+  border-radius: 6px;
+  background: white;
+}
+#worlds .wo-create summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+#worlds .wo-create label,
+#worlds .wo-create textarea {
+  display: block;
+  margin: 12px 0;
+}
+#worlds .wo-create textarea {
+  width: 100%;
+  padding: 10px;
+}
+#worlds .wo-create input {
+  width: auto;
+}
+#worlds .wo-create button {
+  background: #151515;
+  color: white;
+}
+#worlds .wo-create a {
+  padding: 10px;
+  text-decoration: underline;
+}
+#worlds .wo-studio button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
