@@ -224,7 +224,10 @@ export function serve({ directory, html, token, origin, comfyOrigin, modelDirect
   })
 }
 
-export async function launch({ localPort = port } = {}) {
+export async function launch({ localPort = port, withProvider = false } = {}) {
+  const { providerStart, sessionEnvironment } = await import('./provider-prompt.mjs')
+  const choice = withProvider ? await providerStart() : undefined
+  if (withProvider && !choice) return
   process.umask(0o077)
   const directory = (await stat(file('../site')).catch(() => null))?.isDirectory()
     ? file('../site')
@@ -239,10 +242,13 @@ export async function launch({ localPort = port } = {}) {
   const { runner } = await import('./server.mjs')
   const { comfyOrigin } = await import('./transport.mjs')
   const token = randomBytes(32).toString('base64url')
+  const { keys } = await import('./providers.mjs')
+  const env = sessionEnvironment(process.env, choice, keys)
   const api = runner(token, {
     desktop,
+    preferredProvider: choice?.provider,
     env: {
-      ...process.env,
+      ...env,
       OPENFAL_DB: process.env.OPENFAL_DB || join(homedir(), '.openfal', 'control.sqlite'),
     },
   })
@@ -284,7 +290,7 @@ export async function launch({ localPort = port } = {}) {
   }
 }
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  launch().catch((err) => {
+  launch({ withProvider: process.argv[2] === '--with-provider' }).catch((err) => {
     console.error(
       err.code === 'EADDRINUSE'
         ? studio + ' may already be running. Close the previous window before restarting.'
