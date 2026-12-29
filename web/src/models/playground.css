@@ -7,6 +7,33 @@
   border-radius: 4px;
   overflow: hidden;
 }
+#detail .remoteForm .line {
+  flex-wrap: wrap;
+}
+#detail .remoteForm .line:has(.pg-export:not([hidden])) {
+  flex-shrink: 0;
+}
+#detail .pg-export {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#detail .pg-export span {
+  color: #585858;
+  font-size: 12px;
+  line-height: 1.4;
+}
+#detail .pg-export button {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+dialog[aria-label='Copy manually'] form {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
 .pg-sample img {
   width: 100%;
   height: 100%;

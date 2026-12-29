@@ -33,6 +33,18 @@
   overflow: hidden;
   align-self: start;
 }
+.model-examples p {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin: 12px;
+}
+.model-examples > a {
+  display: inline-block;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
 .ex-grid article button.ex-use {
   display: block;
   width: 100%;

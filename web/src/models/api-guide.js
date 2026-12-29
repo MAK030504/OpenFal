@@ -1,6 +1,8 @@
 import { rate } from './rate.js'
 import { html, render, nothing } from 'lit-html'
-import { download } from '../console/store.js'
+import { download, exportJSON } from '../console/store.js'
+import { apiExamples } from './api-examples.js'
+import { copy as copyButton } from './reference-copy.js'
 import './api-guide.css'
 
 const sections = [
@@ -16,57 +18,6 @@ const sections = [
   ['output', 'Output'],
   ['types', 'Other types'],
 ]
-function queue(id, language, input, first) {
-  const json = JSON.stringify(input, null, 2)
-  if (language === 'Python')
-    return [
-      'import fal_client, json\n\njob = fal_client.submit(' +
-        JSON.stringify(id) +
-        ', arguments=json.loads(' +
-        JSON.stringify(json) +
-        '))\nprint(job.request_id)',
-      'state = job.status(with_logs=True)\nprint(state)',
-      'result = job.get()\nprint(result)',
-    ]
-  if (language === 'cURL')
-    return [
-      first,
-      'curl "$STATUS_URL" -H "Authorization: Key $FAL_KEY"',
-      'curl "$RESPONSE_URL" -H "Authorization: Key $FAL_KEY"',
-    ]
-  return [
-    'import { fal } from "@fal-ai/client"\n\nconst { request_id } = await fal.queue.submit(' +
-      JSON.stringify(id) +
-      ', {input: ' +
-      json +
-      '})\nconsole.log(request_id)',
-    'const state = await fal.queue.status(' +
-      JSON.stringify(id) +
-      ', {requestId: request_id, logs: true})\nconsole.log(state.status)',
-    'const result = await fal.queue.result(' +
-      JSON.stringify(id) +
-      ', {requestId: request_id})\nconsole.log(result.data)',
-  ]
-}
-function publicSample(model) {
-  const sample = {}
-  for (const [key, spec] of Object.entries(model.input.properties || {})) {
-    if (key === 'prompt') {
-      sample.prompt = 'A lighthouse at dawn above a calm sea, wide angle'
-      continue
-    }
-    if (!model.input.required?.includes(key)) continue
-    if (spec.default !== undefined && spec.default !== null) sample[key] = spec.default
-    else {
-      if (spec.type === 'array') sample[key] = []
-      else if (['integer', 'number'].includes(spec.type)) sample[key] = spec.minimum ?? 1
-      else if (spec.type === 'boolean') sample[key] = false
-      else if (spec.type === 'object') sample[key] = {}
-      else sample[key] = spec.enum?.[0] ?? 'YOUR_' + key.toUpperCase()
-    }
-  }
-  return sample
-}
 function otherTypes(model) {
   const types = new Map()
   function visit(field, key, depth) {
@@ -84,37 +35,25 @@ function otherTypes(model) {
   visit(model.output, 'Output', 0)
   return [...types]
 }
-export function mountApiGuide(host, { id, title, model, reference, info }) {
+export function mountApiGuide(host, { id, title, model, reference, info, apply }) {
   const route = '#detail/' + encodeURIComponent(id)
   host.className = 'reference api-manual'
-  const input = publicSample(model)
+  const requests = apiExamples(model)
+  let example = 0
+  const activeSections = sections.filter(([k]) => reference.queue || !['submit', 'status', 'result'].includes(k))
   const types = otherTypes(model)
   let language = reference.languages[0]
-  const copy = (s, label = 'Copy code') =>
-    html`<button
-      class="am-copy"
-      @click=${async (e) => {
-        const b = e.currentTarget
-        try {
-          await navigator.clipboard.writeText(s)
-          b.textContent = 'Copied'
-        } catch {
-          b.textContent = 'Copy manually'
-        }
-        setTimeout(() => {
-          b.textContent = label
-        }, 1600)
-      }}
-    >
-      ${label}
-    </button>`
+  const copy = (s, label = 'Copy code') => copyButton(s, label, 'am-copy')
   const code = (s) =>
     html`<div class="am-code">
-      <pre>${s}</pre>
+      <pre tabindex="0">${s}</pre>
       ${copy(s)}
     </div>`
   const go = (k) => {
     const el = host.querySelector('[data-step="' + k + '"]')
+    for (const b of host.querySelectorAll('aside button'))
+      b.setAttribute('aria-current', b.dataset.target === k ? 'location' : 'false')
+    host.querySelector('aside select').value = k
     el.focus({ preventScroll: true })
     el.scrollIntoView({ block: 'start' })
   }
@@ -140,7 +79,7 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
                 ${code(JSON.stringify(data, null, 2))}
               </details>
               <button
-                @click=${() => download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), id.replaceAll('/', '-') + '-' + k + '.json')}
+                @click=${() => exportJSON(data, id.replaceAll('/', '-') + '-' + k)}
               >
                 Download ${k} schema
               </button>`
@@ -148,8 +87,9 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
       }
     </section>`
   function draw() {
+    const { data: input, missing } = requests[example]
     const first = reference.snippet(id, input, language)
-    const examples = queue(id, language, input, first)
+    const examples = reference.queue?.(id, input, language)
     const setup =
       language === 'JavaScript'
         ? 'npm install @fal-ai/client'
@@ -160,7 +100,9 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
       'Endpoint ' + id,
       info.method,
       info.setup,
-      'Input',
+      'Public example',
+      JSON.stringify(input),
+      'Input schema',
       JSON.stringify(model.input),
       'Output',
       JSON.stringify(model.output || {}),
@@ -169,10 +111,15 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
     render(
       html`<aside>
           <select aria-label="Go to API section" @change=${(e) => go(e.target.value)}>
-            ${sections.map(([k, label]) => html`<option value=${k}>${label}</option>`)}
+            <option value="" disabled selected>Go to API section</option>
+            ${activeSections.map(([k, label]) => html`<option value=${k}>${label}</option>`)}
           </select>
           <small>API reference</small>
-          ${sections.map(([k, label], i) => html`${[3, 5, 8].includes(i) ? html`<small>${{ 3: 'Setup', 5: 'Queue examples', 8: 'Schema' }[i]}</small>` : nothing}<button @click=${() => go(k)}>${label}</button>`)}
+          ${activeSections.map(([k, label]) => {
+            const group = { install: 'Setup', submit: 'Queue examples', input: 'Schema' }[k]
+            return html`${group ? html`<small>${group}</small>` : nothing}
+              <button data-target=${k} @click=${() => go(k)}>${label}</button>`
+          })}
         </aside>
         <div class="am-container">
           <div class="am-url">
@@ -195,7 +142,8 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
                 <p>
                   ${model.description || 'Inspect the request schema, then try it with your own account.'}
                 </p>
-                <p>${info.setup} Replace any input placeholders first. Provider charges may apply.</p>
+                <p>${info.setup} Provider charges may apply. <button class="am-text" @click=${() => go('install')}>Set up the client ↓</button></p>
+                <p>Only public examples appear here. For code with your own files and settings, use the input menu in <a href=${route}>Playground</a>.</p>
                 <div class="am-actions">
                   ${copy(agent, 'Copy for agent')}
                   <button
@@ -204,7 +152,7 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
                   >
                     llms.txt ↓
                   </button>
-                  <a href=${route}>Playground ↗</a>
+                  <a href=${route + '/examples'}>Examples ↗</a>
                   <a href=${'#detail/' + encodeURIComponent(id) + '/mcp'}>MCP ↗</a>
                 </div>
               </div>
@@ -223,7 +171,18 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
                       </button>`,
                   )}
                 </div>
+                ${requests.length > 1 ? html`<select aria-label="Public example" @change=${(e) => {
+                    example = Number(e.target.value)
+                    draw()
+                  }}>
+                  ${requests.map(({ prompt }, i) => html`<option value=${i}>Example ${i + 1} · ${prompt}</option>`)}
+                </select>` : nothing}
+                ${missing.length ? html`<p class="am-required">Add ${missing.join(', ')} in Playground before running this request.</p>` : nothing}
                 ${code(first)}
+                <div class="am-actions">
+                  <button class="black" @click=${() => apply(input)}>Try in Playground ↗</button>
+                  <button @click=${() => exportJSON(input, id.replaceAll('/', '-') + '-example-' + (example + 1))}>Download example JSON</button>
+                </div>
               </div>
             </section>
             <section data-step="price" tabindex="-1" class="am-price">
@@ -244,6 +203,7 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
               <h2>Setup</h2>
               <h3>Install the client</h3>
               ${code(setup)}
+              <p>${language === 'JavaScript' ? 'Save the code as a .mjs file and run it with Node.js.' : language === 'Python' ? 'Run the code with the same Python installation.' : 'Use Bash for these commands.'}</p>
             </section>
             <section data-step="keys" tabindex="-1">
               <h3>API key</h3>
@@ -251,30 +211,35 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
                 Set FAL_KEY on your backend. Keep it out of browser code, shared files and Git. The example
                 below works in a Bash terminal.
               </p>
+              <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">Get a key from fal ↗</a>
               ${code('read -rsp "fal key: " FAL_KEY && export FAL_KEY')}
             </section>
-            <section data-step="submit" tabindex="-1">
+            ${examples ? html`<section data-step="submit" tabindex="-1">
               <h2>Queue examples</h2>
               <h3>Submit a request</h3>
               <p>
                 Use these three steps in sequence instead of repeating the first request. Save the request ID
-                before polling.
-                ${language === 'cURL' ? 'Read status_url and response_url from your submission and assign those trusted fal URLs to STATUS_URL and RESPONSE_URL.' : ''}
+                before polling. Keep all steps in the same session.
+                ${language === 'cURL' ? 'Paste the matching URL from the submission receipt when prompted.' : ''}
               </p>
-              ${code(examples[0])}
+              ${code(examples.submit)}
             </section>
             <section data-step="status" tabindex="-1">
               <h3>Check status</h3>
               <p>
-                Wait for completion. If polling fails, look up the existing request in
-                <a href="#jobs">Queue</a> before spending credits on a retry.
+                Check the same request until it completes. If polling fails, keep the request ID and check with your provider before retrying.
               </p>
-              ${code(examples[1])}
+              ${code(examples.status)}
             </section>
+            <details class="am-cancel">
+              <summary>Request cancellation instead</summary>
+              <p>Only use this step to stop an unfinished job. The provider can still charge for work already started.</p>
+              ${code(examples.cancel)}
+            </details>
             <section data-step="result" tabindex="-1">
               <h3>Fetch the result</h3>
-              ${code(examples[2])}
-            </section>
+              ${code(examples.result)}
+            </section>` : nothing}
             ${schema('input', model.input)}${schema('output', model.output)}
             <section data-step="types" tabindex="-1">
               <h2>Other types</h2>

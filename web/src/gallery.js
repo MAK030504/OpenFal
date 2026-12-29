@@ -8,6 +8,8 @@ import { mountQueue } from './history/queue.js'
 import { createDirectory, favorite } from './models/directory.js'
 import { createModelModules } from './models/index.js'
 import { fieldSpec, parseField, compatibleFields, validateInput } from './models/schema.js'
+import { copyText } from './models/reference-copy.js'
+import { download } from './console/store.js'
 const $ = (s) => document.querySelector(s)
 const text = (tag, value, cls = '') => {
   const el = document.createElement(tag)
@@ -50,6 +52,11 @@ export function directoryView(query) {
   return directory.show($('#models'), query)
 }
 const drafts = new Map()
+function rememberDraft(id, data) {
+  drafts.delete(id)
+  if (drafts.size >= 4) drafts.delete(drafts.keys().next().value)
+  drafts.set(id, data)
+}
 let queue
 export function priorRequests(visible = true) {
   queue?.view(visible)
@@ -144,7 +151,10 @@ export function renderCatalog(query, reset = false, entries) {
         .then((items) => {
           if (ticket === browseTicket) renderCatalog(query, false, items)
         })
-        .catch(() => {})
+        .catch(() => {
+          if (ticket === browseTicket)
+            $('#catalogMsg').textContent = 'Only quick start models are available. Search again to retry.'
+        })
     }
   }
   const only = $('#source').value
@@ -229,8 +239,9 @@ export async function detail(encoded, tab) {
     const info = reference.describe(id)
     const variants = catalog.variants(id, allModels.length ? allModels : Array.from(models.values()))
     const draft = retained?.id === id ? compatibleFields(schema, retained.data) : drafts.get(id) || {}
+    if (retained?.id === id) rememberDraft(id, draft)
     retained = undefined
-    let readDraft = () => ({})
+    let readDraft = () => draft
     root.innerHTML =
       '<div class="endpoint"><h1></h1><button id="endpointCopy">⧉</button><span></span><a class="button" id="schema" target="_blank">Schema ↗</a></div><p></p><small></small><div class="tabs"></div><div id="remoteBody"></div>'
     $('#detail h1').textContent = id
@@ -247,10 +258,10 @@ export async function detail(encoded, tab) {
       }
       $('#detail .endpoint span').replaceWith(select)
     }
-    $('#endpointCopy').onclick = () =>
-      navigator.clipboard.writeText(id).then(() => ($('#endpointCopy').textContent = 'Copied'))
+    $('#endpointCopy').onclick = (event) => copyText(event.currentTarget, id)
     $('#schema').href = url
-    const save = button('', () => {})
+    const save = document.createElement('button')
+    save.type = 'button'
     favorite(id, save)
     $('#schema').after(save)
     $('#detail p').textContent = model.description || ''
@@ -322,7 +333,7 @@ export async function detail(encoded, tab) {
     if (id === 'fal-ai/wan/v2.2-5b/image-to-video') {
       const retiring = text('div', 'Hosted Wan 2.2 5B is scheduled to close on January 4, 2027.', 'retiring')
       const alternative = text('a', 'Compare ways to animate a still →')
-      alternative.href = '#models/collection=image-to-video-apis'
+      alternative.href = '#models/category=image-to-video'
       retiring.append(alternative)
       tabs.before(retiring)
     }
@@ -330,6 +341,24 @@ export async function detail(encoded, tab) {
       const { modelSetup } = await import('./models/reference-tabs.js')
       if (root.ticket === ticket)
         modelSetup(body, { id, model, title: allModels.find((m) => m.id === id)?.title, info })
+      return
+    }
+    if (tab === 'api' || tab === 'examples') {
+      const mount = tab === 'api'
+        ? (await import('./models/api-guide.js')).mountApiGuide
+        : (await import('./models/reference-tabs.js')).modelExamples
+      if (root.ticket !== ticket) return
+      mount(body, {
+        id, model, title: allModels.find((m) => m.id === id)?.title, info, reference,
+        apply(data) {
+          // Never replace a user's file when trying a different prompt.
+          const next = { ...draft, ...data }
+          for (const [key, value] of Object.entries(draft))
+            if (/(_|^)urls?$/i.test(key) && value && !String(value).startsWith('https://imagine-art.github.io/OpenFal/'))
+              next[key] = value
+          openModel(id, next)
+        },
+      })
       return
     }
     const fields = []
@@ -392,11 +421,24 @@ export async function detail(encoded, tab) {
       field.redraw = attachField(field, label)
       fields.push(field)
     }
-    let extra = {}
+    const unlisted = (data) => Object.fromEntries(
+      Object.entries(data).filter(([key]) => !Object.hasOwn(schema.properties || {}, key)),
+    )
+    let extra = unlisted(draft)
+    // The blank form option otherwise conflates absence, explicit null and
+    // an empty string. Keep the JSON value until the user edits this field.
+    const blanks = new Map()
+    for (const { el, k } of fields) {
+      if (draft[k] === null || draft[k] === '') blanks.set(k, draft[k])
+      el.addEventListener('input', () => blanks.delete(k))
+    }
     const values = () => {
       const data = Object.create(null)
       for (const { el, k, spec } of fields) {
-        if (el.value === '') continue
+        if (el.value === '') {
+          if (blanks.has(k)) data[k] = blanks.get(k)
+          continue
+        }
         try {
           data[k] = parseField(spec, el.value)
         } catch {
@@ -404,26 +446,6 @@ export async function detail(encoded, tab) {
         }
       }
       return { ...extra, ...data }
-    }
-    if (tab === 'api') {
-      const { mountApiGuide } = await import('./models/api-guide.js')
-      if (root.ticket !== ticket) return
-      mountApiGuide(body, { id, model, title: allModels.find((m) => m.id === id)?.title, info, reference })
-      return
-    }
-    if (tab === 'examples') {
-      const { modelExamples } = await import('./models/reference-tabs.js')
-      if (root.ticket === ticket)
-        modelExamples(body, {
-          id,
-          model,
-          info,
-          apply: (data) => {
-            retained = { id, data: { ...draft, ...data } }
-            location.hash = link(id) + '/playground'
-          },
-        })
-      return
     }
     body.className = 'workspace'
     body.append(form, right)
@@ -435,35 +457,66 @@ export async function detail(encoded, tab) {
       editor = form.querySelector(':scope > textarea'),
       error = form.querySelector('[role=alert]')
     const readInput = () => (!editor.hidden && !editor.readOnly ? JSON.parse(editor.value) : values())
+    mode.setAttribute('aria-label', 'Input format')
+    const actions = text('div', '', 'pg-export')
+    actions.hidden = true
+    mode.after(actions)
+    const saveRequest = (event) => {
+      try {
+        validateUpload(form, validateInput(schema, readInput()))
+        const formats = {
+          JSON: ['json', 'application/json'],
+          JavaScript: ['mjs', 'text/javascript'],
+          Python: ['py', 'text/x-python'],
+          cURL: ['sh', 'text/plain'],
+        }
+        error.hidden = true
+        if (event.currentTarget === copyRequest) return copyText(copyRequest, editor.value)
+        const [extension, type] = formats[mode.value] || ['txt', 'text/plain']
+        download(new Blob([editor.value], { type }), id.replaceAll('/', '-') + '-request.' + extension)
+      } catch (e) {
+        error.textContent = e.message
+        error.hidden = false
+      }
+    }
+    const copyRequest = button('Copy request', saveRequest)
+    actions.append(copyRequest, button('Download request', saveRequest),
+      text('span', 'Includes your inputs and attached files. Keep this copy private.'))
     readDraft = () => {
       try {
         return readInput() || {}
-      } catch {
+      } catch (e) {
+        error.textContent = 'Check your input before transferring it. ' + e.message
+        error.hidden = false
         return {}
       }
     }
     form.oninput = () => {
       try {
         const data = readInput()
-        if (!data || Array.isArray(data) || typeof data !== 'object') return
-        drafts.delete(id)
-        if (drafts.size >= 4) drafts.delete(drafts.keys().next().value)
-        drafts.set(id, data)
-      } catch {}
+        if (!data || Array.isArray(data) || typeof data !== 'object')
+          throw Error('Provide a JSON input object.')
+        rememberDraft(id, data)
+        error.hidden = true
+      } catch (e) {
+        error.textContent = 'Finish editing the JSON to keep your changes. ' + e.message
+        error.hidden = false
+      }
     }
     mode.onchange = () => {
       try {
         const from = readInput()
-        if (!editor.hidden && !editor.readOnly) {
-          validateInput(schema, from)
-          extra = Object.fromEntries(
-            Object.entries(from).filter(([k]) => !Object.hasOwn(schema.properties || {}, k)),
-          )
-        }
-        for (const { el, k, display } of fields)
+        if ((!editor.hidden && !editor.readOnly) || !['JSON', 'Form'].includes(mode.value))
+          validateUpload(form, validateInput(schema, from))
+        if (!editor.hidden && !editor.readOnly) extra = unlisted(from)
+        blanks.clear()
+        for (const { el, k, display } of fields) {
           el.value = display(Object.hasOwn(from, k) ? from[k] : undefined)
+          if (from[k] === null || from[k] === '') blanks.set(k, from[k])
+        }
         for (const field of fields) field.redraw?.()
         editor.hidden = mode.value === 'Form'
+        actions.hidden = editor.hidden
         editor.readOnly = mode.value !== 'JSON'
         editor.value = editor.hidden
           ? ''
@@ -481,6 +534,7 @@ export async function detail(encoded, tab) {
     form.onreset = (e) => {
       e.preventDefault()
       extra = {}
+      blanks.clear()
       drafts.delete(id)
       for (const f of fields) {
         f.el.value = f.init

@@ -1,42 +1,14 @@
 import { html, render } from 'lit-html'
 import { relay, clients } from '../connectors/index.js'
-import { promptsFor } from './starter-scenes.js'
+import { apiExamples } from './api-examples.js'
+import { copy } from './reference-copy.js'
+import { exportJSON } from '../console/store.js'
 import './reference-tabs.css'
-
-function copy(value, label = 'Copy') {
-  return html`<button
-    type="button"
-    @click=${async (e) => {
-      const target = e.currentTarget
-      try {
-        await navigator.clipboard.writeText(value)
-        target.textContent = 'Copied'
-      } catch {
-        window.prompt('Copy this text', value)
-      }
-      setTimeout(() => (target.textContent = label), 1600)
-    }}
-  >
-    ${label}
-  </button>`
-}
 
 export function modelExamples(root, { id, model, info, apply }) {
   root.className = 'model-examples'
-  const suggested = promptsFor(model)
-  const examples = suggested.length ? suggested : [{ scene: 'studio-arc', prompt: '' }]
-  const clean = Object.fromEntries(
-    Object.entries(model.input.properties || {})
-      .map(([key, field]) => [key, field.default])
-      .filter(
-        ([k, v]) =>
-          typeof v === 'boolean' ||
-          typeof v === 'number' ||
-          (typeof v === 'string' && !/url|file|image|token|secret|key|prompt/i.test(k) && v.length <= 70),
-      ),
-  )
-  const card = ({ scene, prompt }, i) => {
-    const data = prompt ? { ...clean, prompt } : clean
+  const examples = apiExamples(model)
+  const card = ({ scene, prompt, data, missing }, i) => {
     const json = JSON.stringify(data, null, 2)
     return html`<article>
       <button class="ex-use" type="button" @click=${() => apply(data)} aria-label=${'Try example ' + (i + 1)}>
@@ -45,6 +17,7 @@ export function modelExamples(root, { id, model, info, apply }) {
         >
         <span>${prompt || 'Start with the model defaults'}</span>
       </button>
+      ${missing.length ? html`<p>Add ${missing.join(', ')} in Playground.</p>` : ''}
       <div>
         ${copy(prompt || json, 'Copy')}<button type="button" @click=${() => apply(data)}>
           Try in Playground ↗
@@ -54,16 +27,16 @@ export function modelExamples(root, { id, model, info, apply }) {
         <summary>Input JSON</summary>
         <pre>${json}</pre>
         ${copy(json, 'Copy JSON')}
+        <button type="button" @click=${() => exportJSON(data, id.replaceAll('/', '-') + '-example-' + (i + 1))}>
+          Download JSON
+        </button>
       </details>
     </article>`
   }
   render(
     html`<h2>Examples <small>${examples.length}</small></h2>
+      <p>Choose a starting point and review the inputs before running. Your own attached files stay in place.</p>
       <div class="ex-grid">${examples.map(card)}</div>
-      <p>
-        These are original illustrations for exploring a prompt. Review the settings and supply any required
-        files before running.
-      </p>
       <a href=${info.examples}>Provider examples for ${id} ↗</a>`,
     root,
   )
