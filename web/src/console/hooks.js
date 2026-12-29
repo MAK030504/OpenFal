@@ -4,7 +4,8 @@ import { when, exportJSON } from './store.js'
 const labels = {
   queued: 'Waiting', running: 'Started', completed: 'Completed', failed: 'Failed',
   cancelled: 'Cancelled', deployed: 'Deployed', activated: 'Version changed',
-  paused: 'Paused', resumed: 'Resumed', 'hosted-completed': 'Hosted result', 'hosted-failed': 'Hosted failure',
+  paused: 'Paused', resumed: 'Resumed', offline: 'Worker offline', reconnected: 'Worker reconnected',
+  draining: 'Worker finishing current jobs', 'hosted-completed': 'Hosted result', 'hosted-failed': 'Hosted failure',
 }
 const deliveryNames = {
   delivered: 'Delivered', sending: 'Sending', interrupted: 'Interrupted', local: 'Saved here',
@@ -29,7 +30,7 @@ const setup = html`<details class="oc-panel">
 </details>`
 
 export async function showHooks({ runner, paint, note, handle, id, signal }, bar) {
-  const intro = html`${bar}<p>Choose which job updates to send to another app and check what arrived.</p>`
+  const intro = html`${bar}<p>Choose which job and worker updates to send to another app and check what arrived.</p>`
   if (!runner.status) return paint(html`${intro}
     <div class="oc-panel">
       <h2>Connect this computer</h2>
@@ -73,8 +74,8 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
   })}>
     <h2>Send updates</h2>
     <p>For example, select Completed and Failed to learn how each local job ended.
-      Clear all choices to pause sending. Only the event number, time, state and request ID or
-      endpoint name are sent.</p>
+      Clear all choices to pause sending. Only the event number, time, state and request ID,
+      endpoint name or worker name are sent.</p>
     <div class="oc-grid">${data.types.map(kind => html`<label>
       <input type="checkbox" name="kind" value=${kind} .checked=${data.selection.includes(kind)} />
       ${labels[kind] || kind}

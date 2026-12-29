@@ -30,16 +30,24 @@ export function readWebhookHeaders(headers) {
   };
 }
 
-let cache
-let pending
+// Keep responses and in-flight lookups scoped to the transport that obtained them.
+const cache = new WeakMap()
 
 async function loadPublicKeys(fetchImpl, now) {
-  if (cache && now - cache.fetchedAt < JWKS_CACHE_MS) return cache.keys;
-  if (!pending) pending = fetchKeys(fetchImpl, now).finally(() => { pending = undefined })
-  return pending
+  const current = cache.get(fetchImpl)
+  if (current && now - current.fetchedAt < JWKS_CACHE_MS) return current.keys
+  const keys = fetchKeys(fetchImpl)
+  const record = { keys, fetchedAt: now }
+  cache.set(fetchImpl, record)
+  try {
+    return await keys
+  } catch (error) {
+    if (cache.get(fetchImpl) === record) cache.delete(fetchImpl)
+    throw error
+  }
 }
 
-async function fetchKeys(fetchImpl, now) {
+async function fetchKeys(fetchImpl) {
   const response = await fetchImpl(JWKS_URL, {
     signal: AbortSignal.timeout(8000), redirect: "error",
   });
@@ -67,7 +75,6 @@ async function fetchKeys(fetchImpl, now) {
     }
   }
   if (keys.length === 0) throw new Error("fal JWKS had no usable Ed25519 key");
-  cache = { keys, fetchedAt: now };
   return keys;
 }
 

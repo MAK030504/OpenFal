@@ -29,6 +29,8 @@ test('choose job events, inspect a failure and replay to a local receiver', asyn
       'http://127.0.0.1:' + service.address().port)
     await page.goto('/#hooks')
     const view = page.locator('.oc-body')
+    for (const label of ['Worker offline', 'Worker reconnected', 'Worker finishing current jobs'])
+      await expect(view.getByLabel(label, { exact: true })).toBeChecked()
     await view.getByLabel('Started', { exact: true }).uncheck()
     await view.getByText('Save choices').click()
     await expect(page.locator('.oc-message')).toContainText('Saved')
