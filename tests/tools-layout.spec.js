@@ -18,6 +18,11 @@ const screens = [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ]
+const guideTops = {
+  'minimax-h3-image': [[1980,3729,4986,6728,9466,10520,11816,13063,13580], [1965,3405,4339,6727,10123,11628,12488,13451,13764]],
+  'kling-image-4': [[2005,5105,6180,10040,11358,12515,13762,14280], [1985,4695,6313,11792,12669,13913,14838,15152]],
+  'mai-image-2.7': [[2005,5077,6088,9743,11000,12602,13740,14257], [1985,4652,6158,11227,12038,14257,15105,15419]]
+}
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -73,9 +78,9 @@ for (const tool of generators.filter((item) => !item.video)) {
         const starts = phone
           ? [1668, 4288, 5119, 10889, 11883, 13487, 14280, 15598, 16558, 16872, 20498]
           : [1476, 4549, 5353, 9730, 11058, 12158, 13396, 14584, 15817, 16334, 18675]
-        const positions = await root.locator('.fg-guide > section').evaluateAll((els) =>
-          els.map((el) => el.getBoundingClientRect().top + scrollY),
-        )
+        const positions = await root
+          .locator('.fg-guide > section')
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top + scrollY))
         expect(positions).toHaveLength(starts.length)
         positions.forEach((position, i) => {
           expect(Math.abs(position - starts[i])).toBeLessThan(phone ? 95 : 60)
@@ -95,6 +100,30 @@ for (const tool of generators.filter((item) => !item.video)) {
         }
         await expect(root.locator('.fg-table tbody tr')).toHaveCount(11)
         await expect(root.locator('.ft-related .ft-cards a')).toHaveCount(15)
+      } else {
+        const expected = guideTops[slug][Number(phone)]
+        const actual = await root.locator('.fg-guide > section').evaluateAll(els =>
+          els.map(el=>el.getBoundingClientRect().top+scrollY))
+        expect(actual).toHaveLength(expected.length)
+        actual.forEach((y,i)=>expect(Math.abs(y-expected[i])).toBeLessThan(i<3?48:125))
+        const film = root.locator('.fg-tour video')
+        await expect(film).toHaveJSProperty('muted', true)
+        await root.getByLabel('Unmute example').click()
+        await expect(film).toHaveJSProperty('muted', false)
+        await root.getByLabel('Mute example', { exact: true }).click()
+        await film.evaluate(async (el) => {
+          await el.play()
+          el.pause()
+        })
+        await expect(film).toHaveJSProperty('videoWidth', 1280)
+        await expect(root.locator('.fg-launch a')).toHaveCount(3)
+        await expect(root.locator('.fg-launch a').nth(1)).toHaveAttribute(
+          'href',
+          '#detail/' + encodeURIComponent(tool.reference),
+        )
+        await expect(root.locator('.fg-techniques article')).toHaveCount(slug === 'minimax-h3-image' ? 3 : 6)
+        await expect(root.locator('.fg-advice article')).toHaveCount(6)
+        if (slug === 'minimax-h3-image') await expect(root.locator('.fg-specs tr')).toHaveCount(11)
       }
       await expect(root.locator('.fg-ideas article')).toHaveCount(spec.examples)
       await expect(root.locator('.fg-endpoints .fg-grid a')).toHaveCount(spec.endpoints)
@@ -111,8 +140,11 @@ for (const tool of generators.filter((item) => !item.video)) {
       await expect(api.locator('pre')).toContainText('fal_client.subscribe')
       await expect(api.locator('pre')).toContainText(tool.reference)
       await expect(api.locator('pre')).toContainText('image_urls')
+      if (['kling-image-4', 'mai-image-2.7'].includes(slug))
+        await expect(api.locator('pre')).toContainText('SECOND_IMAGE_URL')
       await api.getByText('From text', { exact: true }).click()
       await expect(api.locator('pre')).toContainText(tool.endpoint)
+      if (slug === 'kling-image-4') await expect(api.locator('pre')).toContainText('series')
       await root.locator('.ft-faq summary').first().click()
       await expect(root.locator('.ft-faq details').first().locator('p')).toBeVisible()
       await root.locator('.ft-crumb a[href="#tools"]').click()

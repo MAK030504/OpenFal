@@ -4,6 +4,7 @@ import { download } from '../console/store.js'
 import { falCatalog, falReference } from '../models/fal.js'
 import { relatedTools } from './photo-page.js'
 import { generators } from './generator-catalog.js'
+import { launchFilm, modelIdeas, promptTips, imageSpecifications } from './generator-tour.js'
 
 const detail = (id) => '#detail/' + encodeURIComponent(id)
 const picture = (id) => './studio-art/' + id + '.jpg'
@@ -290,6 +291,16 @@ function exampleCode(tool) {
     edit = false
   function snippet() {
     const body = edit ? { prompt: features[1][3], image_urls: ['YOUR_IMAGE_URL'] } : { prompt: cards[0][2] }
+    if (tool.slug === 'kling-image-4' && !edit) {
+      body.result_type = 'series'
+      body.prompt =
+        'A visual series of the same orange coupe. Start with the headlights and finish with a wide view of the car on a wet road.'
+    }
+    if (edit && ['kling-image-4', 'mai-image-2.7'].includes(tool.slug)) {
+      body.image_urls.push('SECOND_IMAGE_URL')
+      body.prompt =
+        'Keep the bottle from the first image. Use the surface, lighting and color palette from the second image.'
+    }
     return falReference.snippet(edit ? tool.reference : tool.endpoint, body, language)
   }
   function pick(e) {
@@ -307,8 +318,15 @@ function exampleCode(tool) {
     <h2>Use ${tool.name} in your application</h2>
     <p>
       Run these examples on a server with your own provider account and client library. Keep credentials on
-      the server. A live request may incur charges. Replace the edit URL with a picture you have permission to
+      the server. A live request may incur charges. Replace the edit URLs with pictures you have permission to
       share.
+      ${
+        tool.slug === 'kling-image-4'
+          ? 'The text example requests a series. The edit example combines two references.'
+          : tool.slug === 'mai-image-2.7'
+            ? 'The edit example uses two reference photos.'
+            : ''
+      }
     </p>
     <div class="fg-code">
       <div role="group" aria-label="Example language">
@@ -529,71 +547,78 @@ function brief(tool) {
 
 export function imageGuide(tool, tools, usePrompt) {
   const main = tool.slug === 'ai-image-generator'
+  const mini = tool.slug === 'minimax-h3-image'
   const questions = main ? faq : faq.slice(0, tool.slug === 'mai-image-2.7' ? 11 : 13)
-  return html`<div class="ft-directory ft-photo-guide fg-guide">
-    ${capabilities(tool, usePrompt)}
-    <section class="ft-steps">
-      <span>${main ? 'Getting started' : 'Prompt guide'}</span>
-      <h2>From a first idea to a finished image</h2>
-      <div>
-        ${steps.map(
-          ([title, body], i) =>
-            html`<article>
-              <span>Step ${i + 1}</span>
-              <h3>${title}</h3>
+  return html`${main ? nothing : launchFilm(tool)}
+    <div class="ft-directory ft-photo-guide fg-guide">
+      ${
+        main
+          ? html`${capabilities(tool, usePrompt)}
+              <section class="ft-steps">
+                <span>Getting started</span>
+                <h2>From a first idea to a finished image</h2>
+                <div>
+                  ${steps.map(
+                    ([title, body], i) =>
+                      html`<article>
+                        <span>Step ${i + 1}</span>
+                        <h3>${title}</h3>
+                        <p>${body}</p>
+                      </article>`,
+                  )}
+                </div>
+              </section>`
+          : html`${modelIdeas(tool, usePrompt)}
+            ${mini ? html`${imageSpecifications(tool)}${endpoints(tool)}` : promptTips(tool)} `
+      }
+      ${examples(tool, usePrompt)}
+      ${
+        main
+          ? html`${compareModels()}
+              <section class="ft-tips">
+                <span>Use cases</span>
+                <h2>Make images for your next project</h2>
+                <p>
+                  Build a consistent visual direction for a series, use a single picture as a starting frame
+                  in the <a href="#tools/ai-video-generator">video tool</a>, or take a small draft into the
+                  <a href="#tools/image-upscaler">upscaler</a>.
+                </p>
+                <div>
+                  ${useCases.map(
+                    ([title, body], i) =>
+                      html`<article>
+                        <span>0${i + 1}</span>
+                        <h3>${title}</h3>
+                        <p>${body}</p>
+                      </article>`,
+                  )}
+                </div>
+              </section>`
+          : nothing
+      }
+      ${mini ? promptTips(tool) : nothing} ${exampleCode(tool)} ${mini ? nothing : endpoints(tool)}
+      <section class="ft-faq">
+        <span>FAQ</span>
+        <h2>${main ? 'Image questions' : 'Common questions about ' + tool.name}</h2>
+        ${questions.map(
+          ([label, body]) =>
+            html`<details>
+              <summary>${label}</summary>
               <p>${body}</p>
-            </article>`,
+            </details>`,
         )}
-      </div>
-    </section>
-    ${examples(tool, usePrompt)}
-    ${
-      main
-        ? html`${compareModels()}
-            <section class="ft-tips">
-              <span>Use cases</span>
-              <h2>Make images for your next project</h2>
-              <p>
-                Build a consistent visual direction for a series, use a single picture as a starting frame in
-                the <a href="#tools/ai-video-generator">video tool</a>, or take a small draft into the
-                <a href="#tools/image-upscaler">upscaler</a>.
-              </p>
-              <div>
-                ${useCases.map(
-                  ([title, body], i) =>
-                    html`<article>
-                      <span>0${i + 1}</span>
-                      <h3>${title}</h3>
-                      <p>${body}</p>
-                    </article>`,
-                )}
-              </div>
-            </section>`
-        : nothing
-    }
-    ${exampleCode(tool)} ${endpoints(tool)}
-    <section class="ft-faq">
-      <span>FAQ</span>
-      <h2>Image questions</h2>
-      ${questions.map(
-        ([label, body]) =>
-          html`<details>
-            <summary>${label}</summary>
-            <p>${body}</p>
-          </details>`,
-      )}
-    </section>
-    <section class="fg-other">
-      <h2>Try another model</h2>
-      <div>
-        ${[
-          ...generators
-            .filter((g) => !g.video && g !== tool)
-            .map((g) => ({ url: '#tools/' + g.slug, title: g.name })),
-          ...models.slice(0, 13).map((m) => ({ url: detail(m.id), title: m.title })),
-        ].map(({ url, title }) => html`<a href=${url}>${title}</a>`)}
-      </div>
-    </section>
-    ${main ? relatedTools(tool.slug, tools) : nothing} ${brief(tool)}
-  </div>`
+      </section>
+      <section class="fg-other">
+        <h2>Try another model</h2>
+        <div>
+          ${[
+            ...generators
+              .filter((g) => !g.video && g !== tool)
+              .map((g) => ({ url: '#tools/' + g.slug, title: g.name })),
+            ...models.slice(0, 13).map((m) => ({ url: detail(m.id), title: m.title })),
+          ].map(({ url, title }) => html`<a href=${url}>${title}</a>`)}
+        </div>
+      </section>
+      ${main ? relatedTools(tool.slug, tools) : nothing} ${brief(tool)}
+    </div>`
 }

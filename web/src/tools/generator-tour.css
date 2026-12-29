@@ -1,0 +1,245 @@
+.fg-film {
+  position: relative;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: #161517;
+  border: 1px solid #e3e3e3;
+  border-radius: 12px;
+  margin: auto;
+  max-width: 1000px;
+}
+.fg-film video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+.fg-film figcaption {
+  display: flex;
+  gap: 10px;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  left: 14px;
+  align-items: start;
+  pointer-events: none;
+}
+.fg-film small {
+  margin-right: auto;
+  font:
+    13px/1.25 'Inter Variable',
+    sans-serif;
+  letter-spacing: 0;
+  background: #fffffff2;
+  color: var(--ink);
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+.fg-film button {
+  border: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #191919;
+  background: white;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  padding: 0;
+  pointer-events: auto;
+}
+.fg-film button:hover {
+  background: var(--tint);
+}
+.fg-photo:has(.fg-tour) .fg-desk {
+  margin-bottom: 38px;
+}
+.fg-tour {
+  margin-bottom: 96px;
+}
+.fg-launch {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 40px;
+}
+#public-pages .fg-launch a {
+  background: var(--tint);
+  color: var(--ink);
+  font:
+    560 19px/22px 'Inter Variable',
+    sans-serif;
+  border: 1px solid var(--ink);
+  padding: 14px 26px;
+  border-radius: 3px;
+}
+#public-pages .fg-launch a:first-child {
+  background: var(--accent);
+  color: white;
+}
+#public-pages .fg-guide .fg-techniques > h2 {
+  min-height: 0;
+  max-width: 1000px;
+  margin: 0 0 78px;
+}
+#public-pages .fg-photo[data-generator='minimax-h3-image'] .fg-techniques > h2 {
+  max-width: 824px;
+}
+.fg-guide .fg-techniques img.ft-compare {
+  aspect-ratio: 16/9;
+}
+#public-pages .fg-techniques .ft-example-copy h3 {
+  margin-block: 24px;
+}
+.fg-guide .fg-techniques .ft-example-copy button {
+  font-size: 14px;
+  margin-top: 18px;
+  padding: 7px 13px;
+}
+.fg-guide .fg-advice.ft-tips article {
+  background: white;
+  padding: 24px;
+  min-height: 190px;
+}
+.fg-guide .fg-advice.ft-tips > div {
+  margin-top: 44px;
+}
+.fg-guide .fg-advice.ft-tips article span {
+  border: 0;
+  padding: 0;
+  font:
+    550 20px/1.1 'Inter Variable',
+    sans-serif;
+}
+.fg-guide .fg-specs table {
+  white-space: normal;
+}
+.fg-guide .fg-specs th {
+  width: 33%;
+}
+@media (min-width: 851px) {
+  .fg-guide .fg-techniques .ft-example + .ft-example {
+    margin-top: 142px;
+  }
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-ideas .fg-grid img {
+    aspect-ratio: 1.42;
+  }
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-ideas .fg-grid article {
+    min-height: 666px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-advice.ft-tips article {
+    min-height: 208px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-api pre {
+    min-height: 414px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-techniques .ft-example + .ft-example {
+    margin-top: 146px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-endpoints .fg-grid a {
+    min-height: 488px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-endpoints .fg-grid img {
+    aspect-ratio: 1.41;
+  }
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-endpoints .fg-grid a {
+    min-height: 456px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-ideas .fg-grid article {
+    min-height: 768px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-ideas img {
+    aspect-ratio: 1.15;
+  }
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-endpoints img {
+    aspect-ratio: 1.52;
+  }
+}
+@media (max-width: 850px) {
+  .fg-photo:has(.fg-tour) .fg-desk {
+    margin-bottom: 12px;
+  }
+  .fg-tour {
+    margin-bottom: 65px;
+  }
+  .fg-film figcaption {
+    inset: 10px 10px auto;
+    gap: 7px;
+  }
+  .fg-film small {
+    font-size: 11px;
+    padding: 5px 8px;
+  }
+  .fg-launch {
+    margin-top: 24px;
+  }
+  #public-pages .fg-launch a {
+    font-size: 17px;
+    padding: 14px 20px;
+  }
+  .fg-guide .fg-techniques .ft-example {
+    gap: 14px;
+  }
+  .fg-guide .fg-techniques .ft-example + .ft-example {
+    margin-top: 38px;
+  }
+  #public-pages .fg-guide .fg-techniques > h2 {
+    margin-bottom: 32px;
+  }
+  #public-pages .fg-techniques .ft-example-copy h3 {
+    margin-block: 12px;
+  }
+  .fg-guide .fg-techniques .ft-example-copy button {
+    font-size: 12px;
+    margin-top: 10px;
+  }
+  .fg-guide .fg-advice.ft-tips article {
+    padding: 21px;
+    min-height: 178px;
+  }
+  .fg-guide .fg-advice.ft-tips > div {
+    margin-top: 32px;
+  }
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-ideas .fg-grid article {
+    min-height: 492px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-ideas .fg-grid article,
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-ideas .fg-grid article {
+    min-height: 624px;
+  }
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-ideas .fg-grid article {
+    min-height: 575px;
+  }
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-ideas .fg-grid img {
+    aspect-ratio: 1.22;
+  }
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-endpoints .fg-grid img {
+    aspect-ratio: 1.43;
+  }
+  .fg-photo[data-generator='mai-image-2.7'] .fg-guide .fg-techniques .ft-example + .ft-example {
+    margin-top: 25px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-advice.ft-tips article {
+    min-height: 198px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-api pre {
+    min-height: 294px;
+  }
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-api pre {
+    min-height: 304px;
+  }
+  .fg-photo[data-generator='minimax-h3-image'] .fg-guide .fg-endpoints .fg-grid img {
+    aspect-ratio: 1.25;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-endpoints .fg-grid img {
+    aspect-ratio: 1.5;
+  }
+  .fg-photo:has(.fg-tour) .fg-guide .ft-faq summary {
+    min-height: 57px;
+  }
+  .fg-photo[data-generator='kling-image-4'] .fg-guide .fg-ideas .fg-grid img {
+    aspect-ratio: 1;
+  }
+}
