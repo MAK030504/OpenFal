@@ -32,7 +32,7 @@
   }
   & button:disabled {
     opacity: 0.54;
-    cursor: wait;
+    cursor: default;
   }
   & button.mf-primary {
     background: var(--accent);
@@ -70,6 +70,18 @@
   }
   .mf-api {
     margin-left: auto;
+  }
+  .mf-intro {
+    margin: 0;
+    padding: 0 20px 12px;
+    color: #545454;
+  }
+  .mf-right .mf-key {
+    margin: 8px 0 0;
+    font-size: 12px;
+  }
+  .mf-grid [hidden] {
+    display: none;
   }
   nav {
     padding: 0 16px;
@@ -225,6 +237,7 @@
   }
   .mf-panel {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
     min-height: clamp(335px, 55dvh, 624px);
     padding: 16px;
@@ -323,7 +336,11 @@
       gap: 3px;
     }
     .mf-title select {
-      max-width: 43vw;
+      max-width: 39vw;
+    }
+    .mf-intro {
+      padding: 0 12px 8px;
+      font-size: 13px;
     }
     .mf-title small {
       display: none;
@@ -362,6 +379,14 @@
     .mf-note {
       order: -1;
       padding: 0;
+    }
+    .mf-range input[type='number'] {
+      font-size: 16px;
+    }
+    .mf-input .mf-project label :is(input[type=text], select[aria-label]) {
+      margin-block: 4px 0;
+      padding: 4px;
+      font-size: 16px;
     }
     .mf-input {
       min-height: 0;

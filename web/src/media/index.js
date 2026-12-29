@@ -1,6 +1,7 @@
 import { openModel } from '../gallery.js'
 import { take, readResult, handOff } from './bridge.js'
 import { voices, speechEngine } from './speech.js'
+import { projectPicker } from './projects.js'
 import { download } from '../console/store.js'
 import './media.css'
 export function mountMedia(host, route, id, runner, overrides = {}) {
@@ -16,7 +17,8 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     job,
     asset,
     getSelection,
-    args = {},
+    args,
+    newProject,
     closed = false
   const title = tts
     ? 'Read aloud with Kokoro'
@@ -28,17 +30,26 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     : mesh
       ? 'Inspect a self-contained GLB or turn an image into a textured relief. To run a generative 3D model, send the image to the paired Playground.'
       : 'Open a recording or a hosted result, drag the selection handles and save the chosen audio as a WAV.'
-  host.innerHTML = `<div class="mf"><div class="mf-title"><a href="#models">Models</a><span>/</span><b>${tts ? 'kokoro' : mesh ? '3D' : 'Audio'}</b><span>/</span>
+  host.innerHTML = `<div class="mf"><div class="mf-title"><a href="#models">Models</a><span>/</span><b>${tts ? 'Kokoro' : mesh ? '3D' : 'Audio'}</b><span>/</span>
  ${tts ? '<select aria-label="Accent"><option value="american">american-english</option><option value="british">british-english</option></select>' : '<b>' + (mesh ? 'viewer' : 'editor') + '</b>'}
- <small>Browser</small><a class="mf-api" href="${modelLink}/api">Schema ↗</a></div>
- <nav aria-label="Media playground"><a href="#speech" ${tts ? 'aria-current="page"' : ''}>Speech</a><a href="#audio" ${!mesh && !tts ? 'aria-current="page"' : ''}>Audio</a><a href="#mesh" ${mesh ? 'aria-current="page"' : ''}>3D</a><a href="${modelLink}" data-hosted>Hosted Playground ↗</a></nav>
+ <small>On this device</small><a class="mf-api" href="${modelLink}/api">API ↗</a></div>
+ <p class="mf-intro">${tts ? 'Type a short script and turn it into a voice recording.' : mesh ? 'Turn a photo into a raised surface or explore a 3D file from every angle.' : 'Trim a recording, adjust the volume and save the part you want.'}</p>
+ <nav aria-label="Media playground"><a href="${tts && lang === 'british' ? '#speech/british' : '#speech'}" ${tts ? 'aria-current="page"' : ''}>Speech</a><a href="#audio" ${!mesh && !tts ? 'aria-current="page"' : ''}>Audio</a><a href="#mesh" ${mesh ? 'aria-current="page"' : ''}>3D</a><a href="${modelLink}" data-hosted>Hosted Playground ↗</a><a href="${modelLink}/mcp">MCP</a></nav>
  <div class="mf-grid"><section class="mf-input"><header><strong>Input</strong><span>On device</span></header>
  <div data-form></div>
  <footer><small data-info></small><div class="mf-bars"><button data-reset>Reset</button><button class="mf-primary" data-run>${tts ? 'Run' : mesh ? 'Open file' : 'Open audio'}</button><button data-stop hidden>Stop</button></div><p role="alert"></p></footer></section>
  <section class="mf-right"><header><strong>Result</strong><button aria-pressed="true" data-preview>Preview</button><button aria-pressed="false" data-json>JSON</button></header>
  <div class="mf-panel"><div data-output></div><pre hidden></pre></div><div class="mf-note" role="status">Ready</div>
+ <p class="mf-key">Hosted runs require your own provider key and may cost money. <a href="#setup/manual">Set up a key</a></p>
  <h3>Overview</h3><h2>${title}</h2><p>${desc}</p></section></div></div>`
   const $ = (s) => host.querySelector('.mf ' + s)
+  $('.mf-key a').onclick = (event) => {
+    if (!runner?.open) return
+    event.preventDefault()
+    runner.open(true)
+    const provider = document.querySelector('#chooseProvider')
+    if (provider) provider.open = true
+  }
   const controls = $('[data-form]'),
     out = $('[data-output]'),
     run = $('[data-run]'),
@@ -93,7 +104,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     busy(false)
     status('Stopped.')
   }
-  async function showAudio(blob, signal) {
+  async function showAudio(blob, signal, { saved, params } = {}) {
     if (signal.aborted) return
     if (!blob.size || blob.size > 64 * 1024 * 1024) throw Error('Choose a nonempty file up to 64 MiB.')
     const mod = overrides.audio || (await import('./audio.js')).audioEditor
@@ -111,13 +122,19 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     )
     out.append(stage)
     try {
-      const selection = await mod.mount(stage, blob, next.signal)
+      const selection = await mod.mount(stage, blob, next.signal, {
+        saved,
+        describe: (details) => {
+          if (!next.signal.aborted) describe({ type: blob.type, bytes: blob.size, ...params, ...details })
+        },
+      })
       if (next.signal.aborted) return
       asset?.abort()
       asset = next
       out.replaceChildren(stage)
       getSelection = selection
-      describe({ type: blob.type, bytes: blob.size, ...args })
+      args = params
+      if (!saved && !tts) newProject?.()
       status('Ready · Drag the waveform handles to select a range.')
     } catch (e) {
       next.abort()
@@ -138,6 +155,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       if (selection.size > 10 * 1024 * 1024)
         return error(Error('The hosted form accepts up to 10 MiB. Select a shorter range.'))
       const reader = new FileReader()
+      reader.onerror = () => error(Error('Could not open the selection. Download the WAV and attach it in the Playground.'))
       reader.onload = () => {
         if (!closed) openModel(model, { audio_url: reader.result })
       }
@@ -191,8 +209,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         status('Starting the browser engine…')
         const blob = await engine.run(params, signal, status)
         if (signal.aborted) return
-        args = params
-        await showAudio(blob, signal)
+        await showAudio(blob, signal, { params })
         if (signal.aborted) return
         const save = document.createElement('button')
         save.textContent = 'Download full speech'
@@ -207,9 +224,9 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         const result = await fetch('./examples/openfal-voice.wav', { signal })
         if (!result.ok) throw Error('The sample could not load.')
         await showAudio(await result.blob(), signal)
-        status('Voice sample · Synthesized with Kokoro · 2.45 seconds')
+        if (!signal.aborted) status('Example · Kokoro voice · ' + getSelection.duration.toFixed(2) + ' seconds')
       })
-    $('[data-hosted]').textContent = 'Selection to Whisper ↗'
+    $('[data-hosted]').textContent = 'Send to Whisper ↗'
     const file = $('[type=file]')
     run.onclick = loadFile
     file.onchange = () => {
@@ -218,10 +235,16 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       file.value = ''
     }
     $('[data-info]').textContent =
-      'Play the original selection. Export settings apply to WAV and the Whisper input. Review before submitting a paid request.'
+      'Play to hear your edits. Download WAV and Send to Whisper use the same selection.'
+    newProject = projectPicker({
+      root: controls, tool: 'audio', action, status,
+      snapshot: () => getSelection?.snapshot(),
+      restore: (saved, signal) => showAudio(saved.blob, signal, { saved }),
+    })
     const reset = () => {
       asset?.abort()
       getSelection = null
+      newProject()
       out.innerHTML = '<p>Choose a recording to view the waveform and select a range.</p>'
       describe({})
       status('Ready')

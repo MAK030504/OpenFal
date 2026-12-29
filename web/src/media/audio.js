@@ -2,15 +2,24 @@ import WaveSurfer from 'wavesurfer.js'
 import Regions from 'wavesurfer.js/plugins/regions'
 import { download } from '../console/store.js'
 import { wave } from './wave.js'
-export const audioEditor = { contract: 1, version: '1.0.0', mount: mountAudio }
-async function mountAudio(el, blob, signal) {
+import { editHistory } from './projects.js'
+export const audioEditor = { contract: 1, version: '1.1.0', mount: mountAudio }
+async function mountAudio(el, blob, signal, { saved, describe } = {}) {
   const source = new Audio()
+  const playback = new Audio()
   const url = URL.createObjectURL(blob)
-  const context = new AudioContext()
-  let ws
+  const context = new AudioContext(saved ? { sampleRate: saved.rate } : undefined)
+  let ws, previewURL
+  function clearPreview() {
+    playback.pause()
+    playback.removeAttribute('src')
+    if (previewURL) URL.revokeObjectURL(previewURL)
+    previewURL = undefined
+  }
   signal.addEventListener(
     'abort',
     () => {
+      clearPreview()
       ws?.destroy()
       source.pause()
       source.removeAttribute('src')
@@ -21,6 +30,8 @@ async function mountAudio(el, blob, signal) {
   let audio
   try {
     audio = await context.decodeAudioData(await blob.arrayBuffer())
+  } catch {
+    throw Error('Could not read this recording. Try a WAV or MP3 file that plays on your device.')
   } finally {
     await context.close()
   }
@@ -30,11 +41,15 @@ async function mountAudio(el, blob, signal) {
   el.innerHTML = `<div class="mf-wave"></div><div class="mf-bars">
  <button data-play>Play selection</button><button data-all>All</button><output></output></div>
  <div class="mf-bars mf-range"><label>Start (s)<input type="number" min="0" step="any"></label>
- <label>End (s)<input type="number" min="0" step="any"></label><label>Export dB<input type="number" min="-36" max="12" step="1" value="0"></label></div>
- <div class="mf-bars"><label><input data-fade type="checkbox"> Fade on export</label><button data-export>Download WAV</button></div>
+ <label>End (s)<input type="number" min="0" step="any"></label><label>Volume (dB)<input type="number" min="-36" max="12" step="1" value="0"></label></div>
+ <div class="mf-bars"><label><input data-fade type="checkbox"> Fade both ends</label>
+ <button data-undo>Undo</button><button data-redo>Redo</button><button data-export>Download WAV</button></div>
  <small data-notice role="status"></small>`
   const $ = (s) => el.querySelector(s)
   const [left, right, gain] = el.querySelectorAll('[type=number]')
+  const fade = $('[data-fade]')
+  const notice = $('[data-notice]')
+  const play = $('[data-play]')
   const regions = Regions.create()
   ws = WaveSurfer.create({
     container: $('.mf-wave'),
@@ -58,57 +73,102 @@ async function mountAudio(el, blob, signal) {
     resize: true,
     minLength: 0.04,
   })
+  const state = () => ({
+    start: region.start,
+    end: region.end,
+    db: gain.valueAsNumber,
+    fade: fade.checked,
+  })
   const labels = () => {
     left.value = +region.start.toFixed(4)
     right.value = +region.end.toFixed(4)
     $('output').textContent = (region.end - region.start).toFixed(2) + ' s'
+    describe?.({ duration: audio.duration, sampleRate: audio.sampleRate, selection: state() })
   }
-  region.on('update', labels)
+  function apply({ start, end, db, fade: faded }) {
+    clearPreview()
+    region.setOptions({ start, end })
+    gain.value = db
+    fade.checked = faded
+    notice.textContent = ''
+    ws.setTime(start)
+    labels()
+  }
+  const history = editHistory({ initial: state(), saved: saved?.history, apply, toolbar: el, signal })
+  if (saved) ws.setTime(saved.position)
   labels()
-  const change = () => {
-    ws.pause()
-    const start = left.valueAsNumber,
-      end = Math.min(right.valueAsNumber, audio.duration)
-    if (!(start >= 0 && end - start >= 0.04)) {
+  const commit = (value) => {
+    apply(value)
+    history.commit(state())
+  }
+  region.on('update', () => {
+    playback.pause()
+    labels()
+  })
+  region.on('update-end', () => commit(state()))
+  function change() {
+    const value = state()
+    // Do not round the opposite edge when editing one of the time fields.
+    if (this === left) value.start = left.valueAsNumber
+    if (this === right) value.end = right.valueAsNumber
+    if (!(value.start >= 0 && value.end <= audio.duration && value.end - value.start >= 0.04)) {
       labels()
+      notice.textContent = 'Choose a range inside the recording at least 0.04 seconds long.'
       return
     }
-    region.setOptions({ start, end })
-    labels()
+    if (!(value.db >= -36 && value.db <= 12)) {
+      gain.value = history.snapshot().value.db
+      notice.textContent = 'Use a volume between −36 and +12 dB.'
+      return
+    }
+    commit(value)
   }
-  left.onchange = right.onchange = change
-  $('[data-all]').onclick = () => {
-    ws.pause()
-    region.setOptions({ start: 0, end: audio.duration })
-    labels()
-  }
-  $('[data-play]').onclick = async () => {
-    if (ws.isPlaying()) return ws.pause()
+  left.onchange = right.onchange = gain.onchange = fade.onchange = change
+  $('[data-all]').onclick = () => commit({ ...state(), start: 0, end: audio.duration })
+  const selection = () => wave(audio, region.start, region.end, gain.valueAsNumber, fade.checked)
+  // Use the exact PCM export for playback so clipping, gain and both fades
+  // sound the same in preview, the downloaded WAV and a Whisper handoff.
+  play.onclick = async () => {
+    if (!playback.paused) return playback.pause()
     try {
-      await ws.play(region.start, region.end)
+      if (!previewURL) {
+        previewURL = URL.createObjectURL(selection())
+        playback.src = previewURL
+      }
+      const time = ws.getCurrentTime()
+      playback.currentTime = time >= region.start && time < region.end ? time - region.start : 0
+      await playback.play()
     } catch (e) {
-      $('[data-notice]').textContent = e.message
+      if (e.name !== 'AbortError') notice.textContent = 'Playback failed. Download the WAV to hear it.'
     }
   }
-  ws.on('play', () => {
-    $('[data-play]').textContent = 'Pause'
+  ws.on('interaction', (time) => {
+    if (!previewURL) return
+    if (time < region.start || time >= region.end) playback.pause()
+    else playback.currentTime = time - region.start
   })
-  ws.on('pause', () => {
-    $('[data-play]').textContent = 'Play selection'
-  })
-  ws.on('timeupdate', (t) => {
-    if (ws.isPlaying() && t >= region.end) ws.pause()
-  })
-  const selection = () => wave(audio, region.start, region.end, gain.valueAsNumber, $('[data-fade]').checked)
+  playback.onplay = () => { play.textContent = 'Pause' }
+  playback.onpause = () => { play.textContent = 'Play selection' }
+  playback.ontimeupdate = () => {
+    if (!signal.aborted && previewURL) ws.setTime(Math.min(region.end, region.start + playback.currentTime))
+  }
+  playback.onended = () => {
+    if (!signal.aborted && previewURL) ws.setTime(region.start)
+  }
   $('[data-export]').onclick = () => {
     try {
-      const file = selection()
-      download(file, 'openfal-selection.wav')
-      $('[data-notice]').textContent =
-        'Downloaded ' + $('output').textContent + ' · ' + audio.sampleRate + ' Hz PCM'
+      download(selection(), 'openfal-selection.wav')
+      notice.textContent = 'Downloaded ' + $('output').textContent + ' · ' + audio.sampleRate + ' Hz PCM'
     } catch (e) {
-      $('[data-notice]').textContent = e.message
+      notice.textContent = e.message
     }
   }
+  selection.snapshot = () => ({
+    blob,
+    history: history.snapshot(),
+    position: ws.getCurrentTime(),
+    rate: audio.sampleRate,
+  })
+  selection.duration = audio.duration
   return selection
 }
