@@ -2,6 +2,8 @@ import { liveQuery } from 'dexie'
 import { html, nothing } from 'lit-html'
 import { safeLog, unresolved } from '../history/submissions.js'
 import { validRequest } from '../history/lifecycle.js'
+import { chargePanel } from './charges.js'
+import { quoted, telemetry } from '../models/charges.js'
 import { tile } from './activity.js'
 import { db, reconcileSubmission, list, when, periodStart, day, usd, exportJSON } from './store.js'
 import './requests.css'
@@ -12,8 +14,8 @@ const duration = (row) =>
   row.ended && !active.includes(row.state) ? ((row.ended - row.at) / 1000).toFixed(2) + 's' : '—'
 const estimate = (row) =>
   row.billable
-    ? row.estimate
-      ? usd.format(row.estimate)
+    ? quoted(row) !== null
+      ? usd.format(quoted(row))
       : 'Unpriced'
     : row.provider === 'fal' && row.recovered
       ? 'Unknown'
@@ -23,6 +25,7 @@ const pageSize = 12
 
 export function requests(ctx) {
   const { signal, paint, root, handle, note } = ctx
+  const billing = chargePanel(ctx, show)
   const filters = { period: '', query: '', provider: '', status: '' }
   let selected = ctx.id,
     rows = [],
@@ -64,7 +67,7 @@ export function requests(ctx) {
   }
   function details(row) {
     const recoverable =
-      ['fal', 'local'].includes(row.provider) &&
+      !row.direct && ['fal', 'local'].includes(row.provider) &&
       row.endpoint !== 'fal-ai/flux-lora-fast-training' &&
       row.external &&
       validRequest(row.endpoint, row.external)
@@ -88,6 +91,7 @@ export function requests(ctx) {
         <dt>Estimate</dt>
         <dd>${estimate(row)}</dd>
       </dl>
+      ${billing(row)}
       ${
         row.input?.prompt
           ? html`<h3>Prompt</h3>
@@ -102,7 +106,7 @@ export function requests(ctx) {
             const id = e.target.elements.requestId.value.trim()
             if (!validRequest(row.endpoint, id)) throw Error('Enter the ID from your provider history.')
             await reconcileSubmission(row.id, id)
-            if (row.endpoint === 'fal-ai/flux-lora-fast-training') location.hash = 'training'
+            if (row.endpoint === 'fal-ai/flux-lora-fast-training') location.hash = 'training/' + id
             else ctx.recover(row.endpoint, id)
           })}>
             <label>Provider request ID<input required name="requestId" maxlength="128" /></label>
@@ -181,8 +185,7 @@ export function requests(ctx) {
     const done = data.filter((row) => row.state === 'completed')
     const timed = done.filter((row) => row.ended >= row.at)
     const total = timed.reduce((sum, row) => sum + row.ended - row.at, 0)
-    const priced = data.filter((row) => row.billable && row.estimate)
-    const unknown = data.filter((row) => ['Unpriced', 'Unknown'].includes(estimate(row))).length
+    const costs = telemetry(data)
     const pages = Math.max(1, Math.ceil(data.length / pageSize))
     page = Math.min(page, pages - 1)
     const visible = data.slice(page * pageSize, (page + 1) * pageSize)
@@ -221,7 +224,7 @@ export function requests(ctx) {
           ${tile('Requests', data.length, 'This browser')}
           ${tile('Completed', done.length, data.filter((r) => r.state === 'failed').length + ' failed')}
           ${tile('Mean time', timed.length ? (total / timed.length / 1000).toFixed(2) + 's' : '—', 'Completed runs')}
-          ${tile('Estimated spend', usd.format(priced.reduce((sum, r) => sum + r.estimate, 0)), unknown + ' unpriced · manual rates')}
+          ${tile('Estimated spend', costs.estimated === null ? '—' : usd.format(costs.estimated), costs.count - costs.priced + ' unpriced · quotes and reserves')}
         </div>
         <div class="or-filters">
           <input

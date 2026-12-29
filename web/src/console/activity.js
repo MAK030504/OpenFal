@@ -1,3 +1,5 @@
+import { telemetry } from '../models/charges.js'
+import { chargePanel } from './charges.js'
 import { unresolved } from '../history/submissions.js'
 import { liveQuery } from 'dexie'
 import { html } from 'lit-html'
@@ -7,7 +9,6 @@ const seconds = (ms) => ms == null ? '—' : (ms / 1000).toFixed(3) + 's'
 const latency = (r) => seconds(r.ended == null ? null : r.ended - r.at)
 export const tile = (title, value, detail = '') =>
   html`<div class="oc-stat"><small>${title}</small><b>${value}</b><small>${detail}</small></div>`
-const estimates = (rows) => rows.filter((r) => r.billable).reduce((sum, r) => sum + r.estimate, 0)
 export async function activity(ctx) {
   const { view, paint, handle, signal } = ctx
   let generation = 0,
@@ -21,6 +22,7 @@ export async function activity(ctx) {
     term = '',
     filter = '',
     chart
+  const billing = chargePanel(ctx, () => show())
   const load = handle(async () => {
     if (!ctx.runner.status) return ctx.runner.open()
     const snapshot = await ctx.runner.control({ action: 'summary' })
@@ -45,7 +47,7 @@ export async function activity(ctx) {
         [r.provider, r.endpoint, r.id, r.external].join(' ').toLowerCase().includes(term.toLowerCase()),
     )
     const dashboard = view !== 'requests'
-    const n = data.filter((r) => r.billable && !r.estimate).length
+    const costs = telemetry(data)
     const stats = metrics(data)
     const download = () => fleet
       ? exportJSON({ from, runner, endpoint, state: filter, search: term, hourlyUSD: rate, stats, requests: data }, 'openfal-fleet')
@@ -99,7 +101,10 @@ export async function activity(ctx) {
           ${tile('Errors', stats.errors, stats.errorRate == null ? 'No completions or errors' : (stats.errorRate * 100).toFixed(1) + '% of completions and errors')}
           ${tile('Latency · p90', seconds(stats.p90Ms), 'Median ' + seconds(stats.p50Ms) + ' · mean ' + seconds(stats.meanMs))}
           ${fleet ? tile('Queue wait · p90', seconds(stats.waitP90Ms), seconds(stats.executionMs) + ' total execution') : ''}
-          ${fleet ? tile('Estimated spend', rate == null ? '—' : usd.format(stats.estimatedUSD), rate == null ? 'Enter an hourly rate' : usd.format(rate) + ' per hour') : tile('Estimated spend', usd.format(estimates(data)), n + ' unpriced · manual rates')}
+          ${fleet ? tile('Estimated spend', rate == null ? '—' : usd.format(stats.estimatedUSD), rate == null ? 'Enter an hourly rate' : usd.format(rate) + ' per hour') : tile('Estimated spend', costs.estimated === null ? '—' : usd.format(costs.estimated), costs.count - costs.priced + ' unpriced · quotes and reserves')}
+          ${fleet ? '' : tile('Confirmed charges', costs.total === null ? '—' : usd.format(costs.total),
+            !costs.count ? 'No paid activity' : !costs.charged ? 'No billing records' :
+              costs.charged < costs.count ? 'Partial · ' + costs.charged + ' of ' + costs.count : 'All paid requests')}
         </div>
         ${
           dashboard
@@ -184,10 +189,11 @@ export async function activity(ctx) {
                 </div>
                 ${fleet ? html`<p>${fleet.jobs.find((job) => job.id === focus.id)?.error}</p>
                   <a href=${'#local/' + focus.id}>Inspect in local queue →</a>` : ''}
+                ${fleet ? '' : billing(focus)}
                 <pre>${JSON.stringify(focus, null, 2)}</pre>
                 <div class="oc-actions">
                   ${focus.input ? html`<button @click=${() => ctx.prefill({ ...focus.input, provider: focus.provider })}>Open in Playground</button>` : ''}
-                  ${focus.external ? html`<button @click=${() => ctx.recover(focus.endpoint, focus.external)}>Recover in Queue</button>` : ''}
+                  ${focus.external && !focus.direct ? html`<button @click=${() => ctx.recover(focus.endpoint, focus.external)}>Recover in Queue</button>` : ''}
                   ${focus.asset ? html`<a href=${'#assets/' + focus.asset}>View asset →</a>` : ''}
                   ${fleet ? '' : html`<a href=${'#requests/' + focus.id}>View full request →</a>`}
                   ${fleet || unresolved(focus) ? '' : html`<button

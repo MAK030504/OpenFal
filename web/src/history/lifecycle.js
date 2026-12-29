@@ -23,7 +23,7 @@ export function requestPage(rows, active, { term = '', state = '', page = 0, lim
   const find = term.trim().toLowerCase()
   const filtered = rows.filter(
     (r) =>
-      ['fal', 'local'].includes(r.provider) &&
+      !r.direct && ['fal', 'local'].includes(r.provider) &&
       r.endpoint !== 'fal-ai/flux-lora-fast-training' &&
       r.external &&
       validRequest(r.endpoint, r.external) &&

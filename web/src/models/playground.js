@@ -111,7 +111,7 @@ export function addEstimate({ runner, endpoint, form, getInput }) {
                 style: 'currency',
                 currency: 'USD',
                 maximumFractionDigits: 6,
-              }).format(price)
+              }).format(price) + ' · fal · ' + new Date().toLocaleString()
     } catch (e) {
       if (ticket === version) message = e.message
     } finally {

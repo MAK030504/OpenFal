@@ -1,4 +1,6 @@
 import Dexie from 'dexie'
+import { validPrice } from '../sandbox/engine.js'
+import { outputCount } from '../models/charges.js'
 import { addEvent, validRequest } from '../history/lifecycle.js'
 import { admit, recoveryState, submissionKey } from '../history/submissions.js'
 
@@ -77,7 +79,8 @@ export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
   return id
 }
 export function createRecorder(client, landscape) {
-  async function job(provider, endpoint, input, fn) {
+  const quotes = new Map()
+  async function job(provider, endpoint, input, fn, direct = false) {
     const id = crypto.randomUUID(),
       at = Date.now()
     const billable = !['browser', 'comfyui', 'editor'].includes(provider)
@@ -93,7 +96,12 @@ export function createRecorder(client, landscape) {
       state: 'running',
       events: [{ at, state: 'running' }],
     }
-    if (billable) row.submission = await submissionKey(provider, endpoint, input)
+    if (billable) {
+      row.submission = await submissionKey(provider, endpoint, input)
+      const quote = quotes.get(row.submission)
+      if (quote && quote.connection === client.status && at - quote.at < 15 * 60000)
+        row.quote = { at: quote.at, total: quote.total }
+    }
     if (endpoint === 'fal-ai/flux-lora-fast-training')
       row.training = { trigger: input.trigger, steps: input.steps }
     if (!billable || endpoint === provider)
@@ -122,7 +130,7 @@ export function createRecorder(client, landscape) {
     let result
     try {
       result = await fn()
-      if (billable && !result?.image && !validRequest(endpoint, result?.request_id || ''))
+      if (billable && !direct && !result?.image && !validRequest(endpoint, result?.request_id || ''))
         throw Error('Missing provider request ID.')
     } catch (e) {
       await db.runs
@@ -137,8 +145,9 @@ export function createRecorder(client, landscape) {
       throw e
     }
     const patch = {
-      state: result.request_id ? 'queued' : 'completed',
-      external: result.request_id,
+      state: !direct && result.request_id ? 'queued' : 'completed',
+      external: direct ? result.requestId : result.request_id,
+      ...(direct && { direct: true, outputs: outputCount(result.data) }),
       ended: Date.now(),
     }
     if (result.image) {
@@ -187,7 +196,18 @@ export function createRecorder(client, landscape) {
     upscale: client.upscale,
     setupUpscaler: client.setupUpscaler,
     checkComfy: client.checkComfy,
-    estimate: client.estimate,
+    async estimate(body) {
+      const key = await submissionKey('fal', body.endpoint, body.input)
+      quotes.delete(key)
+      const connection = client.status
+      const response = await client.estimate(body)
+      const total = validPrice(response)
+      if (total !== null) {
+        if (quotes.size >= 50) quotes.delete(quotes.keys().next().value)
+        quotes.set(key, { at: Date.now(), total, connection })
+      }
+      return response
+    },
     platform: client.platform,
     assetLinks: client.assetLinks,
     workflows: client.workflows,
@@ -209,7 +229,7 @@ export function createRecorder(client, landscape) {
     },
     generate: (body, signal) => job(body.provider, body.provider, body, () => client.generate(body, signal)),
     async inference(body, signal) {
-      if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal))
+      if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal), true)
       if (body.action === 'submit') return job('fal', body.endpoint, body.input, () => client.inference(body))
       const res = await client.inference(body)
       const state =
@@ -223,6 +243,7 @@ export function createRecorder(client, landscape) {
           .filter((r) => r.external === body.requestId && r.endpoint === body.endpoint)
           .modify((r) => {
             addEvent(r, state)
+            if (body.action === 'result') r.outputs = outputCount(res.data)
           })
           .catch(() => {})
       return res
