@@ -8,7 +8,7 @@
     {
       "source": "docs/real-runs/subjects/portrait.jpg",
       "fixture": "docs/real-runs/subjects/portrait.png",
-      "seconds": 1.96,
+      "seconds": 1.32,
       "width": 1000,
       "height": 1250,
       "removed": 649322,
@@ -18,33 +18,33 @@
     },
     {
       "source": "web/public/studio-art/product-shot.jpg",
-      "seconds": 1.39,
-      "width": 600,
-      "height": 640,
-      "removed": 314500,
-      "solid": 55170,
-      "edge": 14330,
-      "sha256": "26d136712a42a6127926954cb84b6367bf9b54cb345a267f7816c4a9969a93ff"
+      "seconds": 1.33,
+      "width": 750,
+      "height": 800,
+      "removed": 396722,
+      "solid": 164951,
+      "edge": 38327,
+      "sha256": "82b27132d64b6135e9961c49645016f74d28e371fe332eea906989052d158c9f"
     },
     {
       "source": "web/public/studio-art/figurine.jpg",
-      "seconds": 1.38,
-      "width": 600,
-      "height": 640,
-      "removed": 366824,
-      "solid": 11402,
-      "edge": 5774,
-      "sha256": "b86f84051cc7ae4ebc252f144d1015f4c6bf09c0011302d43cf8f82051db696c"
+      "seconds": 1.32,
+      "width": 750,
+      "height": 800,
+      "removed": 446192,
+      "solid": 135144,
+      "edge": 18664,
+      "sha256": "72e83286fd08e42601971284d5aec576d0988c520e79cfcde629849651c07d59"
     },
     {
       "source": "web/public/studio-art/headshot.jpg",
-      "seconds": 1.36,
-      "width": 600,
-      "height": 640,
-      "removed": 218685,
-      "solid": 156973,
-      "edge": 8342,
-      "sha256": "26d86e6d3e6f21cb356b478c902039a45bc8ed15baa70881e2ded473978473e0"
+      "seconds": 1.32,
+      "width": 750,
+      "height": 800,
+      "removed": 251211,
+      "solid": 326201,
+      "edge": 22588,
+      "sha256": "9e99474fa220f4bce76894ffe4e1c2ec768c4b12369efb4acb54a655fd8b6d46"
     }
   ]
 }

@@ -4,6 +4,10 @@
 
 [Changes since 1.0.0](https://github.com/imagine-art/OpenFal/compare/v1.0.0...main)
 
+### New pictures
+
+Every catalog cover, tool example and README picture is new. We made them with ImagineArt from our own prompts, which are in [the record](docs/studio-art.json). The background remover, resizer, extender and upscaler examples were made by the tools themselves.
+
 ## [1.0.0](https://github.com/imagine-art/OpenFal/releases/tag/v1.0.0) · 29 December 2026
 
 The first stable release. OpenFal is free and open source under Apache 2.0.

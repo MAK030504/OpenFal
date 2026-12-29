@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.webp">
-    <img src="docs/brand/banner-light.webp" alt="OpenFal" width="100%">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/brand/hero.jpg">
+    <img src="docs/brand/hero.webp" width="100%" alt="OpenFal. Aerial view of a black beach where thousands of printed photos form a giant blue macaw, with crew in yellow raincoats and waves running up the sand.">
   </picture>
 </h1>
 
@@ -20,7 +20,7 @@
 
 </div>
 
-[![Landscape Studio with a sunset prompt, aspect ratio, seed and mountain lake preview](docs/screens/preview/playground-browser-1440.jpg)](https://imagine-art.github.io/OpenFal/#playground/browser)
+[![Model catalog with a paper zebra crossing a street on the main banner, a search box and new picture and video models below](docs/screens/preview/explore-1440.jpg)](https://imagine-art.github.io/OpenFal/#explore)
 
 ## What you can make
 
@@ -31,6 +31,12 @@
 | [![An image turned into a relief in the 3D viewer](docs/screens/preview/mesh-1440.jpg)](https://imagine-art.github.io/OpenFal/#mesh) <br> Give a picture depth and export a GLB. | [![Connected landscape and caption nodes in Workflows](docs/screens/preview/workflows-clip-1440.jpg)](https://imagine-art.github.io/OpenFal/#workflows/clip) <br> Pair a scene with text and render a short clip. |
 
 [Browse the screen gallery](https://imagine-art.github.io/OpenFal/screen-guide/) · [Offline screen guide](docs/screen-guide.md) · [Open a sample project](examples/)
+
+## Made with ImagineArt
+
+![Picture wall with a knitted orange car, a jacket made of orange slices, a purple velvet stage with a small white dog, a city built from brown sugar, a giant cherry, a horse made of leaves, a marble head with flowers, spice dunes with brass camels, a porcelain astronaut, six dancers in rainbow colours and tulips in a matchbox](docs/brand/gallery.webp)
+
+We made these pictures with [ImagineArt](https://www.imagine.art/) from our own prompts. They are the covers and samples in the app. [Read every prompt](docs/studio-art.json).
 
 ## Where to run
 

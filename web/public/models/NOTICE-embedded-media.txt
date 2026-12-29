@@ -95,8 +95,9 @@ https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter
 Bundled examples and data
 
 The OpenFal marks and studio illustrations are project artwork. The app uses
-the local renders for catalog covers and photo edits. The source checkout
-lists scenes and camera settings in docs/studio-art.json. The transparent
+the illustrations for catalog covers and photo edits. We made them with
+ImagineArt from our own prompts. The source checkout lists each model,
+prompt and checksum in docs/studio-art.json. The transparent
 examples use the U²-Net small model listed in ../third-party-notices.txt.
 The cutout run records are in docs/real-runs/subjects/verified.json.
 The search index contains model metadata from https://api.fal.ai/v1/models.

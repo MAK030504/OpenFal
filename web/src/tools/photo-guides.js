@@ -8,14 +8,14 @@ export const guides = {
       [
         'after-hours',
         'Resolution',
-        'Compare an enlarged night scene',
-        'Move the divider across the buildings. The browser model enlarged this 180 × 192 picture to 540 × 576. Compare the fine lines along the roof.',
+        'Compare an enlarged close-up',
+        'Move the divider across the knitted car. The browser model enlarged this 180 × 192 picture to 540 × 576. Compare the stitches along the door.',
       ],
       [
         'studio-arc',
         'Contrast',
         'Check the bright outlines',
-        'A thin rim against a dark surface makes a useful test. Compare both sides at the same scale and watch for rough edges or pale halos.',
+        'A glossy highlight on a dark shape makes a useful test. Compare both sides at the same scale and watch for rough edges or pale halos.',
       ],
       [
         'headshot',
@@ -55,8 +55,8 @@ export const guides = {
       [
         'product-shot',
         'Products',
-        'Photograph a bottle once',
-        'Slide across the product to see the tabletop and wall disappear. Put the transparent PNG on a different color for each product page.',
+        'Photograph a shoe once',
+        'Slide across the product to see the backdrop and block disappear. Put the transparent PNG on a different color for each product page.',
       ],
       [
         'headshot',
@@ -74,7 +74,7 @@ export const guides = {
         'product-shot',
         'Reusing a cutout',
         'Try a different background',
-        'Compare the same transparent bottle over two colors. Save the cutout to Assets to reuse it in a new design.',
+        'Compare the same transparent shoe over two colors. Save the cutout to Assets to reuse it in a new design.',
         'backdrop',
       ],
     ],

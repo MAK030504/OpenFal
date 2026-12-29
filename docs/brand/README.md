@@ -6,6 +6,6 @@
 | :--- | :--- |
 | `mark.svg` / `mark.png` | Square app icon (`256×256` SVG / `512×512` PNG) |
 | `logo-on-light.svg` / `logo-on-dark.svg` | Outlined dual-theme wordmarks |
-| `banner-light.webp` / `banner-dark.webp` | README banners made from the Landscape Studio preview |
-| `how-it-works.webp` | 3-step visual overview |
+| `hero.webp` / `hero.jpg` | Animated README header, and the still for people who turn motion off |
+| `gallery.webp` | Picture wall for the README, 1800 px wide |
 | `social-preview.png` | `1280×640` GitHub Social Preview |

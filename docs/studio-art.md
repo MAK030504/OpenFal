@@ -1,7 +1,7 @@
 # Catalog illustrations
 
-OpenFal pairs the endpoint directory with 46 original studio illustrations, bundled locally for offline browsing. These are illustrations of the catalog, separate from a model’s output or example inputs. A submitted job replaces the illustration with its own result.
+OpenFal pairs the endpoint directory with 46 pictures of our own, bundled locally for offline browsing. They illustrate the catalog. They are not a model's output or example inputs, and a submitted job replaces the picture with its own result.
 
-The images were rendered by our [browser studio scene renderer](https://github.com/imagine-art/OpenHiggsfield/blob/39432a2/browser-studio/scripts/render-previews.mjs). The [manifest](studio-art.json) retains scene settings, camera poses, dimensions and file hashes. The [art selector](../web/src/models/art.js) maps each ID to the same illustration in the downloaded index and live results. Refreshing the catalog ignores external thumbnails.
+We wrote the prompts and made the pictures with [ImagineArt](https://www.imagine.art/) through its API on 29 December 2026. The objects and people in them do not exist. The [manifest](studio-art.json) keeps the model, the full prompt, the size and the checksum of each file. The [art selector](../web/src/models/art.js) maps each ID to the same picture in the downloaded index and live results. Refreshing the catalog ignores external thumbnails.
 
-Run `node --test tests/catalog-art.unit.mjs` to check every image against its original hash, check every endpoint and exercise a snapshot refresh.
+Run `node --test tests/catalog-art.unit.mjs` to check every picture against its checksum, check every endpoint and exercise a snapshot refresh.

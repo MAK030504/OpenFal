@@ -33,7 +33,7 @@ try {
   await page.goto(app.url + '#tools/background-remover')
   const work = page.locator('.ft-work')
   const note = work.getByRole('status')
-  await work.locator('select[name=subject]').selectOption('auto')
+  assert.equal(await work.locator('select[name=subject]').inputValue(), 'auto')
   for (const name of ['portrait', 'product-shot', 'figurine', 'headshot']) {
     const source = (name === 'portrait' ? target : 'web/public/studio-art/') + name + '.jpg'
     const fixture = name === 'portrait' ? target + name + '.png' : undefined
