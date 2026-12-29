@@ -218,3 +218,23 @@
     margin-top: 4px;
   }
 }
+#detail .am-draft {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#detail .am-draft input {
+  width: auto;
+  margin: 0;
+}
+#detail .am-local select {
+  max-width: 100%;
+}
+.am-local > a {
+  display: inline-block;
+  margin: 8px;
+}
+.am-url code {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}

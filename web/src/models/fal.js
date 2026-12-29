@@ -194,7 +194,7 @@ function snippets(id, body, lang) {
     )
   if (lang === 'cURL')
     return (
-      'curl https://queue.fal.run/' +
+      'curl --fail-with-body https://queue.fal.run/' +
       id +
       ' -H "Authorization: Key $FAL_KEY" -H "Content-Type: application/json" --data-binary @- <<\'OPENFAL\'\n' +
       json +
