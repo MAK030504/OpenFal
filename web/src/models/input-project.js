@@ -46,6 +46,7 @@ export function inputProject({ id, form, read, restore, remember = () => {}, pan
   const action = (fn) => async () => {
     try {
       ready?.()
+      if (form.querySelector('.attachment[aria-busy]')) throw Error('Wait for the file to finish loading.')
       await fn()
     } catch (e) {
       note.textContent = 'Could not finish. ' + e.message
