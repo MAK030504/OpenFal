@@ -1,0 +1,547 @@
+{
+  "fal-ai/flux/schnell": {
+    "category": "text-to-image",
+    "description": "Create a picture from a short description. Start with a scene, then set the framing and detail.",
+    "license": "commercial",
+    "input": {
+      "required": [
+        "prompt"
+      ],
+      "type": "object",
+      "properties": {
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_format": {
+          "enum": [
+            "jpeg",
+            "png"
+          ],
+          "default": "jpeg",
+          "type": "string"
+        },
+        "sync_mode": {
+          "default": false,
+          "type": "boolean"
+        },
+        "acceleration": {
+          "enum": [
+            "none",
+            "regular",
+            "high"
+          ],
+          "default": "none",
+          "type": "string"
+        },
+        "image_size": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "maximum": 14142,
+                  "default": 512,
+                  "type": "integer"
+                },
+                "width": {
+                  "maximum": 14142,
+                  "default": 512,
+                  "type": "integer"
+                }
+              }
+            },
+            {
+              "enum": [
+                "square_hd",
+                "square",
+                "portrait_4_3",
+                "portrait_16_9",
+                "landscape_4_3",
+                "landscape_16_9"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "landscape_4_3"
+        },
+        "num_images": {
+          "maximum": 4,
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "guidance_scale": {
+          "maximum": 20,
+          "default": 3.5,
+          "minimum": 1,
+          "type": "number"
+        },
+        "num_inference_steps": {
+          "maximum": 12,
+          "default": 4,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "enable_safety_checker": {
+          "default": true,
+          "type": "boolean"
+        },
+        "prompt": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "required": [
+        "images",
+        "timings",
+        "seed",
+        "has_nsfw_concepts",
+        "prompt"
+      ],
+      "type": "object",
+      "properties": {
+        "has_nsfw_concepts": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "images": {
+          "items": {
+            "required": [
+              "url",
+              "width",
+              "height"
+            ],
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": "image/jpeg"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              }
+            }
+          },
+          "type": "array"
+        },
+        "timings": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "prompt": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "fal-ai/flux-pro/kontext": {
+    "category": "image-to-image",
+    "description": "Choose a picture and describe what you want to change.",
+    "license": "commercial",
+    "input": {
+      "required": [
+        "prompt",
+        "image_url"
+      ],
+      "properties": {
+        "output_format": {
+          "default": "jpeg",
+          "enum": [
+            "jpeg",
+            "png"
+          ],
+          "type": "string"
+        },
+        "num_images": {
+          "minimum": 1,
+          "maximum": 4,
+          "default": 1,
+          "type": "integer"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "aspect_ratio": {
+          "anyOf": [
+            {
+              "enum": [
+                "21:9",
+                "16:9",
+                "4:3",
+                "3:2",
+                "1:1",
+                "2:3",
+                "3:4",
+                "9:16",
+                "9:21"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "enhance_prompt": {
+          "default": false,
+          "type": "boolean"
+        },
+        "safety_tolerance": {
+          "default": "2",
+          "enum": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6"
+          ],
+          "type": "string"
+        },
+        "sync_mode": {
+          "default": false,
+          "type": "boolean"
+        },
+        "image_url": {
+          "type": "string",
+          "minLength": 1
+        },
+        "guidance_scale": {
+          "minimum": 1,
+          "maximum": 20,
+          "default": 3.5,
+          "type": "number"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "required": [
+        "images",
+        "timings",
+        "seed",
+        "has_nsfw_concepts",
+        "prompt"
+      ],
+      "properties": {
+        "images": {
+          "items": {
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "height": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "width": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "file_name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "file_size": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "url": {
+                "type": "string"
+              },
+              "content_type": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "has_nsfw_concepts": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "timings": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "fal-ai/wan/v2.2-5b/image-to-video": {
+    "category": "image-to-video",
+    "description": "Animate a still picture. Describe how the scene and camera should move.",
+    "license": "commercial",
+    "input": {
+      "required": [
+        "prompt",
+        "image_url"
+      ],
+      "properties": {
+        "enable_output_safety_checker": {
+          "default": false,
+          "type": "boolean"
+        },
+        "guidance_scale": {
+          "default": 3.5,
+          "maximum": 10,
+          "minimum": 1,
+          "type": "number"
+        },
+        "num_interpolated_frames": {
+          "default": 0,
+          "maximum": 4,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "resolution": {
+          "default": "720p",
+          "enum": [
+            "580p",
+            "720p"
+          ],
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "shift": {
+          "default": 5,
+          "maximum": 10,
+          "minimum": 1,
+          "type": "number"
+        },
+        "num_inference_steps": {
+          "default": 40,
+          "maximum": 50,
+          "minimum": 2,
+          "type": "integer"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "video_write_mode": {
+          "default": "balanced",
+          "enum": [
+            "fast",
+            "balanced",
+            "small"
+          ],
+          "type": "string"
+        },
+        "negative_prompt": {
+          "default": "",
+          "type": "string"
+        },
+        "image_url": {
+          "type": "string"
+        },
+        "aspect_ratio": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "16:9",
+            "9:16",
+            "1:1"
+          ],
+          "type": "string"
+        },
+        "frames_per_second": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 4
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 24
+        },
+        "num_frames": {
+          "minimum": 17,
+          "type": "integer",
+          "maximum": 161,
+          "default": 81
+        },
+        "interpolator_model": {
+          "default": "film",
+          "enum": [
+            "none",
+            "film",
+            "rife"
+          ],
+          "type": "string"
+        },
+        "video_quality": {
+          "default": "high",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "maximum"
+          ],
+          "type": "string"
+        },
+        "adjust_fps_for_interpolation": {
+          "default": true,
+          "type": "boolean"
+        },
+        "enable_safety_checker": {
+          "default": false,
+          "type": "boolean"
+        },
+        "enable_prompt_expansion": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "output": {
+      "required": [
+        "video",
+        "seed"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer"
+        },
+        "video": {
+          "required": [
+            "url"
+          ],
+          "properties": {
+            "content_type": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "file_name": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "url": {
+              "type": "string"
+            },
+            "file_size": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "prompt": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  }
+}

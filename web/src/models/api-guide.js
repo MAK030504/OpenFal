@@ -1,3 +1,4 @@
+import { rate } from './rate.js'
 import { html, render, nothing } from 'lit-html'
 import { download } from '../console/store.js'
 import './api-guide.css'
@@ -189,7 +190,7 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
           <article>
             <section class="am-first" tabindex="-1" data-step="start">
               <div>
-                <small>${model.category || 'Model API'}</small>
+                <small>${rate(id) || model.category || 'Model API'}</small>
                 <h2>${title || id}</h2>
                 <p>
                   ${model.description || 'Inspect the request schema, then try it with your own account.'}
@@ -204,7 +205,7 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
                     llms.txt ↓
                   </button>
                   <a href=${route}>Playground ↗</a>
-                  <a href="#connectors">MCP ↗</a>
+                  <a href=${'#detail/' + encodeURIComponent(id) + '/mcp'}>MCP ↗</a>
                 </div>
               </div>
               <div>
@@ -228,6 +229,7 @@ export function mountApiGuide(host, { id, title, model, reference, info }) {
             <section data-step="price" tabindex="-1" class="am-price">
               <h3>Pricing</h3>
               <div>
+                ${rate(id) ? html`<strong>${rate(id)}</strong><br />` : nothing}
                 <a href=${route}>Estimate the cost of your inputs in Playground ↗</a>
                 <p>Quotes require a paired fal key. The provider sets the final price.</p>
               </div>

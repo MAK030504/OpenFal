@@ -1,3 +1,4 @@
+import { rate } from './rate.js'
 import { isArtwork } from './art.js'
 import { html, render, nothing } from 'lit-html'
 import { validPrice } from '../sandbox/engine.js'
@@ -17,7 +18,7 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
   const overview = document.createElement('section')
   overview.className = 'pg-overview'
   const sample = right.querySelector('#remoteOutput')
-  const cover = model.image || same?.image
+  const cover = endpoint === 'fal-ai/flux/schnell' ? './studio-art/seamless.jpg' : model.image || same?.image
   if (isArtwork(cover)) {
     // Do not leave a Lit render root in the result node. Jobs replace its children.
     const box = document.createElement('figure')
@@ -81,7 +82,7 @@ export function addEstimate({ runner, endpoint, form, getInput }) {
     version = 0
   const update = () =>
     render(
-      html`<span aria-live="polite">${message || 'Provider fees apply.'}</span>
+      html`<span aria-live="polite">${message || rate(endpoint) || 'Provider fees apply.'}</span>
         <button type="button" ?disabled=${pending} @click=${quote}>
           ${pending ? 'Checking…' : 'Estimate cost'}
         </button>`,

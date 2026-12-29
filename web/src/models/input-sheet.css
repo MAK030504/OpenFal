@@ -1,0 +1,295 @@
+#detail .model-grip,
+#detail .detail-back {
+  display: none;
+}
+#detail .model-fields {
+  display: contents;
+}
+#detail .model-compare {
+  display: block;
+  margin: 7px auto 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 18px;
+  color: #424245;
+  text-decoration: none;
+}
+#detail .model-compare:hover {
+  text-decoration: underline;
+}
+#detail .remoteForm > small {
+  display: none;
+}
+#detail .remoteForm .pg-price {
+  margin-bottom: 0;
+}
+#detail .remoteForm .actions {
+  padding-bottom: 4px;
+}
+#detail .retiring,
+#detail .field-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 10px 0 6px;
+  border-radius: 6px;
+  background: #fff1d9;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  color: #582e00;
+}
+#detail .retiring a,
+#detail .field-status a {
+  margin-left: auto;
+  color: inherit;
+}
+#detail .field-status {
+  background: #eef3fc;
+  color: #263654;
+}
+#detail .endpoint select {
+  font-size: 13px;
+}
+#detail .tabs .button {
+  margin-left: auto;
+}
+#detail .tabs .button + .button,
+#detail .tabs .pg-toggle {
+  margin-left: 0;
+}
+body #detail .tabs {
+  border-bottom: 1px solid #ddd;
+}
+#detail > p {
+  display: none;
+}
+@media (min-width: 981px) {
+  body #detail #remoteBody.workspace {
+    grid-template-columns: 448px minmax(0, 1fr);
+  }
+  #detail #remoteBody.workspace .remoteForm {
+    align-self: start;
+  }
+  body #detail #remoteBody.workspace.focus-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #detail #remoteBody.workspace .remoteResult {
+    min-width: 0;
+  }
+}
+@media (max-width: 730px) {
+  body #detail .detail-back {
+    display: inline-flex;
+    padding: 7px;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+  }
+  body #detail .endpoint {
+    gap: 6px;
+    align-items: center;
+  }
+  body #detail:not(.show-more) .endpoint h1 {
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 1px 8px;
+    line-height: 36px;
+    font-size: 14px;
+  }
+  body #detail .endpoint h1 svg {
+    width: 22px;
+    height: 22px;
+    vertical-align: middle;
+    padding: 3px;
+    margin: 0 6px 0 0;
+  }
+  body #detail:not(.show-more) .endpoint > button[aria-pressed] {
+    display: none;
+  }
+  body #detail:not(.show-more) > p {
+    display: none;
+  }
+  body #detail.show-more .endpoint {
+    flex-wrap: wrap;
+  }
+  body #detail.show-more .endpoint h1 {
+    max-width: calc(100% - 92px);
+    line-height: 23px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+  body #detail #remoteBody.workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: #f5f5f5;
+    padding: 16px 16px 320px;
+    margin: 8px -16px 0;
+  }
+  body #detail .workspace .remoteResult {
+    margin: 0;
+    background: white;
+    border: 1px solid #dedede;
+    border-radius: 6px;
+    padding: 0 16px 14px;
+    width: 100%;
+    min-width: 0;
+  }
+  #detail .remoteResult > .line {
+    align-items: center;
+    background: #f7f7f7;
+    border-bottom: 1px solid #ddd;
+    margin: 0 -16px;
+    padding: 8px 14px;
+    min-height: 48px;
+  }
+  body #detail .workspace .remoteResult .pg-sample {
+    margin: 16px 0 0;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  body #detail .workspace #remoteOutput {
+    min-height: 200px;
+  }
+  body #detail #remoteBody .remoteForm {
+    position: fixed;
+    inset: auto 0 0;
+    height: min(288px, 50dvh);
+    min-height: min(218px, 90dvh);
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    z-index: 6;
+    padding: 0 16px max(6px, env(safe-area-inset-bottom));
+    margin: 0;
+    background: #fff;
+    border: 0;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -5px 24px #0002;
+  }
+  body #detail #remoteBody.inputs-open .remoteForm {
+    height: min(79dvh, 760px);
+  }
+  body #detail .model-grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: none;
+    border: 0;
+    height: 28px;
+    font-size: 12px;
+    padding: 0;
+  }
+  #detail .model-grip::before {
+    content: '';
+    background: #ccc;
+    width: 40px;
+    height: 4px;
+    border-radius: 8px;
+  }
+  body #detail .model-fields {
+    display: block;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 5px;
+  }
+  body #detail .model-fields > .line {
+    align-items: center;
+    padding-bottom: 6px;
+  }
+  body #detail .workspace:not(.inputs-open) .model-fields > .line {
+    display: none;
+  }
+  body #detail .model-fields #fields label {
+    margin: 2px 0 12px;
+  }
+  body #detail .model-fields #fields label textarea {
+    font-size: 16px;
+    height: 96px;
+    margin-top: 6px;
+  }
+  body #detail .model-fields #fields label textarea.attachment-value {
+    height: 54px;
+  }
+  body #detail .remoteForm .pg-price {
+    margin: 0 -16px;
+    padding: 4px 16px;
+    font-size: 11px;
+    flex: none;
+  }
+  body #detail .remoteForm .actions {
+    padding: 4px 16px 0;
+    flex: none;
+  }
+  body #detail .remoteForm .actions button {
+    height: 34px;
+  }
+  body #detail .remoteForm .primary {
+    flex: 1;
+  }
+  body #detail .remoteForm [role='alert'] {
+    max-height: 52px;
+    overflow: auto;
+    margin: 4px 0;
+    font-size: 13px;
+  }
+  body #detail .remoteForm .model-compare {
+    margin-top: 3px;
+  }
+  #detail .workspace :is(.remoteResult, .pg-overview) :is(button, a) {
+    scroll-margin-bottom: min(310px, 50vh);
+  }
+  body #detail #remoteOutput :is(img, video) {
+    max-width: 100%;
+  }
+}
+@media (min-width: 731px) {
+  body #detail .endpoint a.detail-back {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  body #detail:not(.show-more) .endpoint a.detail-back {
+    display: inline-flex;
+  }
+  body #detail .endpoint {
+    margin-top: 0;
+  }
+  body #detail .endpoint .model-more {
+    margin-left: 0;
+  }
+  body #detail #remoteBody:not(.inputs-open) #fields > :is(label:not(:first-child), details),
+  body #detail #remoteBody:not(.inputs-open) #fields > label:not(:first-child) ~ .attachment {
+    display: none;
+  }
+  body #detail #remoteBody:not(.inputs-open) #fields > label:first-child .attachment-value {
+    margin-top: 4px;
+    height: 34px;
+    line-height: 16px;
+  }
+  body #detail #remoteBody:not(.inputs-open) #fields > label:has(.attachment-value) {
+    margin-bottom: 4px;
+  }
+  body #detail #remoteBody:not(.inputs-open) #fields > .attachment {
+    padding: 6px 8px;
+    margin: 0;
+  }
+  body #detail #remoteBody:not(.inputs-open) .attachment-bar span {
+    display: none;
+  }
+  body #detail .endpoint h1 svg {
+    display: none;
+  }
+  body #detail .retiring {
+    margin: 8px 0 0;
+    padding: 8px 12px;
+  }
+}

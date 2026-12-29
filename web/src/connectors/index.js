@@ -3,8 +3,8 @@ import { download } from '../console/store.js'
 import './style.css'
 
 const docs = 'https://fal.ai/docs/documentation/setting-up/mcp'
-const relay = 'https://mcp.fal.ai/mcp-relay'
-const clients = [
+export const relay = 'https://mcp.fal.ai/mcp-relay'
+export const clients = [
   ['OpenFal', '#mcp'],
   ['ChatGPT', 'https://chatgpt.com/plugins/fal'],
   [

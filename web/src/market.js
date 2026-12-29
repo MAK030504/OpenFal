@@ -1,5 +1,6 @@
-import { createElement, Menu, X, Search, Copy, FileJson, ChevronDown, Ellipsis, Box } from 'lucide'
+import { createElement, Menu, X, Search, Copy, FileJson, ArrowLeft, ChevronDown, Ellipsis, Box } from 'lucide'
 import './market.css'
+import { inputSheet } from './models/input-sheet.js'
 
 function navigation(header) {
   const nav = header.querySelector('nav')
@@ -67,6 +68,12 @@ function enhanceDetail(root) {
   const name = document.createElement('strong')
   name.textContent = model.join('/')
   title.replaceChildren(createElement(Box), provider + '/', name)
+  const back = document.createElement('a')
+  back.className = 'button detail-back'
+  back.href = '#models'
+  back.setAttribute('aria-label', 'All models')
+  back.append(createElement(ArrowLeft))
+  title.before(back)
   const copy = root.querySelector('#endpointCopy')
   copy.setAttribute('aria-label', 'Copy endpoint')
   copy.replaceChildren(createElement(Copy))
@@ -78,7 +85,7 @@ function enhanceDetail(root) {
     root.classList.toggle('show-more', show)
     more.setAttribute('aria-expanded', String(show))
   }
-  toggleDetails(!root.querySelector('.workspace, .tabs a.current[href$="/api"]'))
+  toggleDetails(false)
   more.onclick = () => toggleDetails(!root.classList.contains('show-more'))
   copy.after(more)
   const schema = root.querySelector('#schema')
@@ -93,24 +100,7 @@ function enhanceDetail(root) {
 
   const workspace = root.querySelector('.workspace')
   if (!workspace) return
-  const panels = document.createElement('div')
-  panels.className = 'market-panels seg'
-  workspace.before(panels)
-  for (const label of ['Input', 'Result']) {
-    const button = document.createElement('button')
-    button.textContent = label
-    button.onclick = () => {
-      workspace.dataset.panel = label
-      for (const tab of panels.children) tab.setAttribute('aria-pressed', String(tab === button))
-    }
-    panels.append(button)
-  }
-  panels.firstChild.click()
-  const status = workspace.querySelector('#remoteStatus')
-  if (status)
-    new MutationObserver(() => {
-      if (compact.matches) panels.lastChild.click()
-    }).observe(status, { childList: true })
+  inputSheet(workspace, root.querySelector('.tabs a[href="#sandbox"]'), compact)
 }
 const detail = document.querySelector('#detail')
 new MutationObserver(() => enhanceDetail(detail)).observe(detail, { childList: true })

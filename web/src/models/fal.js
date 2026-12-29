@@ -1,3 +1,5 @@
+import bundled from './bundled-fields.json' with { type: 'json' }
+import { promptsFor } from './starter-scenes.js'
 import { artwork } from './art.js'
 import featured from './slides.json' with { type: 'json' }
 import snapshot from '../catalog.json' with { type: 'json' }
@@ -9,7 +11,8 @@ function valid(id) {
 }
 async function read(fetcher, url) {
   const response = await fetcher(url)
-  if (!response.ok) throw Error('Catalog returned HTTP ' + response.status)
+  if (!response.ok)
+    throw Object.assign(Error('Catalog returned HTTP ' + response.status), { status: response.status })
   const data = await response.json()
   if (!Array.isArray(data.models)) throw Error('Missing model list')
   return data
@@ -81,24 +84,52 @@ export function schemaPath(openapi, id) {
   return direct
 }
 export function falSchema(fetcher = fetch) {
+  const cache = new Map()
+  const pending = new Map()
+  async function loadFresh(id) {
+    const url = api + new URLSearchParams({ endpoint_id: id, expand: 'openapi-3.0' })
+    const preset = bundled[id]
+    let data
+    try {
+      data = await read(fetcher, url)
+    } catch (error) {
+      // Do not revive a removed or forbidden endpoint.
+      if (!preset || !(error instanceof TypeError || error.status === 429 || error.status >= 500)) throw error
+      return { ...preset, url, image: artwork(id), bundled: true, examples: [] }
+    }
+    const model = data.models.find((m) => m.endpoint_id === id)
+    if (!model) throw Error('Unknown endpoint ' + id)
+    const { metadata: m, openapi } = model
+    const { input, output } = readOperation(openapi, schemaPath(openapi, id))
+    return {
+      url,
+      image: artwork(id),
+      description: preset?.description || m.description,
+      category: m.category,
+      license: m.license_type,
+      input,
+      output,
+    }
+  }
   return {
     contract: 1,
-    version: '1.0.0',
+    version: '1.1.0',
     async load(id) {
       if (!valid(id)) throw Error('Invalid endpoint')
-      const url = api + new URLSearchParams({ endpoint_id: id, expand: 'openapi-3.0' })
-      const data = await read(fetcher, url)
-      const model = data.models.find((m) => m.endpoint_id === id)
-      if (!model) throw Error('Unknown endpoint ' + id)
-      const { metadata: m, openapi } = model
-      return {
-        url,
-        image: artwork(id),
-        description: m.description,
-        category: m.category,
-        license: m.license_type,
-        ...readOperation(openapi, schemaPath(openapi, id)),
+      const cached = cache.get(id)
+      if (cached && cached.expires > Date.now()) return cached.model
+      if (!pending.has(id)) {
+        const request = loadFresh(id)
+          .then((model) => {
+            model.examples = promptsFor(model).map(({ prompt }) => ({ prompt }))
+            if (cache.size >= 32) cache.delete(cache.keys().next().value)
+            cache.set(id, { model, expires: Date.now() + (model.bundled ? 30000 : 300000) })
+            return model
+          })
+          .finally(() => pending.delete(id))
+        pending.set(id, request)
       }
+      return pending.get(id)
     },
   }
 }

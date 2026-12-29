@@ -310,23 +310,28 @@ export async function detail(encoded, tab) {
       )
     }
     const body = $('#remoteBody')
-    if (tab === 'mcp') {
-      body.append(
-        text('h2', 'Connect your agent'),
-        text(
-          'p',
-          'Use the hosted ' +
-            catalog.name +
-            ' MCP server to access this endpoint. Authentication and provider rates apply.',
-        ),
-        text('pre', id),
+    if (model.bundled) {
+      const banner = text(
+        'div',
+        'The live catalog is unavailable. Using saved field definitions from Dec 29, 2026.',
+        'field-status',
       )
-      const a = text('a', 'MCP setup ↗', 'button')
-      a.href = info.mcp
-      body.append(a)
+      banner.setAttribute('role', 'status')
+      body.before(banner)
+    }
+    if (id === 'fal-ai/wan/v2.2-5b/image-to-video') {
+      const retiring = text('div', 'Hosted Wan 2.2 5B is scheduled to close on January 4, 2027.', 'retiring')
+      const alternative = text('a', 'Compare image-to-video models →')
+      alternative.href = '#models/collection=image-to-video-apis'
+      retiring.append(alternative)
+      tabs.before(retiring)
+    }
+    if (tab === 'mcp') {
+      const { modelSetup } = await import('./models/reference-tabs.js')
+      if (root.ticket === ticket)
+        modelSetup(body, { id, model, title: allModels.find((m) => m.id === id)?.title, info })
       return
     }
-    const payload = Object.create(null)
     const fields = []
     const form = document.createElement('form')
     form.className = 'remoteForm'
@@ -340,7 +345,10 @@ export async function detail(encoded, tab) {
     right.innerHTML =
       '<div class="line"><h2>Result <small id="remoteStatus">Idle</small></h2><div class="seg"><button aria-pressed="true">Preview</button><button>JSON</button></div></div><div class="outputs" id="remoteOutput"></div><pre hidden id="remoteJSON">{}</pre>'
     const additional = form.querySelector('details')
-    for (const [k, raw] of Object.entries(schema.properties || {})) {
+    const entries = Object.entries(schema.properties || {})
+    if (model.category === 'image-to-video')
+      entries.sort(([a], [b]) => Number(b === 'image_url') - Number(a === 'image_url'))
+    for (const [k, raw] of entries) {
       const v = fieldSpec(raw)
       const required = schema.required?.includes(k)
       const spec = v
@@ -351,7 +359,12 @@ export async function detail(encoded, tab) {
             ? 'textarea'
             : 'input',
       )
-      const label = text('label', (v.title || k) + (required ? ' *' : ''))
+      const fieldName = k
+        .replaceAll('_', ' ')
+        .replace(/^./, (char) => char.toUpperCase())
+        .replace(/\burl\b/gi, 'URL')
+      const label = text('label', (v.title || fieldName) + (required ? ' *' : ''))
+      label.dataset.field = k
       label.title = v.description || k
       const list = spec.enum || (v.type === 'boolean' ? [true, false] : null)
       if (list) {
@@ -366,9 +379,8 @@ export async function detail(encoded, tab) {
       }
       const complex = ['array', 'object', 'json'].includes(v.type)
       el.placeholder = complex ? 'Enter JSON' : k
-      const sample = examples[0]?.[k] ?? v.examples?.[0] ?? v.example
-      if (sample != null) payload[k] = sample
-      const init = v.default ?? (required ? sample : undefined)
+      const sample = examples[0]?.[k]
+      const init = k === 'prompt' ? sample : v.default
       const display = (val) => (val == null ? '' : complex ? JSON.stringify(val) : String(val))
       el.value = display(Object.hasOwn(draft, k) ? draft[k] : init)
       label.append(el)
@@ -392,7 +404,6 @@ export async function detail(encoded, tab) {
       }
       return { ...extra, ...data }
     }
-    const sampleInput = { ...values(), ...payload }
     if (tab === 'api') {
       const { mountApiGuide } = await import('./models/api-guide.js')
       if (root.ticket !== ticket) return
@@ -400,19 +411,17 @@ export async function detail(encoded, tab) {
       return
     }
     if (tab === 'examples') {
-      body.append(text('h2', 'Input examples'))
-      for (const data of examples.length ? examples : [sampleInput]) {
-        body.append(
-          text('pre', JSON.stringify(data, null, 2)),
-          button('Try in Playground', () => {
-            retained = { id, data }
+      const { modelExamples } = await import('./models/reference-tabs.js')
+      if (root.ticket === ticket)
+        modelExamples(body, {
+          id,
+          model,
+          info,
+          apply: (data) => {
+            retained = { id, data: { ...draft, ...data } }
             location.hash = link(id) + '/playground'
-          }),
-        )
-      }
-      const a = text('a', 'More examples on ' + catalog.name + ' ↗', 'button')
-      a.href = info.examples
-      body.append(a)
+          },
+        })
       return
     }
     body.className = 'workspace'
@@ -509,7 +518,7 @@ export async function detail(encoded, tab) {
     form.onsubmit = async (e) => {
       e.preventDefault()
       error.hidden = true
-      if (!operations.ready()) return operations.connect()
+      if (!operations.ready(id)) return operations.connect()
       const submit = form.querySelector('.primary')
       try {
         const input = validateInput(schema, readInput())
