@@ -1,11 +1,10 @@
 import { badge, catalogFooter, modelCard, symbol } from './cards.js'
-import { artwork } from './art.js'
 import { mountShelves } from './shelves.js'
 import { ChevronLeft, ChevronRight, Video, Box, Music, Scan, Scaling, Shirt, Layers } from 'lucide'
 export { cover } from './cards.js'
 import { html, render, nothing } from 'lit-html'
-import curated from './collections.json' with { type: 'json' }
-export const { sections, labs } = curated
+import { sections, labs, collectionRows } from './catalog-rows.js'
+export { sections, labs, collectionRows, byLab, archivedRows } from './catalog-rows.js'
 export const shortcuts = () =>
   html`Try
     <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Animate a photo</a>
@@ -20,31 +19,6 @@ export function labLinks() {
   return html`<div class="lab-links">
     ${labs.map(([name, slug], i) => html`<a href=${'#models/team=' + slug}>${badge(name, i)}<span>${name}</span></a>`)}
   </div>`
-}
-
-export function collectionRows(section, rows) {
-  const all = new Map(rows.map((row) => [row.id, row]))
-  const source = sections.find((s) => s.slug === section.source) || section
-  const head = source.ids.map((id) => all.get(id) || archived(id))
-  if (!['trending', 'recently-added'].includes(section.slug)) return head
-  const rest = rows.filter((r) => !source.ids.includes(r.id))
-  if (section.slug === 'recently-added') rest.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-  return [...head, ...rest]
-}
-function archived(id) {
-  return {
-    id,
-    title: 'Outside the active catalog',
-    category: 'Archived',
-    tags: [],
-    kind: 'archive',
-    license: 'unspecified',
-    image: artwork(id),
-  }
-}
-export function archivedRows(rows) {
-  const known = new Set(rows.map((r) => r.id))
-  return [...new Set(sections.flatMap((s) => s.ids))].filter((id) => !known.has(id)).map(archived)
 }
 export const captions = {
   'new-and-noteworthy': 'Fresh releases for pictures, video and audio.',
