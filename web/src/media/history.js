@@ -1,30 +1,30 @@
-import JSUndoManager from './vendor/undo.js'
+import UndoManager from 'undo-manager'
 
 // Keep media bytes outside the command stack. Each edit restores just its controls.
 export function editHistory(host, read, restore, limit = 60) {
-  const manager = new JSUndoManager({ limit })
+  const manager = new UndoManager()
+  manager.setLimit(limit)
   const undo = host.querySelector('[data-undo]')
   const redo = host.querySelector('[data-redo]')
   const refresh = () => {
-    undo.disabled = !manager.canUndo()
-    redo.disabled = !manager.canRedo()
+    undo.disabled = !manager.hasUndo()
+    redo.disabled = !manager.hasRedo()
   }
+  manager.setCallback(refresh)
   let previous = read()
   const apply = (value) => {
     previous = value
     restore(value)
-    refresh()
   }
   const capture = () => {
     const before = previous, after = read()
     if (JSON.stringify(before) === JSON.stringify(after)) return
-    manager.record(() => apply(after), () => apply(before))
+    manager.add({ redo: () => apply(after), undo: () => apply(before) })
     previous = after
-    refresh()
   }
   const reset = () => {
     previous = read()
-    manager.reset()
+    manager.clear()
     refresh()
   }
   undo.onclick = () => manager.undo()
