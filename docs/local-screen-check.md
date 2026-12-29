@@ -1,8 +1,10 @@
 # Static build screen check
 
-29 December 2026 · 127 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 127 recorded routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
 Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
+
+These 254 images are a snapshot. Some controls have changed since capture. For the current tool layouts, see the [directory](review/tools.md), [four photo editors](review/photo-editors.md), [main image generator](tools-layout/ai-image-generator.md), [three other image editors](tools-layout/image-models.md) and [eight video pages](tools-layout/video-generators.md). The [screen map](screen-map.md) also lists workflow templates added after this gallery.
 
 ## Search the screenshots
 
@@ -12,15 +14,21 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-107 checks passed across 50 browser cases, 20 module tests and 37 runner tests. Chrome exported playable MP4 and WebM clips. The connected LTX inventory check found four missing files. A simulated ComfyUI service exercised the video submission and return path. Chrome ran the ONNX upscaler in the browser and the Real-ESRGAN model through local ComfyUI on a Mac. Paid calls and diffusion checkpoint installations used fixtures. [See evidence and remaining differences](verification.md).
+The original gallery review recorded 50 browser cases, 20 module tests and 37 runner tests. For later tests and the status of earlier failures, see [verification](verification.md).
+
+On a Mac, Chrome ran the ONNX upscaler in the browser and Real-ESRGAN through local ComfyUI. The [diffusion run](real-runs/zimage.json) produced a 768 × 768 image. The [local extension](real-runs/extended.json) added 192 pixels on each side and preserved the original center. See [saved media and verification steps](real-runs/README.md).
+
+Browser exports include playable MP4 and WebM clips and a [narrated still image](real-runs/story.mp4). At the last checks, LTX lacked four model files and the launcher offered the compact Wan model for download. Setup and job tests used simulated video responses. A native Wan render, a native LTX render and paid provider runs remain unverified.
 
 ### Hardware recommendation
 
-The production build connected to the shared image runner at `127.0.0.1:8789` in Chrome. One status check on an Apple Silicon Mac with 24 GB of unified memory returned SDXL Base, a 1024 px target and batch size 1. The test confirmed that the pairing token stayed out of local storage and session storage. It made no install or generation request. The [phone example](screens/model-picker.png) uses a sample status response with illustrative free disk space.
+The earlier manual pairing test connected to `127.0.0.1:8789` and kept the token out of local and session storage. The [phone example](screens/model-picker.png) shows a simulated status response from that earlier chooser.
+
+The desktop launcher now pairs automatically. The [automatic chooser](../web/src/model-choice.js) recommends Z-Image Turbo on compatible hardware. Users choose whether to download it. SDXL and Stable Diffusion 1.5 require manual selection and license review. **Start with provider** opens a separate prompt for a session key.
 
 ## Repeat the screen check
 
-Build the production files in `dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. Use Node.js 22, Chrome and playwright-core. If playwright-core is missing, install it in a separate tools directory and set NODE_PATH to that directory’s node_modules. Run either command from this repository’s root.
+Build the production files in `dist` as described in the [README](../README.md). The [screen checker](check-screens.mjs) reads the table below, serves the build beneath a local project path and saves new captures in a temporary directory. It leaves the reviewed images unchanged. Use Node.js 22 and Chrome. The locked development dependencies include Playwright. Run either command from the repository root.
 
 ```sh
 node docs/check-screens.mjs

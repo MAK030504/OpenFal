@@ -4,7 +4,8 @@
 
 | Route | Controls | Implementation |
 |---|---|---|
-| `#setup`, `#setup/manual` | Automatic or manual choice, installed models, local app, consent and optional connection controls | [Chooser](../web/src/chooser.js), [runner](../web/src/runner.js), [launcher](../runtime/launch.mjs) |
+| `#setup`, `#setup/manual` | Automatic Z-Image Turbo recommendation on compatible hardware, manual models, optional downloads and provider setup | [Chooser](../web/src/chooser.js), [model selection](../web/src/model-choice.js), [launcher](../runtime/launch.mjs) |
+| `#playground/comfyui` | Installed model, prompt, shape and detail, Run, download and history | [Full-size local run](real-runs/README.md#a-full-size-image-on-apple-silicon), [saved pictures](history/README.md) |
 | `#speech`, `#speech/british` | Prompt and voice at left, speech waveform and download on the right | [Speech worker](../web/src/media/speech-worker.js) |
 | `#audio` | File input, selection playback, trim, fade and WAV export | [Waveform editor](../web/src/media/audio.js) |
 | `#mesh` | GLB or photo, orbit camera, depth preview, PNG and GLB export | [3D viewer](../web/src/media/mesh.js) |
@@ -13,21 +14,26 @@
 
 ## Workflow views
 
-Open `#workflows` for the canvas or full-size phone steps. [Video workflows](creator-workflows.md#build-a-video-workflow) covers `#workflows/postcard` (shared photo and video output), `#workflows/clip` (local caption encoding), `#workflows/movie` (hosted animation), `#workflows/ltx` (local video), `#workflows/remix` (hosted editing) and `#workflows/localEdit` (local editing). The toolbar saves, imports and exports the graph. Output nodes show the rendered file. The execution log reports failed, skipped and reused nodes.
+Open `#workflows` for the canvas or phone steps. The toolbar saves, imports and exports the graph. Output nodes show the rendered file. The execution log reports failed, skipped and reused nodes.
 
+| Route prefix | Template suffixes | Behavior |
+|---|---|---|
+| `#workflows/` | `sprite`, `talk`, `story` | Make a pixel badge, spoken message or narrated picture in the browser. See the [saved runs](real-runs/README.md) and [narrated MP4](real-runs/story.mp4). |
+| `#workflows/` | `postcard`, `clip` | Save a picture and caption video from a shared branch, or encode a caption sequence. See [video workflows](creator-workflows.md#build-a-video-workflow). |
+| `#workflows/` | `localEdit`, `wan`, `ltx` | Use an installed model through ComfyUI for an edit or an animation. |
+| `#workflows/` | `pair`, `film` | Combine [two pictures](../web/src/workflows/together.json) or assemble a [short film](../web/src/workflows/local-film.json). Animation requires Wan. An end-to-end native video run remains pending. |
+| `#workflows/` | `movie`, `remix` | Animate or edit a picture through a provider. Charges may apply. |
 
-[Public layout measurements, controls and outstanding routes](public-screen-inventory.md)
-
-28 December 2026 · [Module plan](reuse-research.md) · [Sources](reuse-sources.md) · [Execution options](runtime-options.md)
-
-Use this alongside the product plan. The layouts in the diagrams are proposed arrangements. The observation columns describe public views or official screenshots. Actions, error handling and handoffs are design requirements for this project, not claims that a competitor handles each edge case. Use independent branding and cleared assets. No signed-in visual match has been certified.
+The [template registry](../web/src/workflows/graph.js) defines the routes. See [workflow versions](workflow-versions.md) for instructions on reopening or publishing a saved graph.
 
 ## Tool pages and model reference
 
-The [current capture index](local-screen-check.md) links the 16 tools from `#tools` at 1440 and 390 pixels. Image generators put the prompt and reference picker next to the result. Video generators put the prompt first and group price, first frame and notebook options in a disclosure. On phones, the result follows the form.
+The [directory](review/tools.md) links 16 tools from `#tools`. The [main image generator](tools-layout/ai-image-generator.md) and [three other image generators](tools-layout/image-models.md) put the prompt and reference picker next to the result. The result follows the form on phones. The [video review](tools-layout/video-generators.md) covers all eight video pages at 1440 and 390 pixels.
 
 | Local route prefix | Suffixes |
 |---|---|
+| `#tools/` for [photo editing](review/photo-editors.md) | `background-remover`, `image-upscaler`, `image-extender`, `resize-image` |
+| `#tools/` for general video editors | `ugc`, `ai-video-generator`, `text-to-video` |
 | `#tools/` for image generators | `ai-image-generator`, `minimax-h3-image`, `kling-image-4`, `mai-image-2.7` |
 | `#tools/` for video generators | `flux-video`, `grok-imagine-free`, `minimax-h3-max`, `seedance-2.0-free`, `seedance-2.5-free` |
 | `#detail/<encoded endpoint>/` | `playground`, `api`, `examples`, `mcp` |
@@ -38,7 +44,11 @@ The API page has a desktop section index and a compact section picker on phones.
 
 The Resources menu opens `#catalog-guide` for searchable tutorials and `#release-notes` for changes to this implementation. Choose a category or search, then follow an article to the relevant editor. The [upscaler](creator-workflows.md#enlarge-an-image) supports both a browser model and the local GPU.
 
-The [three video generators](creator-workflows.md#make-a-video) share one prompt. The provider form and Colab handoff come first, followed by the browser clip editor and the local GPU setup. The browser uses an optional sequence of photos. The GPU editor accepts a first and last frame. The Colab handoff passes text and a flag to request a first frame in the notebook.
+In **Image Extender**, choose **Generate on my computer** under **Fill** to expand a photo with an installed model. See the [verified local extension](real-runs/README.md#extending-the-teapot). Browser fills also support blur, transparency and solid colors.
+
+On the five named video pages, **Model options and cost estimate** holds the engine selector, notebook and Playground review controls. Grok requires a starting picture. The other four accept an optional first frame. The three general video editors have a model selector and a review button. UGC also has a carousel, a photo input and a downloadable caption preview.
+
+Each video editor shares its prompt with [browser and local video tools](creator-workflows.md#make-a-video). The browser can encode captions with photos and a soundtrack. The [Wan panel](../web/src/tools/wan-panel.js) accepts up to one reference image and can check the computer before download. The [LTX panel](../web/src/tools/video.js) supports a first and last frame. The Colab handoff passes text and a starting-image flag. The user supplies that picture in the notebook.
 
 ## Implemented screens
 
@@ -47,6 +57,10 @@ The [three video generators](creator-workflows.md#make-a-video) share one prompt
 See [directory, browser tools and queue](verification.md#directory-browser-tools-and-queue) for the current public comparison. The [capture index](local-screen-check.md) includes named filters for every curated collection and lab. The [model modules guide](model-modules.md) explains how to change each data source or widget.
 
 ## From discovery to request
+
+[Public layout measurements](public-screen-inventory.md) · [Module plan](reuse-research.md) · [Sources](reuse-sources.md) · [Execution options](runtime-options.md)
+
+The discovery and operator tables below record design targets based on public views and official screenshots. Private account views and their error handling remain unverified.
 
 ```text
 Explore → model + operation → Playground | API | Examples | MCP
