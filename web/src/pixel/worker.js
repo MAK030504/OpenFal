@@ -21,19 +21,22 @@ const dictionary = file(
 )
 const palette = file('palette.bin', 12291, 'c847f2c7a43df1354a77813c5dc68a2cefbcac211b0ac4159d7d91480a990650')
 const model = { name: 'Mini Pixel Art', files: { wasm: weights, webgpu: weights } }
-const update = (percent, label) => self.postMessage({ percent: Math.round(percent), label })
+const update = (percent, label) => self.postMessage({ percent, label })
+// The byte count describes the current file only. Preparation and drawing have no timed estimate.
+const transfer = (fraction, label) =>
+  update(/^(Reading|Downloading) /.test(label) ? Math.floor(100 * fraction) : null, label)
 
 self.onmessage = async ({ data: { prompt, seed } }) => {
   try {
-    const vocab = await fetchVerified(dictionary, 'word list', (_, label) => update(1, label))
+    const vocab = await fetchVerified(dictionary, 'word list', transfer)
     const tokens = caption(prompt, JSON.parse(new TextDecoder().decode(vocab)))
-    const colors = await fetchVerified(palette, 'colors', (_, label) => update(2, label))
+    const colors = await fetchVerified(palette, 'colors', transfer)
     const state = await withModel(
       model,
       async ({ ort, session }) => {
         const cap_ids = new ort.Tensor('int64', tokens, [2, 12])
         return denoise(seed, async (z, time, step) => {
-          update(60 + step * 2.4, 'Drawing · ' + (step + 1) + ' of 16')
+          update(null, 'Drawing · ' + (step + 1) + ' of 16')
           const pair = new Float32Array(2048)
           pair.set(z)
           pair.set(z, 1024)
@@ -45,7 +48,7 @@ self.onmessage = async ({ data: { prompt, seed } }) => {
           return output[session.outputNames[0]].data
         })
       },
-      (fraction, label) => update(3 + 56 * fraction, label),
+      transfer,
     )
     const canvas = new OffscreenCanvas(16, 16)
     canvas.getContext('2d').putImageData(new ImageData(decode(state, new Uint8Array(colors)), 16, 16), 0, 0)

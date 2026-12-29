@@ -90,7 +90,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
           width: 16,
           height: 16,
         },
-        { signal, onProgress: (n, label) => progress(label + ' · ' + n + '%') },
+        { signal, onProgress: (n, label) => progress(Number.isFinite(n) ? label + ' · ' + n + '%' : label) },
       ),
     ),
     pixelScale: moduleFor(async ({ node, input }) => {
