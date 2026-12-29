@@ -11,7 +11,8 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   const lang = id === 'british' ? 'british' : 'american'
   const input = take(id ? route + '/' + id : route)
   const tts = route === 'speech',
-    mesh = route === 'mesh'
+    mesh = route === 'mesh',
+    splats = mesh && id === 'splats'
   const model = tts ? 'fal-ai/kokoro/' + lang + '-english' : mesh ? 'fal-ai/trellis' : 'fal-ai/wizper'
   const modelLink = '#detail/' + encodeURIComponent(model)
   const engine = overrides.speech || speechEngine()
@@ -23,30 +24,48 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     args,
     newProject,
     closed = false
-  const title = tts
-    ? 'Read aloud with Kokoro'
-    : mesh
-      ? '3D models | Inspect and export'
-      : 'Audio | Waveform editor'
-  const desc = tts
-    ? 'Run Kokoro on your device. Choose a voice, set its speed and download a WAV. The first run checks for a local copy or downloads the voice and language files.'
-    : mesh
-      ? 'Build a single-view relief on this device or generate a complete object with your provider key. Download the model with its camera, or save a picture of the current view.'
-      : 'Open a recording or a hosted result, drag the selection handles and save the chosen audio as a WAV.'
+  const { title, intro, desc } = {
+    speech: {
+      title: 'Read aloud with Kokoro',
+      intro: 'Type a short script and turn it into a voice recording.',
+      desc: 'Run Kokoro on your device. Choose a voice, set its speed and download a WAV. The first run checks for a local copy or downloads the voice and language files.',
+    },
+    audio: {
+      title: 'Audio | Waveform editor',
+      intro: 'Trim a recording, adjust the volume and save the part you want.',
+      desc: 'Open a recording or a hosted result, drag the selection handles and save the chosen audio as a WAV.',
+    },
+    mesh: {
+      title: '3D models | Inspect and export',
+      intro: 'Turn a photo into a raised surface or explore a 3D file from every angle.',
+      desc: 'Build a single-view relief on this device or generate a complete object with your provider key. Download the model with its camera, or save a picture of the current view.',
+    },
+    splats: {
+      title: '3D captures | Scene editor',
+      intro: 'Edit and export a 3D scene captured as Gaussian splats.',
+      desc: 'Open a captured scene, select points to move or recolor, and export visible layers. Save a project to keep editing on this device.',
+    },
+  }[splats ? 'splats' : route]
   host.innerHTML = `<div class="mf"><div class="mf-title"><a href="#models">Models</a><span>/</span><b>${tts ? 'Kokoro' : mesh ? '3D' : 'Audio'}</b><span>/</span>
- ${tts ? '<select aria-label="Accent"><option value="american">american-english</option><option value="british">british-english</option></select>' : '<b>' + (mesh ? 'viewer' : 'editor') + '</b>'}
- <small>On this device</small><a class="mf-api" href="${modelLink}/api">API ↗</a></div>
- <p class="mf-intro">${tts ? 'Type a short script and turn it into a voice recording.' : mesh ? 'Turn a photo into a raised surface or explore a 3D file from every angle.' : 'Trim a recording, adjust the volume and save the part you want.'}</p>
- <nav aria-label="Media playground"><a href="${tts && lang === 'british' ? '#speech/british' : '#speech'}" ${tts ? 'aria-current="page"' : ''}>Speech</a><a href="#audio" ${!mesh && !tts ? 'aria-current="page"' : ''}>Audio</a><a href="#mesh" ${mesh ? 'aria-current="page"' : ''}>3D</a><a href="${modelLink}" data-hosted>Hosted Playground ↗</a><a href="${modelLink}/mcp">MCP</a></nav>
+ ${tts ? '<select aria-label="Accent"><option value="american">american-english</option><option value="british">british-english</option></select>' : '<b>' + (splats ? 'scene editor' : mesh ? 'viewer' : 'editor') + '</b>'}
+ <small>On this device</small>${splats ? '' : `<a class="mf-api" href="${modelLink}/api">API ↗</a>`}</div>
+ <p class="mf-intro">${intro}</p>
+ <nav aria-label="Media playground">
+   <a href="${tts && lang === 'british' ? '#speech/british' : '#speech'}" ${tts ? 'aria-current="page"' : ''}>Speech</a>
+   <a href="#audio" ${!mesh && !tts ? 'aria-current="page"' : ''}>Audio</a>
+   <a href="#mesh" ${mesh && !splats ? 'aria-current="page"' : ''}>3D models</a>
+   <a href="#mesh/splats" ${splats ? 'aria-current="page"' : ''}>3D splats</a>
+   ${splats ? '' : `<a href="${modelLink}" data-hosted>Hosted Playground ↗</a><a href="${modelLink}/mcp">MCP</a>`}
+ </nav>
  <div class="mf-grid"><section class="mf-input"><header><strong>Input</strong><span>On device</span></header>
  <div data-form></div>
  <footer><small data-info></small><div class="mf-bars"><button data-reset>Reset</button><button class="mf-primary" data-run>${tts ? 'Run' : mesh ? 'Open file' : 'Open audio'}</button><button data-stop hidden>Stop</button></div><p role="alert"></p></footer></section>
  <section class="mf-right"><header><strong>Result</strong><button aria-pressed="true" data-preview>Preview</button><button aria-pressed="false" data-json>JSON</button></header>
  <div class="mf-panel"><div data-output></div><pre hidden></pre></div><div class="mf-note" role="status">Ready</div>
- <p class="mf-key">Hosted runs require your own provider key and may cost money. <a href="#setup/manual">Set up a key</a></p>
+ ${splats ? '' : '<p class="mf-key">Hosted runs require your own provider key and may cost money. <a href="#setup/manual">Set up a key</a></p>'}
  <h3>Overview</h3><h2>${title}</h2><p>${desc}</p></section></div></div>`
   const $ = (s) => host.querySelector('.mf ' + s)
-  $('.mf-key a').onclick = (event) => {
+  if (!splats) $('.mf-key a').onclick = (event) => {
     if (!runner?.open) return
     event.preventDefault()
     runner.open(true)
@@ -81,7 +100,9 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     if (closed) return
     controls.inert = value
     out.inert = value
-    run.disabled = $('[data-reset]').disabled = value
+    run.disabled = value
+    if (splats) $('[data-reset]').inert = value
+    else $('[data-reset]').disabled = value
     stop.hidden = !value
   }
   async function action(fn) {
@@ -174,7 +195,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       reader.readAsDataURL(selection)
     } else openModel(model, {})
   }
-  $('[data-hosted]').onclick = (e) => {
+  if (!mesh) $('[data-hosted]').onclick = (e) => {
     e.preventDefault()
     try {
       handoff()
@@ -326,7 +347,9 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   if (mesh) {
     run.disabled = $('[data-reset]').disabled = true
     const start = async () => {
-      const plugin = overrides.mesh || (await import('./mesh.js')).meshTool
+      const plugin = splats
+        ? overrides.splats || (await import('./splat.js')).splatTool
+        : overrides.mesh || (await import('./mesh.js')).meshTool
       if (closed) return
       if (plugin.contract !== 1 || !plugin.version) throw Error('Incompatible 3D viewer')
       run.disabled = $('[data-reset]').disabled = false
@@ -345,7 +368,9 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     }
     start().catch((e) => {
       if (closed) return
-      controls.textContent = 'You can still open a photo in the hosted Playground.'
+      controls.textContent = splats
+        ? 'Reload the editor to try again, or open a model in the 3D models tab.'
+        : 'You can still open a photo in the hosted Playground.'
       run.hidden = $('[data-reset]').hidden = true
       $('[data-info]').textContent = ''
       out.textContent = '3D preview unavailable on this device.'

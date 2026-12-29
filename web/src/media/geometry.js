@@ -19,14 +19,25 @@ export function checkGlb(bytes) {
     throw Error('Choose a smaller mesh.')
   return json
 }
+function segments({ width, height }) {
+  const scale = 144 / Math.max(width, height)
+  return [Math.round(width * scale) || 1, Math.round(height * scale) || 1]
+}
 export function relief(canvas, amount, depth) {
-  const w = canvas.width,
-    h = canvas.height
-  const sx = Math.round((144 * w) / Math.max(w, h)) || 1,
-    sy = Math.round((144 * h) / Math.max(w, h)) || 1
+  const { width: w, height: h } = canvas
+  const [sx, sy] = segments(canvas)
   const geometry = new PlaneGeometry((3 * w) / Math.max(w, h), (3 * h) / Math.max(w, h), sx, sy)
+  shapeRelief(geometry, canvas, amount, depth)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  return new Mesh(geometry, new MeshStandardMaterial({ map, side: DoubleSide, roughness: 1 }))
+}
+// Reuse the same vertices while dragging the depth control in the viewer.
+export function shapeRelief(geometry, canvas, amount, depth) {
+  const { width: w, height: h } = canvas
+  const [sx, sy] = segments(canvas)
   const p = geometry.attributes.position
-  const pixels = canvas.getContext('2d').getImageData(0, 0, w, h).data
+  const pixels = depth ? null : canvas.getContext('2d').getImageData(0, 0, w, h).data
   for (let j = 0; j <= sy; j++)
     for (let i = 0; i <= sx; i++) {
       const k = 4 * (Math.round((i * (w - 1)) / sx) + w * Math.round((j * (h - 1)) / sy))
@@ -37,8 +48,8 @@ export function relief(canvas, amount, depth) {
         : (0.2126 * pixels[k] + 0.7152 * pixels[k + 1] + 0.0722 * pixels[k + 2]) / 255
       p.setZ(j * (sx + 1) + i, (light - 0.5) * amount)
     }
+  p.needsUpdate = true
   geometry.computeVertexNormals()
-  const map = new CanvasTexture(canvas)
-  map.colorSpace = SRGBColorSpace
-  return new Mesh(geometry, new MeshStandardMaterial({ map, side: DoubleSide, roughness: 1 }))
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
 }
