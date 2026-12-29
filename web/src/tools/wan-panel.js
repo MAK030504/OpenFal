@@ -1,11 +1,12 @@
 import { html, render, nothing } from 'lit-html'
-import { runWan } from './wan.js'
+import { runWan, wanRequest } from './wan.js'
 import { resultActions } from '../models/attachments.js'
 
 export function mountWan(root, runner, signal) {
   const target = root.querySelector('.ft-wan')
   const prompt = root.querySelector('[name=prompt]')
-  let busy = false,
+  let checking = false,
+    busy = false,
     stopped = false,
     status = '',
     percent,
@@ -22,7 +23,7 @@ export function mountWan(root, runner, signal) {
             start()
           }}
         >
-          <fieldset ?disabled=${busy || !!id}>
+          <fieldset ?disabled=${busy || !!id || checking}>
             <label
               >Shape<select name="shape">
                 <option>16:9</option>
@@ -38,6 +39,7 @@ export function mountWan(root, runner, signal) {
             <label
               >Optional picture<input name="picture" type="file" accept="image/png,image/jpeg,image/webp"
             /></label>
+            <button type="button" @click=${check}>Check this computer</button>
             <button type="submit" class="black">Make video</button>
           </fieldset>
         </form>
@@ -65,8 +67,34 @@ export function mountWan(root, runner, signal) {
       `,
       target,
     )
+  async function check() {
+    if (checking || busy || id) return
+    if (!runner.status?.comfy) {
+      status = 'Open the local app, then choose Check this computer again.'
+      draw()
+      runner.open()
+      return
+    }
+    status = 'Checking memory, storage and installed models…'
+    checking = true
+    draw()
+    try {
+      const info = await wanRequest(runner, 'inspect')
+      const name = info.variant === 'compact' ? 'Wan 2.1 Compact' : 'Wan 2.1'
+      status = info.ready
+        ? name + ' is ready. Describe your scene and choose Make video.'
+        : info.canInstall && info.license === 'Apache-2.0' && Number.isFinite(info.gb)
+          ? name + ' fits this computer. Choose Make video to review the ' + info.gb + ' GB download.'
+          : info.reason || 'Open the latest local app and try again.'
+    } catch (error) {
+      status = error.message
+    } finally {
+      checking = false
+      if (!signal?.aborted) draw()
+    }
+  }
   async function start(options = {}, cancel = false) {
-    if (busy) return
+    if (busy || checking) return
     const settings = new FormData(target.querySelector('form'))
     const text = prompt.value.trim()
     if (!id && !text) {

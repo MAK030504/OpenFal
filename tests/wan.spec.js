@@ -64,3 +64,42 @@ for (const width of [390, 1440])
       images: [],
     })
   })
+
+for (const width of [390, 1440])
+  test(
+    'check installed, compact and unsupported configurations without sending a prompt at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.route('https://**', (r) => r.abort())
+      const calls = []
+      const offers = [
+        { gb: 4.5, canInstall: true, variant: 'compact', license: 'Apache-2.0' },
+        { ready: true, installed: true },
+        { ready: false, reason: 'Free 6 GB and check again.' },
+      ]
+      await page.route('http://127.0.0.1:8789/**', (r) => {
+        if (r.request().url().endsWith('/status'))
+          return r.fulfill({ json: { comfy: true, providers: ['comfyui'], models: [] } })
+        calls.push(r.request().postDataJSON())
+        return r.fulfill({ json: offers.shift() })
+      })
+      await page.goto('/#tools/ai-video-generator')
+      const panel = page.locator('.ft-wan')
+      const button = panel.getByRole('button', { name: 'Check this computer' })
+      await page.getByLabel('Video prompt').fill('Keep this prompt private')
+      await button.click()
+      if (!(await page.locator('#manual').evaluate((e) => e.open)))
+        await page.locator('#manual summary').click()
+      await page.locator('#token').fill('temporary-test-pairing-token')
+      await page.locator('#pair button').click()
+      await expect(page.locator('#hardware')).toBeVisible()
+      await page.locator('#close').click()
+      for (const summary of ['4.5 GB', 'is ready', 'Free 6 GB']) {
+        await button.click()
+        await expect(panel.getByRole('status')).toContainText(summary)
+        await expect(button).toBeEnabled()
+      }
+      expect(calls).toEqual(Array(3).fill({ model: 'wan-t2v', action: 'inspect' }))
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    },
+  )
