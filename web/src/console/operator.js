@@ -11,7 +11,6 @@ const labels = {
   hooks: 'Webhooks',
   mcp: 'MCP server',
   compute: 'Compute',
-  pricing: 'Pricing',
 }
 export async function operator(ctx) {
   const { paint, view, runner, signal, handle, note } = ctx
@@ -112,50 +111,6 @@ export async function operator(ctx) {
         </form>`,
     )
   }
-  if (view === 'pricing')
-    return paint(
-      html`${bar}
-        <div class="oc-panel">
-          <h2>Hosted request estimate</h2>
-          <p>
-            Fetch a price using your fal key. This sends the input to fal for estimation without submitting a
-            generation.
-          </p>
-          <form
-            class="oc-form"
-            @submit=${handle(async (e) => {
-              if (!runner.status?.providers.includes('fal')) return runner.open()
-              const endpoint = e.target.endpoint.value.trim(),
-                input = JSON.parse(e.target.payload.value)
-              const output = e.target.querySelector('pre')
-              output.textContent = 'Getting estimate…'
-              try {
-                const result = await runner.estimate({ endpoint, input })
-                output.textContent = JSON.stringify(result, null, 2)
-              } catch (err) {
-                output.textContent = err.message
-              }
-            })}
-          >
-            <label>Endpoint<input name="endpoint" value="fal-ai/flux/schnell" required /></label
-            ><label
-              >JSON input<textarea rows="4" name="payload">{"prompt":"A lake at sunset"}</textarea></label
-            ><button class="oc-main">Get estimate</button>
-            <pre></pre>
-          </form>
-          <a href="https://fal.ai/docs/documentation/model-apis/pricing" rel="noreferrer" target="_blank"
-            >Provider units and billing ↗</a
-          >
-        </div>
-        <div class="oc-panel">
-          <h2>Local and browser runs</h2>
-          <p>
-            No API charges for browser tools or local endpoints. Hardware, electricity and hosted GPU rental
-            costs are separate.
-          </p>
-          <a href="#compute">Calculate compute cost →</a>
-        </div>`,
-    )
   if (view === 'mcp')
     return paint(
       html`${bar}

@@ -25,10 +25,11 @@ export function periodStart(period, now = Date.now()) {
   if (period === 'Monthly') d.setUTCDate(1)
   return d.getTime()
 }
+export const micros = amount => Math.round(amount * 1e6)
 export function usage(p, rows) {
   const start = periodStart(p.period)
   return rows.reduce(
-    (sum, r) => (r.at >= start && r.provider === p.provider && r.billable ? sum + r.estimate : sum),
+    (sum, r) => (r.at >= start && r.provider === p.provider && r.billable && r.estimate > 0 ? sum + r.estimate : sum),
     0,
   )
 }
@@ -38,7 +39,8 @@ async function record(row) {
     if (row.billable && policies.length) {
       const all = await db.runs.where('provider').equals(row.provider).toArray()
       for (const p of policies) {
-        if (p.lock && usage(p, all) + row.estimate > p.limit)
+        if (row.estimate !== p.reserve) throw Error('Spending rules changed. Review them before trying again.')
+        if (p.lock && micros(usage(p, all) + row.estimate) > micros(p.limit))
           throw Error('Local spending lock would be exceeded. Review Spending controls.')
       }
     }
@@ -84,7 +86,7 @@ export function createRecorder(client, landscape) {
       for (const p of policies) {
         if (
           !p.lock &&
-          usage(p, all) + estimate >= p.limit &&
+          micros(usage(p, all) + estimate) >= micros(p.limit) &&
           !confirm('Estimated ' + provider + ' usage will reach the ' + p.period + ' alert. Continue?')
         )
           throw Error('Cancelled before submission.')
@@ -114,6 +116,7 @@ export function createRecorder(client, landscape) {
       try {
         patch.asset = await saveAsset(result.image, input.prompt?.slice(0, 70) || endpoint, 'Generated', {
           request: id,
+          ...(provider === 'browser' && input.photo ? { landscape: { photo: input.photo, opacity: input.opacity } } : {}),
         })
       } catch {
         patch.error = 'Asset storage is full. Download the current result.'

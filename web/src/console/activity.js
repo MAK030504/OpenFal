@@ -1,379 +1,165 @@
 import { liveQuery } from 'dexie'
-import { html } from 'lit-html'
-import { fleetRows, metrics } from './fleet-metrics.js'
-import { db, list, when, periodStart, usage, day, usd, exportJSON } from './store'
-const seconds = (ms) => ms == null ? '—' : (ms / 1000).toFixed(3) + 's'
-const latency = (r) => seconds(r.ended == null ? null : r.ended - r.at)
+import { html, nothing } from 'lit-html'
+import { db, list, when, periodStart, usage, micros, day, usd } from './store.js'
+import { validPrice } from '../sandbox/engine.js'
+
 export const tile = (title, value, detail = '') =>
   html`<div class="oc-stat"><small>${title}</small><b>${value}</b><small>${detail}</small></div>`
-const estimates = (rows) => rows.filter((r) => r.billable).reduce((sum, r) => sum + r.estimate, 0)
-export async function activity(ctx) {
-  const { view, paint, handle, signal } = ctx
-  let generation = 0,
-    browser = [],
-    fleet,
-    runner = '',
-    endpoint = '',
-    rate = null,
-    focus = ctx.id ? { id: ctx.id } : null,
-    from = 0,
-    term = '',
-    filter = '',
-    chart
-  const load = handle(async () => {
-    if (!ctx.runner.status) return ctx.runner.open()
-    const snapshot = await ctx.runner.control({ action: 'summary' })
-    if (!fleet) reset()
-    fleet = snapshot
-    show()
-  })
-  function reset() {
-    focus = null
-    runner = endpoint = filter = term = ''
-  }
-  const show = () => {
-    if (signal.aborted) return
-    const revision = ++generation
-    const rows = fleet ? fleetRows(fleet, rate) : browser
-    const data = rows.filter(
-      (r) =>
-        r.at >= from &&
-        (!runner || r.provider === runner) &&
-        (!endpoint || r.endpoint === endpoint) &&
-        (!filter || r.state === filter) &&
-        [r.provider, r.endpoint, r.id, r.external].join(' ').toLowerCase().includes(term.toLowerCase()),
-    )
-    const dashboard = view !== 'requests'
-    const n = data.filter((r) => r.billable && !r.estimate).length
-    const stats = metrics(data)
-    const download = () => fleet
-      ? exportJSON({ from, runner, endpoint, state: filter, search: term, hourlyUSD: rate, stats, requests: data }, 'openfal-fleet')
-      : exportJSON(data, 'openfal-requests')
-    const select = (label, key, value, change) => html`
-      <select aria-label=${label} @change=${(e) => { change(e.target.value); focus = null; show() }}>
-        <option value="" ?selected=${!value}>All ${label.toLowerCase()}s</option>
-        ${[...new Set([...rows.map((r) => r[key]), value])].filter(Boolean).sort().map((v) =>
-          html`<option ?selected=${v === value}>${v}</option>`)}
-      </select>`
-    if (focus) focus = data.find((r) => r.id === focus.id)
-    chart?.destroy()
-    paint(
-      html`<div class="oc-title">
-          <h1>${{ dashboard: 'Dashboard', usage: 'Usage & analytics', requests: 'Requests' }[view]}</h1>
-          <button @click=${load}>${fleet ? 'Refresh fleet' : 'Fleet analytics'}</button>
-          ${fleet ? html`<button @click=${() => { fleet = null; reset(); show() }}>Browser history</button>` : ''}
-          <select
-            aria-label="Period"
-            @change=${(e) => {
-              from = Number(e.target.value)
-              show()
-            }}
-          >
-            <option value="0">All time</option>
-            <option value=${Date.now() - day}>Last 24 hours</option>
-            <option value=${Date.now() - 7 * day}>Last 7 days</option>
-            <option value=${periodStart('Monthly')}>This month</option>
-          </select>
-          <button @click=${download}>Export JSON</button>
-        </div>
-        <div class="oc-actions">
-          ${select(fleet ? 'Runner' : 'Provider', 'provider', runner, (v) => runner = v)}
-          ${select('Endpoint', 'endpoint', endpoint, (v) => endpoint = v)}
-          ${fleet ? html`<label>USD per execution hour
-            <input type="number" min="0" max="1000000" step="any" placeholder="Unpriced"
-              .value=${rate == null ? '' : String(rate)}
-              @change=${(e) => {
-                const field = e.target
-                if (!field.reportValidity()) return
-                rate = field.value === '' ? null : field.valueAsNumber
-                show()
-              }} /></label>` : ''}
-        </div>
-        ${fleet ? html`<p>Fleet · Latest 200 deployment requests across ${fleet.apps.length} endpoints.
-          Estimates cover recorded execution time only, including failed work. Idle time and storage are excluded.
-          <a href="#serverless">Manage runners →</a></p>` : ''}
-        <div class="oc-stats">
-          ${tile('Requests', data.length, stats.completed + ' completed')}
-          ${tile('Queue', stats.queued + ' waiting', stats.running + ' running')}
-          ${tile('Errors', stats.errors, stats.errorRate == null ? 'No completions or errors' : (stats.errorRate * 100).toFixed(1) + '% of completions and errors')}
-          ${tile('Latency · p90', seconds(stats.p90Ms), 'Median ' + seconds(stats.p50Ms) + ' · mean ' + seconds(stats.meanMs))}
-          ${fleet ? tile('Queue wait · p90', seconds(stats.waitP90Ms), seconds(stats.executionMs) + ' total execution') : ''}
-          ${fleet ? tile('Estimated spend', rate == null ? '—' : usd.format(stats.estimatedUSD), rate == null ? 'Enter an hourly rate' : usd.format(rate) + ' per hour') : tile('Estimated spend', usd.format(estimates(data)), n + ' unpriced · manual rates')}
-        </div>
-        ${
-          dashboard
-            ? html`<div class="oc-chart">
-                <div class="oc-title">
-                  <h3>${fleet ? 'Requests by runner' : 'Requests by engine'}</h3>
-                  <a href="#spending">Spending controls ↗</a>
-                </div>
-                ${data.length ? html`<div style="height:218px"><canvas></canvas></div>` : html`<div class="oc-empty">${fleet ? html`<a href="#deployments">Submit an endpoint request →</a>` : html`Run a model to start measuring usage. <a href="#playground/browser">Try the browser playground →</a>`}</div>`}
-              </div>`
-            : ''
-        }
-        <div class="oc-title">
-          <h3>Request history</h3>
-          <input
-            type="search"
-            placeholder="Search requests…"
-            .value=${term}
-            @input=${(e) => {
-              term = e.target.value
-              show()
-            }}
-          /><select
-            aria-label="State"
-            @change=${(e) => {
-              filter = e.target.value
-              show()
-            }}
-          >
-            <option value="" ?selected=${!filter}>All statuses</option>
-            ${[...new Set([...rows.map((r) => r.state), filter])].filter(Boolean).map((state) => html`<option ?selected=${filter === state}>${state}</option>`)}
-          </select>
-        </div>
-        <div class="oc-table">
-          <table>
-            <thead>
-              <tr>
-                <th>Endpoint</th>
-                <th>${fleet ? 'Runner' : 'Provider'}</th>
-                <th>Status</th>
-                <th>Timestamp</th>
-                <th>Latency</th>
-                ${fleet ? html`<th>Wait</th><th>Execution</th><th>Estimate</th>` : ''}
-                <th>Request ID</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${data.map(
-                (r) =>
-                  html`<tr
-                    @click=${() => {
-                      focus = r
-                      show()
-                    }}
-                  >
-                    <td><button class="oc-link">${r.endpoint}</button></td>
-                    <td>${r.provider}</td>
-                    <td><span class="oc-pill" data-state=${r.state}>${r.state}</span></td>
-                    <td>${when(r.at)}</td>
-                    <td>${latency(r)}</td>
-                    ${fleet ? html`<td>${seconds(r.waitMs)}</td><td>${seconds(r.executionMs)}</td><td>${r.estimate == null ? '—' : usd.format(r.estimate)}</td>` : ''}
-                    <td>${(r.external || r.id).slice(0, 12)}</td>
-                  </tr>`,
-              )}
-            </tbody>
-          </table>
-        </div>
-        ${!data.length ? html`<p class="oc-empty">No matching requests</p>` : ''}
-        ${
-          focus
-            ? html`<div class="oc-detail">
-                <div class="oc-title">
-                  <h3>Request details</h3>
-                  <button
-                    @click=${() => {
-                      focus = null
-                      show()
-                    }}
-                  >
-                    Close
-                  </button>
-                </div>
-                ${fleet ? html`<p>${fleet.jobs.find((job) => job.id === focus.id)?.error}</p>
-                  <a href=${'#local/' + focus.id}>Inspect in local queue →</a>` : ''}
-                <pre>${JSON.stringify(focus, null, 2)}</pre>
-                <div class="oc-actions">
-                  ${focus.input ? html`<button @click=${() => ctx.prefill({ ...focus.input, provider: focus.provider })}>Open in Playground</button>` : ''}
-                  ${focus.external ? html`<button @click=${() => ctx.recover(focus.endpoint, focus.external)}>Recover in Queue</button>` : ''}
-                  ${focus.asset ? html`<a href=${'#assets/' + focus.asset}>View asset →</a>` : ''}
-                  ${fleet ? '' : html`<button
-                    @click=${handle(async () => {
-                      if (confirm('Delete this log? Saved images are separate.')) {
-                        await db.runs.delete(focus.id)
-                        focus = null
-                        browser = await list('runs')
-                        show()
-                      }
-                    })}
-                  >
-                    Delete log
-                  </button>`}
-                </div>
-              </div>`
-            : ''
-        }`,
-    )
-    if (dashboard && data.length) {
-      const target = ctx.root.querySelector('.oc-chart canvas')
-      import('chart.js/auto').then(({ default: Chart }) => {
-        if (signal.aborted || revision !== generation || !target.isConnected) return
-        const providers = [...new Set(data.map((r) => r.provider))]
-        const dates = [...new Set(data.map((r) => new Date(r.at).toISOString().slice(0, 10)))].reverse()
-        chart = new Chart(target, {
-          type: 'bar',
-          data: {
-            labels: dates,
-            datasets: providers.map((label, i) => ({
-              label,
-              data: dates.map(
-                (d) =>
-                  data.filter((r) => r.provider === label && new Date(r.at).toISOString().startsWith(d))
-                    .length,
-              ),
-              backgroundColor: ['#8553fd', '#4c9aff', '#a9cf5b', '#ee9861', '#e85d8d'][i % 5],
-              maxBarThickness: 60,
-            })),
-          },
-          options: {
-            animation: false,
-            maintainAspectRatio: false,
-            scales: {
-              x: { stacked: true },
-              y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
-            },
-          },
-        })
-      })
-    }
-  }
-  const subscription = liveQuery(() => list('runs')).subscribe({
-    next(data) {
-      browser = data
-      if (!fleet) show()
-    },
-    error(err) {
-      ctx.note(err.message)
-    },
-  })
-  signal.addEventListener('abort', () => {
-    subscription.unsubscribe()
-    chart?.destroy()
-  })
+
+function nextReset(period) {
+  const start = periodStart(period)
+  if (period !== 'Monthly') return start + (period === 'Daily' ? 1 : 7) * day
+  const d = new Date(start)
+  d.setUTCMonth(d.getUTCMonth() + 1)
+  return d.getTime()
 }
 
-export async function spending({ paint, handle }) {
-  let policies = await db.policies.toArray(),
-    rows = await list('runs'),
-    open = false
-  function show() {
-    const triggered = policies.filter((p) => usage(p, rows) >= p.limit)
-    const locked = policies.filter((p) => p.lock && usage(p, rows) + p.reserve > p.limit)
-    paint(
-      html`<div class="oc-title">
-          <h1>Spending controls</h1>
-          <button
-            class="oc-main"
-            @click=${() => {
-              open = true
-              show()
-            }}
-          >
-            ＋ Add alert
-          </button>
-        </div>
-        <p>
-          Local estimates only. Set a reserve per submission, including failed attempts. A lock checks this
-          browser’s recorded requests before submitting. Clearing logs resets the count. Provider billing and
-          other clients are independent.
-        </p>
-        <div class="oc-stats">
-          ${tile('Active', policies.length)}${tile('Triggered', triggered.length)}${tile('Locks', locked.length)}
-        </div>
-        <p class="oc-note">
-          ${locked.length ? 'New submissions blocked for ' + locked.map((p) => p.provider).join(', ') : 'No active locks'}
-        </p>
-        ${
-          open
-            ? html`<form
-                class="oc-form"
-                @submit=${handle(async (e) => {
-                  const f = Object.fromEntries(new FormData(e.target))
-                  const id = f.provider + '/' + f.period
-                  if (policies.some((p) => p.id === id))
-                    throw Error('There is already a rule for this period.')
-                  const reserve = Number(f.reserve),
-                    limit = Number(f.limit)
-                  if (![reserve, limit].every((x) => x > 0 && Number.isFinite(x)))
-                    throw Error('Enter two positive amounts.')
-                  if (policies.some((p) => p.provider === f.provider && p.reserve !== reserve))
-                    throw Error('Use the same reserve for all periods on one provider.')
-                  await db.policies.add({
-                    id,
-                    provider: f.provider,
-                    period: f.period,
-                    limit,
-                    reserve,
-                    lock: !!f.lock,
-                  })
-                  policies = await db.policies.toArray()
-                  open = false
-                  show()
-                })}
-              >
-                <h2>Add a spending alert</h2>
-                <label
-                  >Provider<select name="provider">
-                    <option>fal</option>
-                    <option>replicate</option>
-                    <option>imagineart</option>
-                  </select></label
-                >
-                <label
-                  >Period · resets at midnight UTC<select name="period">
-                    <option>Daily</option>
-                    <option>Weekly</option>
-                    <option>Monthly</option>
-                  </select></label
-                >
-                <label
-                  >Threshold (USD)<input type="number" required step="any" min="0.000001" name="limit"
-                /></label>
-                <label
-                  >Reserve per submission (USD)<input
-                    type="number"
-                    required
-                    step="any"
-                    min="0.000001"
-                    name="reserve"
-                /></label>
-                <label><input type="checkbox" name="lock" /> Block requests over the threshold</label>
-                <div>
-                  <button
-                    type="button"
-                    @click=${() => {
-                      open = false
-                      show()
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button class="oc-main">Save alert</button>
-                </div>
-              </form>`
-            : ''
-        }
-        ${policies.map(
-          (p) =>
-            html`<div class="oc-entry">
-              <b>${p.provider}</b
-              ><span
-                >${p.period} · ${usd.format(p.reserve)} per request ·
-                ${p.lock ? 'Auto-lock' : 'Alert only'}</span
-              ><span>${usd.format(usage(p, rows))} / ${usd.format(p.limit)}</span
-              ><button
-                @click=${handle(async () => {
-                  await db.policies.delete(p.id)
-                  policies = await db.policies.toArray()
-                  show()
-                })}
-              >
-                Remove
-              </button>
-            </div>`,
-        )}`,
-    )
+function estimator({ runner, handle }) {
+  return html`<details class="oc-panel">
+    <summary>Advanced · estimate a hosted request</summary>
+    <p>Get a quote before running a model. This sends the inputs to fal and requires your own
+      <a href="https://github.com/imagine-art/OpenFal#provider-keys" target="_blank" rel="noreferrer">fal key on the runner ↗</a>.</p>
+    <form class="oc-form" @submit=${handle(async (e) => {
+      const form = e.target
+      const output = form.querySelector('output')
+      output.textContent = ''
+      if (!runner.status?.providers?.includes('fal')) return runner.open(true)
+      let input
+      try {
+        input = JSON.parse(form.payload.value)
+      } catch {
+        throw Error('Enter valid JSON. Check for missing quotes and commas.')
+      }
+      if (!input || Array.isArray(input) || typeof input !== 'object') throw Error('Enter inputs as a JSON object.')
+      output.textContent = 'Getting estimate…'
+      form.querySelector('button').disabled = true
+      try {
+        const response = await runner.estimate({ endpoint: form.endpoint.value.trim(), input })
+        const price = validPrice(response)
+        output.textContent = price === null ? 'No complete quote returned. Check the model and input.' : usd.format(price)
+      } catch (err) {
+        output.textContent = err.message
+      } finally {
+        form.querySelector('button').disabled = false
+      }
+    })}>
+      <label>Endpoint<input name="endpoint" value="fal-ai/flux/schnell" required /></label>
+      <label>JSON input<textarea name="payload" rows="4">{"prompt":"A paper kite above the dunes"}</textarea></label>
+      <button>${runner.status?.providers?.includes('fal') ? 'Get estimate' : 'Connect runner'}</button><output></output>
+    </form>
+    <a href="#compute">Calculate computer rental cost →</a>
+  </details>`
+}
+
+export function spending(ctx) {
+  const { paint, signal, root, note, handle } = ctx
+  let policies = [], rows = [], updated, editing, timer
+  const close = () => {
+    root.querySelector('dialog')?.close()
+    editing = null
+    show()
   }
-  show()
+  const save = async (e) => {
+    e.preventDefault()
+    const form = e.target
+    const f = Object.fromEntries(new FormData(form))
+    const id = f.provider + '/' + f.period, reserve = Number(f.reserve), limit = Number(f.limit)
+    const button = form.querySelector('[type=submit]')
+    button.disabled = true
+    try {
+      if (![reserve, limit].every(value => value > 0 && Number.isFinite(value)))
+        throw Error('Enter two positive amounts.')
+      await db.transaction('rw', db.policies, async () => {
+        const other = (await db.policies.toArray()).filter(p => p.id !== editing.id)
+        if (other.some(p => p.id === id)) throw Error('There is already a rule for this provider and period.')
+        const conflict = other.find(p => p.provider === f.provider && p.reserve !== reserve)
+        if (conflict) throw Error('Use the same reserve for all periods on this provider (' + usd.format(conflict.reserve) + ').')
+        if (editing.id && editing.id !== id) await db.policies.delete(editing.id)
+        await db.policies.put({ id, provider: f.provider, period: f.period, reserve, limit, lock: !!f.lock })
+      })
+      close()
+    } catch (error) {
+      form.querySelector('output').textContent = error.message
+    } finally {
+      button.disabled = false
+    }
+  }
+  function show() {
+    if (signal.aborted) return
+    const triggered = policies.filter(p => micros(usage(p, rows)) >= micros(p.limit))
+    const locked = policies.filter(p => p.lock && micros(usage(p, rows) + p.reserve) > micros(p.limit))
+    const edit = (policy = {}) => {
+      editing = policy
+      show()
+    }
+    paint(html`
+      <div class="oc-title">
+        <h1>Spending controls</h1>
+        <button class="oc-main" @click=${() => edit()}>＋ Add alert</button>
+      </div>
+      <p>Set an estimated amount per request and choose when this browser should warn you or block new submissions.
+        For example, choose a daily cap for one provider.</p>
+      <div class="oc-stats">
+        ${tile('Active', policies.length)}${tile('Triggered', triggered.length)}${tile('Locks', locked.length)}
+      </div>
+      <div class="oc-note" data-blocked=${!!locked.length} role="status">
+        ${locked.length ? 'New submissions blocked for ' + [...new Set(locked.map(p => p.provider))].join(', ') : 'No active locks'}
+        · Updated ${when(updated)}
+      </div>
+      <p>Checks apply before each recorded submission, including training. Existing requests continue.
+        Failed attempts count. Deleting logs changes these totals. Other clients and provider bills are separate.</p>
+      ${policies.map(p => html`<details class="oc-rule">
+        <summary>${p.provider} · ${p.period} · ${usd.format(usage(p, rows))} / ${usd.format(p.limit)}
+          <span>${locked.includes(p) ? 'Blocked' : triggered.includes(p) ? 'Alert reached' : p.lock ? 'Lock enabled' : 'Alert only'}</span>
+        </summary>
+        <p>${usd.format(p.reserve)} reserved per request. Resets ${when(nextReset(p.period))} in your time zone.
+          ${rows.filter(r => r.provider === p.provider && ['queued', 'running', 'in_progress', 'in_queue'].includes(r.state)).length}
+          active in this browser.</p>
+        <div class="oc-actions">
+          <button @click=${() => edit(p)}>Edit alert</button>
+          <button @click=${handle(async () => {
+            if (confirm('Remove the ' + p.period.toLowerCase() + ' spending rule for ' + p.provider + '?'))
+              await db.policies.delete(p.id)
+          })}>Remove</button>
+        </div>
+      </details>`)}
+      ${estimator(ctx)}
+      ${editing ? html`<dialog class="oc-alert" aria-labelledby="oc-alert-title" @cancel=${close}>
+        <form class="oc-form" @submit=${save}>
+          <h2 id="oc-alert-title">${editing.id ? 'Edit spending alert' : 'Add a spending alert'}</h2>
+          <label>Provider<select name="provider">
+            ${['fal','replicate','imagineart'].map(name => html`<option ?selected=${editing.provider === name}>${name}</option>`)}
+          </select></label>
+          <label>Period · resets at midnight UTC<select name="period">
+            ${['Daily','Weekly','Monthly'].map(name => html`<option ?selected=${editing.period === name}>${name}</option>`)}
+          </select></label>
+          <label>Threshold (USD)<input type="number" required step="0.000001" min="0.000001" name="limit" .value=${String(editing.limit ?? '')} /></label>
+          <label>Reserve per submission (USD)<input type="number" required step="0.000001" min="0.000001" name="reserve" .value=${String(editing.reserve ?? '')} /></label>
+          <label><input type="checkbox" name="lock" ?checked=${editing.lock} /> Block requests over the threshold</label>
+          <output role="alert"></output>
+          <div class="oc-actions">
+            <button type="button" @click=${close}>Cancel</button>
+            <button type="submit" class="oc-main">Save alert</button>
+          </div>
+        </form>
+      </dialog>` : nothing}
+    `)
+    const dialog = root.querySelector('dialog')
+    if (dialog && !dialog.open) dialog.showModal()
+    clearTimeout(timer)
+    timer = setTimeout(show, nextReset('Daily') - Date.now() + 10)
+  }
+  const observer = liveQuery(() => Promise.all([db.policies.toArray(), list('runs')])).subscribe({
+    next([rules, history]) {
+      policies = rules
+      rows = history
+      updated = Date.now()
+      show()
+    },
+    error(error) { note(error.message) },
+  })
+  signal.addEventListener('abort', () => {
+    observer.unsubscribe()
+    clearTimeout(timer)
+  }, { once: true })
 }

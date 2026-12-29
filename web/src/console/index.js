@@ -8,18 +8,16 @@ import {
   Server,
   Gauge,
   KeyRound,
-  SlidersHorizontal,
   Workflow,
   HardDrive,
   Images,
-  Coins,
   Webhook,
   Terminal,
   Sparkles,
   Scissors,
   GraduationCap,
 } from 'lucide'
-import { activity, spending } from './activity'
+import { spending } from './activity'
 import { requests } from './requests.js'
 import { operator } from './operator'
 import { assets } from './assets.js'
@@ -29,7 +27,7 @@ import './console.css'
 const groups = [
   [
     'Workspace',
-    ['dashboard', 'Dashboard', Blocks, activity],
+    ['dashboard', 'Dashboard', Blocks, requests],
     ['requests', 'Requests', Clock, requests],
     ['assets', 'Assets', Images, assets],
     ['agent', 'Agent', Sparkles, agent],
@@ -45,8 +43,7 @@ const groups = [
   ],
   [
     'Manage',
-    ['usage', 'Usage & analytics', ChartNoAxesCombined, activity],
-    ['pricing', 'Pricing', Coins, operator],
+    ['usage', 'Usage & analytics', ChartNoAxesCombined, requests],
     ['spending', 'Spending controls', Gauge, spending],
     ['keys', 'API keys', KeyRound, operator],
     ['hooks', 'Webhooks', Webhook, operator],
@@ -63,6 +60,8 @@ export function createConsole(services, overrides = {}) {
         throw Error('Incompatible console module ' + id)
       modules.set(id, { ...plug, label })
     }
+  // Older bookmarks open spending controls without putting pricing in navigation.
+  modules.set('pricing', modules.get('spending'))
   let current
   function show(view, id) {
     current?.abort()
@@ -77,7 +76,7 @@ export function createConsole(services, overrides = {}) {
       html`<aside class="oc-sidebar">
           <a href="#home" class="oc-logo"><img src="./logo-on-light.svg" alt="OpenFal" /></a>
           <div class="oc-quick"><a href="#explore">Explore ↗</a><a href="#workflows">Workflows ↗</a></div>
-          ${groups.map(([title, ...items]) => html`<div><small>${title}</small>${items.map(([slug, name, icon]) => html`<a class=${slug === view ? 'selected' : ''} href=${'#' + slug}>${createElement(icon)} ${name}</a>`)}</div>`)}
+          ${groups.map(([title, ...items]) => html`<div><small>${title}</small>${items.map(([slug, name, icon]) => html`<a aria-current=${slug === view ? 'page' : 'false'} class=${slug === view ? 'selected' : ''} href=${'#' + slug}>${createElement(icon)} ${name}</a>`)}</div>`)}
         </aside>
         <div class="oc-stage">
           <div class="oc-top">
@@ -87,7 +86,7 @@ export function createConsole(services, overrides = {}) {
               .value=${view}
               @change=${(e) => (location.hash = e.target.value)}
             >
-              ${Array.from(modules, ([id, item]) => html`<option value=${id} ?selected=${view === id}>${item.label}</option>`)}
+              ${Array.from([...modules].filter(([id]) => id !== 'pricing' || id === view), ([id, item]) => html`<option value=${id} ?selected=${view === id}>${item.label}</option>`)}
             </select>
             <button @click=${services.runner.open}>
               ${services.runner.status ? 'Connected' : 'Connect runner'}

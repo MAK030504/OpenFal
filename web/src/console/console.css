@@ -464,3 +464,43 @@ body.operator main.wrap {
 #console .oc-title h3 {
   margin-right: auto;
 }
+#console :is(button, a, select, input, textarea):focus-visible {
+  outline: 2px solid #cdbdff;
+  outline-offset: 3px;
+}
+#console button:disabled {
+  cursor: default;
+  opacity: .58;
+}
+#console .oc-alert {
+  padding: 0;
+  width: min(440px, 94vw);
+  border: 0;
+  border-radius: 10px;
+  background: #1e1e21;
+  color: inherit;
+  max-height: 94dvh;
+  overflow: auto;
+}
+#console .oc-alert .oc-form {
+  margin: 0;
+}
+#console .oc-alert::backdrop {
+  background: #0009;
+}
+#console .oc-rule {
+  border-bottom: 1px solid var(--line);
+}
+#console .oc-rule summary span {
+  display: inline-block;
+  margin-left: 1em;
+  color: #c8aeff;
+}
+#console .oc-note[data-blocked=true] {
+  background: #483421;
+  color: #ffdbad;
+}
+#console :is(.oc-chart, .oc-form, .oc-panel, .oc-entry, .oc-title, .oc-actions, .oc-grid) > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

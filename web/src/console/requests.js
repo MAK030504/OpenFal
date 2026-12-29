@@ -1,6 +1,7 @@
 import { liveQuery } from 'dexie'
 import { html, nothing } from 'lit-html'
 import { validRequest } from '../history/lifecycle.js'
+import { charts } from './charts.js'
 import { tile } from './activity.js'
 import { db, list, when, periodStart, day, usd, exportJSON } from './store.js'
 import './requests.css'
@@ -22,6 +23,9 @@ const pageSize = 12
 
 export function requests(ctx) {
   const { signal, paint, root, handle, note } = ctx
+  const { view } = ctx
+  const dashboard = view === 'dashboard'
+  const plot = view === 'usage' || dashboard ? charts(ctx) : null
   const filters = { period: '', query: '', provider: '', status: '' }
   let selected = ctx.id,
     rows = [],
@@ -36,7 +40,7 @@ export function requests(ctx) {
     if (!id) dialog?.close()
     selected = id
     if (button) opener = button
-    history.replaceState(null, '', id ? '#requests/' + id : '#requests')
+    history.replaceState(null, '', '#' + view + (id ? '/' + id : ''))
     show()
     if (!id) {
       const target = opener?.isConnected ? opener : root.querySelector('[type=search]')
@@ -175,7 +179,7 @@ export function requests(ctx) {
     paint(
       html`<section class="or-history" aria-label="Request history">
         <div class="oc-title">
-          <h1>Requests</h1>
+          <h1>${dashboard ? 'Dashboard' : view === 'usage' ? 'Usage & analytics' : 'Requests'}</h1>
           <select aria-label="Period" .value=${filters.period} @change=${choose('period')}>
             <option value="">All time</option>
             <option value="1">Last 24 hours</option>
@@ -186,12 +190,19 @@ export function requests(ctx) {
             Export JSON
           </button>
         </div>
+        ${dashboard ? html`<p>Create pictures, open saved work and check how your requests are progressing in this browser.</p>
+          <div class="oc-actions"><a class="oc-main" href="#agent">Start an image project</a>
+            <a href="#assets">Browse assets</a><a href="#workflows">Build a workflow</a><a href="#usage">Explore usage</a>
+          </div>` : plot ? html`<p>Compare recorded requests and estimated costs in this browser.
+            Estimates use your reserves. Check the provider for final charges. <a href="#spending">Spending controls →</a></p>` : nothing}
         <div class="oc-stats">
           ${tile('Requests', data.length, 'This browser')}
           ${tile('Completed', done.length, data.filter((r) => r.state === 'failed').length + ' failed')}
           ${tile('Mean time', timed.length ? (total / timed.length / 1000).toFixed(2) + 's' : '—', 'Completed runs')}
-          ${tile('Estimated spend', usd.format(priced.reduce((sum, r) => sum + r.estimate, 0)), unknown + ' unpriced · manual rates')}
+          ${tile('Estimated spend', unknown && !priced.length ? 'Unknown' : usd.format(priced.reduce((sum, r) => sum + r.estimate, 0)), unknown + ' unpriced · manual rates')}
         </div>
+        ${plot ? plot(data, show) : nothing}
+        ${plot ? html`<div class="oc-title"><h3>Request history</h3><a href="#spending">Review limits →</a></div>` : nothing}
         <div class="or-filters">
           <input
             type="search"
