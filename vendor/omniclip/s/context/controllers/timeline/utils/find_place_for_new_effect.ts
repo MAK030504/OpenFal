@@ -7,9 +7,9 @@ export function find_place_for_new_effect(effects: AnyEffect[], tracks: XTrack[]
 	let track = 0
 	for(let track_index = 0; track_index < tracks.length; track_index++) {
 		const track_effects = effects.filter(effect => effect.track === track_index)
-		const track_effect = track_effects[track_effects.length - 1]
+		const track_effect = track_effects.sort((a,b) => (b.start_at_position+b.end-b.start)-(a.start_at_position+a.end-a.start))[0]
 		if(track_effect) {
-			const new_closest_position = track_effect.start_at_position + track_effect.end
+			const new_closest_position = track_effect.start_at_position + track_effect.end - track_effect.start
 			if(closestPosition !== 0 && !closestPosition || new_closest_position < closestPosition) {
 				closestPosition = new_closest_position
 				track = track_effect.track

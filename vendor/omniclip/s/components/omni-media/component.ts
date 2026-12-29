@@ -75,8 +75,8 @@ export const OmniMedia = shadow_component(use => {
 			>
 				<div class="media-element">
 					${video.element}
-					<div @click=${() => managers.videoManager.create_and_add_video_effect(video, use.context.state)} class="add-btn">${addSvg}</div>
-					<div @click=${() => media_controller.delete_file(video)} class="delete-btn">${binSvg}</div>
+					<div @click=${() => managers.videoManager.create_and_add_video_effect(video, use.context.state)} title="Add to timeline" class="add-btn">${addSvg}</div>
+					<div @click=${() => media_controller.delete_file(video)} title="Remove file" class="delete-btn">${binSvg}</div>
 				</div>
 				<span class="media-name">${video.file.name}</span>
 			</div>
@@ -89,8 +89,8 @@ export const OmniMedia = shadow_component(use => {
 			>
 				<div class="media-element">
 					${image.element}
-					<div @click=${() => managers.imageManager.create_and_add_image_effect(image, use.context.state)} class="add-btn">${addSvg}</div>
-					<div @click=${() => media_controller.delete_file(image)} class="delete-btn">${binSvg}</div>
+					<div @click=${() => managers.imageManager.create_and_add_image_effect(image, use.context.state)} title="Add to timeline" class="add-btn">${addSvg}</div>
+					<div @click=${() => media_controller.delete_file(image)} title="Remove file" class="delete-btn">${binSvg}</div>
 				</div>
 				<span class="media-name">${image.file.name}</span>
 			</div>
@@ -104,20 +104,18 @@ export const OmniMedia = shadow_component(use => {
 				<div class="media-element audio">
 					${audio.element}
 					${audioWaveSvg}
-					<div @click=${() => managers.audioManager.create_and_add_audio_effect(audio, use.context.state)} class="add-btn">${addSvg}</div>
-					<div @click=${() => media_controller.delete_file(audio)} class="delete-btn">${binSvg}</div>
+					<div @click=${() => managers.audioManager.create_and_add_audio_effect(audio, use.context.state)} title="Add to timeline" class="add-btn">${addSvg}</div>
+					<div @click=${() => media_controller.delete_file(audio)} title="Remove file" class="delete-btn">${binSvg}</div>
 				</div>
 				<span class="media-name">${audio.file.name}</span>
 			</div>
 		`
 	}
 
-	return StateHandler(Op.all(
-		use.context.is_webcodecs_supported.value,
-		use.context.helpers.ffmpeg.is_loading.value), () => html`
+	return StateHandler(use.context.is_webcodecs_supported.value, () => html`
 		<form>
-			<label class="import-btn" for="import">${importFileSvg} Import Multimedia</label>
-			<input type="file" accept="image/*, video/*, .mp3" id="import" class="hide" @change=${(e: Event) => media_controller.import_file(e.target as HTMLInputElement)}>
+			<label class="import-btn" for="import">${importFileSvg} Add files</label>
+			<input type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,audio/mpeg,audio/wav" id="import" class="hide" @change=${(e: Event) => media_controller.import_file(e.target as HTMLInputElement)}>
 		</form>
 		<div class="media">
 			${placeholders.map(_ => html`<div class="box placeholder">${loadingSvg}</div>`)}

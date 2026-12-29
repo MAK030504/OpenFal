@@ -1,5 +1,5 @@
 import {generate_id} from "@benev/slate"
-import {FabricText} from "fabric/dist/index.mjs"
+import {FabricText} from "fabric"
 
 import {Compositor} from "../controller.js"
 import {Actions} from "../../../actions.js"
@@ -21,9 +21,9 @@ export class TextManager extends Map<string, FabricText> {
 			end: 5000,
 			track: 0,
 			size: 38,
-			content: "example",
+			content: "Title",
 			style: "normal",
-			font: "Lato",
+			font: "Inter Variable",
 			color: "#e66465",
 			align: "center",
 			rect: {
@@ -105,7 +105,8 @@ export class TextManager extends Map<string, FabricText> {
 		this.actions.set_font_style(effect, style)
 		this.#clicked_effect!.style = style
 		const text = this.compositor.canvas.getActiveObject()! as FabricText
-		text.set("fontStyle", style)
+		text.set("fontStyle", style === "italic" ? "italic" : "normal")
+		text.set("fontWeight", style === "bold" ? "bold" : "normal")
 		update_compositor()
 	}
 
@@ -147,6 +148,6 @@ export class TextManager extends Map<string, FabricText> {
 			height
 		}
 		this.#clicked_effect!.rect = rect
-		this.actions.set_text_rect(this.#clicked_effect!, {...rect})
+
 	}
 }

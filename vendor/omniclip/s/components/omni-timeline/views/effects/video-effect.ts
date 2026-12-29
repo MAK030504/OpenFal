@@ -11,7 +11,7 @@ export const VideoEffect = shadow_view(use => (effect: XVideoEffect, timeline: G
 	const [visibleFilmstripFrames, setVisibleFilmstripFrames, getVisibleFilmstripFrames] = use.state<{url: string, left: number}[]>([])
 
 	const {recalculate_filmstrip_frames, filmstrip} = use.once(() => {
-		const filmstrip = new Filmstrip(effect, use.context.controllers.media, use.context.helpers.ffmpeg)
+		const filmstrip = new Filmstrip(effect, use.context.controllers.media)
 
 		const recalculate_filmstrip_frames = async (force_recalculate?: boolean) => {
 			const get_effect = use.context.state.effects.find(e => e.id === effect.id) as XVideoEffect

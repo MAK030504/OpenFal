@@ -34,7 +34,8 @@ export class AudioManager extends Map<string, HTMLAudioElement> {
 	add_audio_effect(effect: AudioEffect, file: File, recreate?: boolean) {
 		const audio = document.createElement("audio")
 		const source = document.createElement("source")
-		source.type = "audio/mp3"
+		source.type = file.type
+		audio.volume = effect.volume ?? 1
 		source.src = URL.createObjectURL(file)
 		audio.append(source)
 		this.set(effect.id, audio)

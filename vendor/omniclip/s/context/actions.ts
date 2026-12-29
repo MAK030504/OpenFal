@@ -55,6 +55,17 @@ export const non_historical_actions = actionize_non_historical({
 })
 
 export const historical_actions = actionize_historical({
+    restore_cut: state => (cut: typeof state) => {
+        Object.assign(state, cut)
+    },
+    set_volume: state => (id: string, volume: number) => {
+        const effect = state.effects.find(item => item.id === id)
+        if (effect) effect.volume = volume
+    },
+    set_transform: state => (id: string, rect: Partial<EffectRect>) => {
+        const effect = state.effects.find(item => item.id === id)
+        if (effect && effect.kind !== "audio") Object.assign(effect.rect, rect)
+    },
 	set_project_name: state => (value: string) => {
 		state.projectName = value
 	},

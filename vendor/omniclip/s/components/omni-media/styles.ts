@@ -20,7 +20,7 @@ export const styles = css`
 		gap: 0.1em;
 		letter-spacing: 0.5px;
 		transition: opacity 0.5s ease 0s;
-		color: gray;
+		color: inherit;
 		cursor: pointer;
 
 		&:hover {
@@ -69,7 +69,7 @@ export const styles = css`
 				& .duration {
 					display: flex;
 					position: absolute;
-					color: yellow;
+					color: white;
 					bottom: 0;
 					left: 0;
 				}

@@ -1,5 +1,5 @@
 import {pub, reactor, signal} from "@benev/slate"
-import {Canvas, Rect} from "fabric/dist/fabric.mjs"
+import {Canvas, Rect} from "fabric"
 
 import {Actions} from "../../actions.js"
 import {Media} from "../media/controller.js"
@@ -40,7 +40,7 @@ export class Compositor {
 	managers: Managers
 
 	constructor(private actions: Actions) {
-	this.canvas = new Canvas(this.canvas_element, {width: 1920, height: 1080, renderOnAddRemove: true, preserveObjectStacking: true, imageSmoothingEnabled: false})
+	this.canvas = new Canvas(this.canvas_element, {width: 1920, height: 1080, renderOnAddRemove: true, preserveObjectStacking: true, enableRetinaScaling: false, selection: false, imageSmoothingEnabled: false})
 	this.init_guidelines()
 	this.#on_new_canvas_object_set_handle_styles()
 	this.#on_selected_canvas_object()
@@ -103,7 +103,7 @@ export class Compositor {
 	}
 
 	get_effects_relative_to_timecode(effects: AnyEffect[], timecode: number) {
-		return effects.filter(effect => effect.start_at_position <= timecode && timecode <= effect.start_at_position + (effect.end - effect.start))
+		return effects.filter(effect => effect.start_at_position <= timecode && timecode < effect.start_at_position + (effect.end - effect.start))
 	}
 
 	#update_currently_played_effects(effects: AnyEffect[], timecode: number, exporting?: boolean) {
@@ -121,21 +121,20 @@ export class Compositor {
 	}
 
 	#draw_in_correct_order(effects: AnyEffect[]) {
-		const max_track = 4 // lower track means it should draw on top of higher tracks, although moveObjectTo z-index works in reverse
 		for(const effect of effects) {
 			if(effect.kind === "image") {
 				const image = this.managers.imageManager.get(effect.id)
 				if(image)
-					this.canvas.moveObjectTo(image, max_track - effect.track)
+					this.canvas.bringObjectToFront(image)
 			}
 			else if(effect.kind === "video") {
 				const video = this.managers.videoManager.get(effect.id)
 				if(video)
-					this.canvas.moveObjectTo(video, max_track - effect.track)
+					this.canvas.bringObjectToFront(video)
 			}
 			else if(effect.kind === "text") {
 				const text = this.managers.textManager.get(effect.id)!
-				this.canvas.moveObjectTo(text, max_track - effect.track)
+				this.canvas.bringObjectToFront(text)
 			}
 		}
 	}
@@ -146,7 +145,7 @@ export class Compositor {
 			if(effect.kind === "audio") {
 				const audio = this.managers.audioManager.get(effect.id)
 				if(!redraw && audio?.paused && this.#is_playing.value) {await audio.play()}
-				if(redraw && timecode && audio) {
+				if(redraw && audio) {
 					const current_time = this.get_effect_current_time_relative_to_timecode(effect, timecode)
 					audio.currentTime = current_time
 					await this.#onSeeked(audio)
@@ -157,7 +156,7 @@ export class Compositor {
 				const video = this.managers.videoManager.get(effect.id)
 				const element = video?._originalElement as HTMLVideoElement | null
 				if(!redraw && element?.paused && this.#is_playing.value) {await element.play()}
-				if(redraw && timecode && element) {
+				if(redraw && element) {
 					const current_time = this.get_effect_current_time_relative_to_timecode(effect, timecode)
 					element.currentTime = current_time
 					await this.#onSeeked(element)
@@ -263,25 +262,13 @@ export class Compositor {
 			if(e.target) {this.canvas.setActiveObject(e.target)}
 			if(selected_effect?.kind === "text") {this.managers.textManager.set_clicked_effect(selected_effect)}
 		})
-		this.canvas.on("mouse:up", (e) => {
-			//@ts-ignore
-			const selected_effect = e.target ? e.target.effect as Exclude<AnyEffect, AudioEffect> : null
-			if(selected_effect) {
-				const {rect: {position_on_canvas: {x, y}}} = selected_effect
-				if(x !== e.target!.left || y !== e.target!.top) {
-					this.actions.set_position_on_canvas(selected_effect, e.target!.left, e.target!.top);
-					this.actions.set_rotation(selected_effect, e.target!.angle)
-					this.actions.set_effect_scale(selected_effect, e.target!.getObjectScaling())
-					//@ts-ignore
-					e.target.effect = {...e.target.effect,
-						rect: {position_on_canvas: {x: e.target!.left, y: e.target!.top},
-						rotation: e.target!.angle,
-						scaleX: e.target!.getObjectScaling().x,
-						scaleY: e.target!.getObjectScaling().y}
-					} as Exclude<AnyEffect, AudioEffect>
-				}
-			}
-		})
+		this.canvas.on("object:modified", ({target}) => {
+            const effect = (target as any)?.effect
+            if (effect) this.actions.set_transform(effect.id, {
+                position_on_canvas: {x: target.left, y: target.top},
+                rotation: target.angle, scaleX: target.scaleX, scaleY: target.scaleY,
+            })
+        })
 	}
 
 	async recreate(effects: AnyEffect[], media: Media) {
@@ -322,7 +309,16 @@ export class Compositor {
 					object.angle = effect.rect.rotation
 					object.scaleX = effect.rect.scaleX
 					object.scaleY = effect.rect.scaleY
-					object.setCoords()
+					Object.assign(object, {effect})
+                    if (effect.kind === "text") {
+                        object.set({
+                            text: effect.content, fontSize: effect.size, textAlign: effect.align,
+                            fontFamily: effect.font, fill: effect.color,
+                            fontWeight: effect.style === "bold" ? "bold" : "normal",
+                            fontStyle: effect.style === "italic" ? "italic" : "normal"
+                        })
+                    }
+                    object.setCoords()
 					this.canvas.renderAll()
 				}
 			}

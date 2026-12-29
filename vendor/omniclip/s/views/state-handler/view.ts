@@ -15,7 +15,7 @@ const errorState = shadow_view(use => (reason: string) => {
 		return html`
 			<div class="box">
 				<p>Browser not supported </p>
-				<p>to use omniclip, you need to use latest version of either:</p>
+				<p>Open the video editor in a recent version of</p>
 				<ul>
 					<li>Google Chrome</li>
 					<li>Microsoft Edge</li>
@@ -23,7 +23,7 @@ const errorState = shadow_view(use => (reason: string) => {
 			</div>
 			`
 	} else {
-		return html`<div>FFMPEG ERROR LOADING: ${reason}</div>`
+		return html`<div>Could not open the editor. ${reason}</div>`
 	}
 })
 

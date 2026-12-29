@@ -1,5 +1,5 @@
 import {generate_id} from "@benev/slate"
-import {FabricImage} from "fabric/dist/index.mjs"
+import {FabricImage} from "fabric"
 
 import {Compositor} from "../controller.js"
 import {Actions} from "../../../actions.js"
@@ -31,7 +31,10 @@ export class ImageManager extends Map<string, FabricImage> {
 				scaleY: 1
 			}
 		}
-		const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
+		const r = effect.rect
+        r.scaleX = r.scaleY = Math.min(state.settings.width/r.width, state.settings.height/r.height)
+        r.position_on_canvas = {x: (state.settings.width-r.width*r.scaleX)/2, y: (state.settings.height-r.height*r.scaleY)/2}
+        const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
 		effect.start_at_position = position!
 		effect.track = track
 		await this.add_image_effect(effect, image.file)
