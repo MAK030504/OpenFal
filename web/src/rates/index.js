@@ -21,10 +21,10 @@ function schedule(model, length, reference) {
   const constraint = duration || source?.measure
   if (duration?.values && !duration.values.includes(String(length)))
     return { problem: 'Choose ' + duration.values.join(', ') + ' s' }
-  if (constraint && (length < constraint.min || length > constraint.max))
+  if (constraint && (length < (constraint.min ?? 0) || length > (constraint.max ?? Infinity)))
     return { problem: 'Use ' + constraint.min + '–' + constraint.max + ' s' }
   const refs = detail(model, 'reference_video_urls')?.measure
-  if (refs && reference > 0 && (reference < refs.min || reference > refs.max))
+  if (refs && reference > 0 && (reference < (refs.min ?? 0) || reference > (refs.max ?? Infinity)))
     return { problem: 'Use ' + refs.min + '–' + refs.max + ' s of reference video' }
   return { seconds: length + (refs ? reference : 0) }
 }
@@ -154,7 +154,7 @@ export function mountRates(root, route, id) {
         <small>Only models that bill for reference footage add its length.</small>` :
         'Use whole numbers. Choose at least one item and one second, or zero seconds for unused references.'}</p>
     </div>
-    <p class="rt-help">${visible} models · Groups use the first listed price tier for each model. “Cheapest” compares matching settings and units only. Estimated prices (≈) are excluded. Savings use the highest and lowest matching prices.</p>
+    <p class="rt-help">${visible} models · Groups use each model’s lowest ImagineArt tier. Choose a resolution to compare that size. “Cheapest” compares matching settings and units only. Estimated prices (≈) are excluded. Savings use the highest and lowest matching prices.</p>
     ${sections.map(rows => html`<section><h2>${kinds[rows[0].model.kind]} · ${label(rows[0].first)} / ${rows[0].first.unit}</h2>
       ${rows.sort(sort).map(card)}</section>`)}
     ${!visible ? html`<p role="status">No matching rates. Try a different name or choose all sizes.</p>` : nothing}
