@@ -7,6 +7,7 @@ import { platformClient, servePlatform } from '../control/platform-api.mjs'
 // The only network tests are explicitly opt-in and use public reads with no key.
 const sentinel = 'transport-only'
 const target = 'https://storage.example.org/files/pine.png?size=8&v=3'
+const storedFile = 'https://v3.fal.media/files/b/abc/pine.png'
 const asset = { asset_id: 'photo' }
 const logFilters = [{ key: 'stage', condition_type: 'in', value: ['load', 'render'] }]
 const bodies = {
@@ -51,7 +52,7 @@ const fields = {
   entity_id: 'glade', tag_id: 'tag', asset_id: 'photo', owner: 'river', name: 'sky',
   file: 'art/cloud study.bin', target_path: 'upload/study.bin', dir: 'art/2026',
   id: 'gpu-2', key_id: 'review', 'Idempotency-Key': 'retry-01',
-  url: target, endpoint_id: ['studio/sky', 'studio/field'], compute_cluster: 'lab', source: 'invoice',
+  url: storedFile, endpoint_id: ['studio/sky', 'studio/field'], compute_cluster: 'lab', source: 'invoice',
 }
 const filters = {
   getModels: { q: 'moon & sky', limit: 1, cursor: 'e+x=' },
@@ -156,7 +157,10 @@ test('invalid paths, headers, query parameters and bodies never reach the networ
     { operation: 'serverlessDownloadFile', params: { file: 'images/%2e%2e/other' } },
     { operation: 'serverlessUploadLocalFile', params: { target_path: 'art' }, body: { name: 'x', base64: '*' } },
     { operation: 'serverlessUploadLocalFile', params: { target_path: 'art' }, body: { name: 'x', base64: 'A' } },
-    { operation: 'signStorageFileUrl', params: { url: target }, body: { expiration_seconds: 0 } },
+    { operation: 'signStorageFileUrl', params: { url: storedFile }, body: { expiration_seconds: 0 } },
+    { operation: 'signStorageFileUrl', params: { url: storedFile + '?token=x' }, body: { expiration_seconds: 60 } },
+    { operation: 'getStorageFileAcl', params: { url: storedFile + '?size=8' } },
+    { operation: 'setStorageFileAcl', params: { url: storedFile + '#preview' }, body: bodies.setStorageFileAcl },
     { operation: 'createApiKey', params: {}, body: { alias: 'report', preset: 'INVALID' } },
     { operation: 'getFocusReport', params: { source: 'invoice', billing_month: 'April' } },
     { operation: 'listOrganizationAuditEvents', params: { start: 'today' } },
