@@ -22,6 +22,9 @@ export async function sdkClient({
   const info = async () => (await request('')).json()
   const { endpoint, local } = await info()
   function client(confirmed) {
+    // queue.submit overrides maxRetries. Each explicit submit gets a fresh
+    // transport so an interrupted response cannot trigger a second POST.
+    let sent = false
     return createFalClient({
       credentials: 'scoped', retry: { maxRetries: 0 },
       fetch(url, init) {
@@ -29,6 +32,8 @@ export async function sdkClient({
         if (target.origin !== 'https://queue.fal.run') throw Error('Only scoped queue operations are supported.')
         if (init.method === 'POST' && target.pathname === '/' + endpoint) {
           if (!local && confirmed !== true) throw Error('Confirm provider charges first.')
+          if (sent) throw Error('The runner may have accepted this job. Inspect existing requests before trying again.')
+          sent = true
           return request('', 'POST', { endpoint, input: JSON.parse(init.body), confirmed }, init.signal)
         }
         const match = /\/requests(\/[a-z0-9_-]{1,128}(?:\/(?:status|cancel))?)$/i.exec(target.pathname)
