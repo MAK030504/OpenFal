@@ -1,3 +1,4 @@
+import { cancelPrompt } from './cancel-prompt.mjs'
 // Derived from workingprototype/Fuobe at bad7364 (MIT). See LICENSE-Fuobe.txt.
 // ComfyUI runs out of process. Jobs and cancellations belong to one launcher instance.
 import { randomUUID } from 'node:crypto'
@@ -165,19 +166,10 @@ export async function inspectWan(hw, call = request) {
   return result
 }
 
-async function postCommand(path, data) {
-  const reply = await fetch(base + path, {
-    ...json(data),
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-  })
-  if (!reply.ok) throw Error('Open the video queue and stop the clip there.')
-}
-
 // Keep the public ID independent of ComfyUI job numbers. Never issue an untargeted interrupt.
 export function createWan({
   call = request,
-  post = postCommand,
+  post,
   read = readVideo,
   inspect = inspectWan,
 } = {}) {
@@ -188,15 +180,7 @@ export function createWan({
       const key = owned.get(input.id)
       if (!key) throw Error('Reopen the clip from the same studio session.')
       if (input.action === 'cancel') {
-        await post('/queue', { delete: [key] })
-        const queue = await call(base + '/queue')
-        if (queue.queue_running?.some((entry) => entry[1] === key)) {
-          const stats = await call(base + '/system_stats')
-          const [major, minor] = String(stats.system?.comfyui_version).split('.').map(Number)
-          if (!(major >= 1 || (major === 0 && minor >= 42)))
-            throw Error('This version cannot safely stop one running clip. Stop it in the ComfyUI queue.')
-          await post('/interrupt', { prompt_id: key })
-        }
+        await cancelPrompt(key, call, post)
         owned.delete(input.id)
         return { state: 'cancelled' }
       }

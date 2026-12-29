@@ -124,6 +124,13 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       origin === 'https://imagine-art.github.io' ||
       (origin !== 'null' && origin === env.STUDIO_ORIGIN))
   const server = createServer(async (req, res) => {
+    // Abort only this request's local image job when its browser stops listening.
+    const imageSignal = () => {
+      const controller = new AbortController()
+      if (res.destroyed) controller.abort()
+      else res.once('close', () => controller.abort())
+      return controller.signal
+    }
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       res.end(JSON.stringify(obj))
@@ -242,7 +249,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
           return reply(409, { error: 'Wait for the current job to finish.' })
         busy = true
         try {
-          return reply(200, req.url === '/upscale' ? await deps.upscale(input) : await deps.checkComfy())
+          return reply(200, req.url === '/upscale' ? await deps.upscale(input, { signal: imageSignal() }) : await deps.checkComfy())
         } finally {
           busy = false
         }
@@ -321,7 +328,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return reply(409, { error: 'Wait for the current job to finish.' })
       busy = true
       try {
-        return reply(200, { image: await deps.generate(input) })
+        return reply(200, { image: await deps.generate(input, undefined, imageSignal()) })
       } finally {
         busy = false
       }

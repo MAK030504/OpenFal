@@ -150,7 +150,8 @@ export function setupRunner(onStatus) {
     agent: (body) => request(token, '/agent', body),
     deviceStatus: () => request(token, '/status'),
     localVideo: (body) => request(token, '/local-video', body),
-    upscale: (image) => request(token, '/upscale', { image }),
+    upscale: (image, signal) => request(token, '/upscale', { image }, signal),
+    setupUpscaler: (action, signal) => request(token, '/upscale', { action }, signal),
     checkComfy: () => request(token, '/check-comfy', {}),
     estimate: (body) => request(token, '/estimate', body),
     platform: (body, signal) => fetch(origin + '/platform', {
@@ -165,6 +166,6 @@ export function setupRunner(onStatus) {
     control: (body) => request(token, '/control', body),
     refresh,
     inference: (body, signal) => request(token, '/inference', body, signal),
-    generate: (body) => request(token, '/generate', body),
+    generate: (body, signal) => request(token, '/generate', body, signal),
   }
 }

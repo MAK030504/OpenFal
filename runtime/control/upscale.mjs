@@ -1,3 +1,4 @@
+import { cancelPrompt } from '../workflows/cancel-prompt.mjs'
 import { request, readImage, json, comfyOrigin } from '../transport.mjs'
 import { checkpointDir } from '../models.mjs'
 import { loadImage } from '@napi-rs/canvas'
@@ -18,7 +19,7 @@ function verify(bytes) {
   if (bytes.length !== 67061725 || createHash('sha256').update(bytes).digest('hex') !== sha)
     throw Error('Real-ESRGAN model verification failed.')
 }
-export async function installUpscaler(source) {
+export async function installUpscaler(source, signal) {
   const dir = await folder()
   const destination = join(dir, name)
   const existing = await readFile(destination).catch((error) => {
@@ -31,10 +32,11 @@ export async function installUpscaler(source) {
   let data
   if (source) data = await readFile(source)
   else {
-    const r = await fetch(upstream, { signal: AbortSignal.timeout(600000) })
+    const r = await fetch(upstream, { signal: AbortSignal.any([AbortSignal.timeout(600000), ...(signal ? [signal] : [])]) })
     if (!r.ok) throw Error('Download failed with HTTP ' + r.status)
     data = Buffer.from(await r.arrayBuffer())
   }
+  signal?.throwIfAborted()
   verify(data)
   await mkdir(dir, { recursive: true })
   await writeFile(destination, data, { flag: 'wx', mode: 0o600 })
@@ -50,14 +52,25 @@ export function upscaleGraph(upload) {
   }
 }
 export async function upscale(
-  { image },
+  { image, action },
   {
     call = request,
     read = readImage,
     sleep = wait,
+    signal, post, install = installUpscaler,
     check = async () => verify(await readFile(join(await folder(), name))),
   } = {},
 ) {
+  if (action === 'install') return { message: await install(undefined, signal) }
+  if (action === 'inspect') {
+    try {
+      await check()
+      return { ready: true }
+    } catch (error) {
+      if (error.code === 'ENOENT') return { ready: false, bytes: 67061725 }
+      throw error
+    }
+  }
   const encoded = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(image)
   if (!encoded || encoded[2].length > 12 * 1024 * 1024) throw Error('Choose an image up to 8 MiB.')
   const data = Buffer.from(encoded[2], 'base64')
@@ -68,15 +81,21 @@ export async function upscale(
   try {
     await check()
   } catch {
-    throw Error('Install the verified Real-ESRGAN model with node runtime/control/upscale.mjs --install')
+    throw Error('Install the verified Real-ESRGAN model in the Image Upscaler, then try again.')
   }
+  signal?.throwIfAborted()
   const upload = new FormData()
   upload.append('image', new Blob([data], { type: 'image/' + encoded[1] }), randomUUID() + '.' + encoded[1])
   const file = await call(comfyOrigin + '/upload/image', { method: 'POST', body: upload })
   if (!file.name) throw Error('ComfyUI did not accept the image.')
+  signal?.throwIfAborted()
   const { prompt_id: id } = await call(comfyOrigin + '/prompt', json({ prompt: upscaleGraph(file.name) }))
   if (!id) throw Error('ComfyUI rejected the upscale graph.')
   for (let i = 0; i < 600; i++) {
+    if (signal?.aborted) {
+      await cancelPrompt(id, call, post)
+      signal.throwIfAborted()
+    }
     await sleep(750)
     const result = (await call(comfyOrigin + '/history/' + encodeURIComponent(id)))[id]
     if (!result) continue

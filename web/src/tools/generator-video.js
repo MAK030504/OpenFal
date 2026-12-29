@@ -328,7 +328,7 @@ function budget(tool, monthly = false) {
       /></label>
       <output aria-live="polite">Enter your quote</output>
     </form>
-    <a href="#rates">Review pricing ↗</a>
+    <a href="#spending">Review spending controls ↗</a>
     ${
       monthly
         ? html` <details>

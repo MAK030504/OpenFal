@@ -118,3 +118,22 @@ test('only videos from this runner can be retrieved and history distinguishes fa
     video: 'test.mp4',
   })
 })
+
+test('cancellation never interrupts another render or an older server without targeted stop', async () => {
+  const owned = new Set(['mine'])
+  const writes = []
+  const post = async (...args) => writes.push(args)
+  let version = '0.41.0'
+  const call = async (url) => url.endsWith('/queue')
+    ? { queue_running: [[1, 'mine']] }
+    : { system: { comfyui_version: version } }
+  const cancel = (id) => localVideo({ action: 'cancel', id }, { call, post, owned })
+  await assert.rejects(cancel('another'), /Unknown/)
+  assert.equal(writes.length, 0)
+  await assert.rejects(cancel('mine'), /cannot safely/)
+  assert.deepEqual(writes, [['/queue', { delete: ['mine'] }]])
+  version = '0.42.0'
+  assert.deepEqual(await cancel('mine'), { state: 'cancelled' })
+  assert.deepEqual(writes.at(-1), ['/interrupt', { prompt_id: 'mine' }])
+  await assert.rejects(cancel('mine'), /Unknown/)
+})

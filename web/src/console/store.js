@@ -181,6 +181,7 @@ export function createRecorder(client, landscape) {
     deviceStatus: client.deviceStatus,
     localVideo: client.localVideo,
     upscale: client.upscale,
+    setupUpscaler: client.setupUpscaler,
     checkComfy: client.checkComfy,
     estimate: client.estimate,
     platform: client.platform,
@@ -202,7 +203,7 @@ export function createRecorder(client, landscape) {
       }
       return (await job('browser', 'browser', body, () => ({ image: landscape(body) }))).image
     },
-    generate: (body) => job(body.provider, body.provider, body, () => client.generate(body)),
+    generate: (body, signal) => job(body.provider, body.provider, body, () => client.generate(body, signal)),
     async inference(body, signal) {
       if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal))
       if (body.action === 'submit') return job('fal', body.endpoint, body.input, () => client.inference(body))
