@@ -20,6 +20,7 @@ import {
   GraduationCap,
 } from 'lucide'
 import { activity, spending } from './activity'
+import { requests } from './requests.js'
 import { operator } from './operator'
 import { assets } from './assets.js'
 import { agent, editor, training } from './studio'
@@ -29,7 +30,7 @@ const groups = [
   [
     'Workspace',
     ['dashboard', 'Dashboard', Blocks, activity],
-    ['requests', 'Requests', Clock, activity],
+    ['requests', 'Requests', Clock, requests],
     ['assets', 'Assets', Images, assets],
     ['agent', 'Agent', Sparkles, agent],
     ['editor', 'Image tools', Scissors, editor],

@@ -1,0 +1,320 @@
+import { liveQuery } from 'dexie'
+import { html, nothing } from 'lit-html'
+import { validRequest } from '../history/lifecycle.js'
+import { tile } from './activity.js'
+import { db, list, when, periodStart, day, usd, exportJSON } from './store.js'
+import './requests.css'
+
+const active = ['queued', 'in_queue', 'in_progress', 'running', 'cancel requested']
+const expired = ['expired', 'unavailable']
+const duration = (row) =>
+  row.ended && !active.includes(row.state) ? ((row.ended - row.at) / 1000).toFixed(2) + 's' : '—'
+const estimate = (row) =>
+  row.billable
+    ? row.estimate
+      ? usd.format(row.estimate)
+      : 'Unpriced'
+    : row.provider === 'fal' && row.recovered
+      ? 'Unknown'
+      : 'Local'
+const state = (name) => html`<span class="oc-pill" data-state=${name}>${name.replaceAll('_', ' ')}</span>`
+const pageSize = 12
+
+export function requests(ctx) {
+  const { signal, paint, root, handle, note } = ctx
+  const filters = { period: '', query: '', provider: '', status: '' }
+  let selected = ctx.id,
+    rows = [],
+    page = 0,
+    picture,
+    assetKey,
+    assets,
+    opener
+  function open(id, button) {
+    if (signal.aborted) return
+    const dialog = root.querySelector('dialog')
+    if (!id) dialog?.close()
+    selected = id
+    if (button) opener = button
+    history.replaceState(null, '', id ? '#requests/' + id : '#requests')
+    show()
+    if (!id) {
+      const target = opener?.isConnected ? opener : root.querySelector('[type=search]')
+      target?.focus()
+      opener = undefined
+    }
+  }
+  function watchPicture(key) {
+    if (assetKey === key) return
+    assets?.unsubscribe()
+    assetKey = key
+    picture = undefined
+    if (key)
+      assets = liveQuery(() => db.assets.get(key)).subscribe({
+        next(asset) {
+          picture = asset || null
+          show()
+        },
+        error() {
+          picture = null
+          show()
+        },
+      })
+  }
+  function details(row) {
+    const recoverable =
+      ['fal', 'local'].includes(row.provider) &&
+      row.endpoint !== 'fal-ai/flux-lora-fast-training' &&
+      row.external &&
+      validRequest(row.endpoint, row.external)
+    const canReopen =
+      row.input && ['browser', 'sprite', 'comfyui', 'fal', 'imagineart', 'replicate'].includes(row.provider)
+    const events = row.events?.length ? [...row.events] : []
+    if (events.at(-1)?.state !== row.state) events.push({ state: row.state, at: row.ended || row.at })
+    const pending = active.includes(row.state)
+    return html` <div class="or-heading"><strong>${row.endpoint}</strong>${state(row.state)}</div>
+      <dl>
+        <dt>Request ID</dt>
+        <dd>${row.external || row.id}</dd>
+        <dt>Provider</dt>
+        <dd>${row.provider}</dd>
+        <dt>Started</dt>
+        <dd>${when(row.at)}</dd>
+        <dt>Duration</dt>
+        <dd>${duration(row)}</dd>
+        <dt>Estimate</dt>
+        <dd>${estimate(row)}</dd>
+      </dl>
+      ${
+        row.input?.prompt
+          ? html`<h3>Prompt</h3>
+              <p>${row.input.prompt}</p>`
+          : nothing
+      }
+      ${row.input?.usedReference ? html`<p>Attach the original reference again before running.</p>` : nothing}
+      ${row.state === 'failed' ? html`<p class="or-alert">This run failed. ${row.error || 'Check the model and inputs before trying again.'}</p>` : nothing}
+      ${row.error && row.state !== 'failed' ? html`<p>${row.error}</p>` : nothing}
+      ${expired.includes(row.state) ? html`<p class="or-alert">The result is unavailable or has expired. Look in <a href="#assets">Assets</a> for a saved copy.</p>` : nothing}
+      ${picture ? html`<img alt=${picture.name} src=${picture.data} />` : picture === null ? html`<p>The image is no longer in Assets.</p>` : nothing}
+      <div class="oc-actions">
+        ${picture ? html`<a class="oc-main" href=${'#assets/' + row.asset}>View asset →</a>` : nothing}
+        ${canReopen ? html`<button @click=${() => ctx.prefill({ ...row.input, provider: row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider })}>Open in Playground</button>` : nothing}
+        ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
+      </div>
+      ${recoverable && pending ? html`<p>Use Queue to check progress or request cancellation. Checking will not submit a new run.</p>` : nothing}
+      <h3>Recorded progress</h3>
+      <ol>
+        ${events.map((event) => html`<li><time>${when(event.at)}</time>${state(event.state)}</li>`)}
+      </ol>
+      <details>
+        <summary>Advanced · request log</summary>
+        <pre>${JSON.stringify(row, null, 2)}</pre>
+      </details>
+      <div class="oc-actions">
+        <button @click=${() => exportJSON(row, 'openfal-request')}>Download log</button>
+        <button
+          @click=${handle(async () => {
+            if (
+              !confirm(
+                'Delete this log from this browser? This changes local estimates. Saved pictures and provider jobs are separate.',
+              )
+            )
+              return
+            await db.runs.delete(row.id)
+            open()
+          })}
+        >
+          Delete log
+        </button>
+      </div>`
+  }
+  function show() {
+    if (signal.aborted) return
+    const from =
+      filters.period === 'month'
+        ? periodStart('Monthly')
+        : filters.period
+          ? Date.now() - Number(filters.period) * day
+          : 0
+    const query = filters.query.trim().toLowerCase()
+    const data = rows.filter(
+      (row) =>
+        row.at >= from &&
+        (!filters.provider || filters.provider === row.provider) &&
+        (!filters.status || filters.status === row.state) &&
+        [row.id, row.external, row.endpoint, row.provider, row.input?.model, row.input?.prompt]
+          .join(' ')
+          .toLowerCase()
+          .includes(query),
+    )
+    const done = data.filter((row) => row.state === 'completed')
+    const timed = done.filter((row) => row.ended >= row.at)
+    const total = timed.reduce((sum, row) => sum + row.ended - row.at, 0)
+    const priced = data.filter((row) => row.billable && row.estimate)
+    const unknown = data.filter((row) => ['Unpriced', 'Unknown'].includes(estimate(row))).length
+    const pages = Math.max(1, Math.ceil(data.length / pageSize))
+    page = Math.min(page, pages - 1)
+    const visible = data.slice(page * pageSize, (page + 1) * pageSize)
+    const focus = selected && rows.find((row) => row.id === selected)
+    watchPicture(focus?.asset)
+    const choose = (field) => (e) => {
+      filters[field] = e.target.value
+      page = 0
+      show()
+    }
+    const options = (field, key) =>
+      [...new Set([...rows.map((r) => r[key]), filters[field]])]
+        .filter(Boolean)
+        .sort()
+        .map(
+          (value) =>
+            html`<option value=${value} ?selected=${filters[field] === value}>
+              ${value.replaceAll('_', ' ')}
+            </option>`,
+        )
+    paint(
+      html`<section class="or-history" aria-label="Request history">
+        <div class="oc-title">
+          <h1>Requests</h1>
+          <select aria-label="Period" .value=${filters.period} @change=${choose('period')}>
+            <option value="">All time</option>
+            <option value="1">Last 24 hours</option>
+            <option value="7">Last 7 days</option>
+            <option value="month">This month</option>
+          </select>
+          <button ?disabled=${!data.length} @click=${() => exportJSON(data, 'openfal-requests')}>
+            Export JSON
+          </button>
+        </div>
+        <div class="oc-stats">
+          ${tile('Requests', data.length, 'This browser')}
+          ${tile('Completed', done.length, data.filter((r) => r.state === 'failed').length + ' failed')}
+          ${tile('Mean time', timed.length ? (total / timed.length / 1000).toFixed(2) + 's' : '—', 'Completed runs')}
+          ${tile('Estimated spend', usd.format(priced.reduce((sum, r) => sum + r.estimate, 0)), unknown + ' unpriced · manual rates')}
+        </div>
+        <div class="or-filters">
+          <input
+            type="search"
+            aria-label="Search requests"
+            placeholder="Search requests…"
+            .value=${filters.query}
+            @input=${choose('query')}
+          />
+          <select aria-label="Provider" .value=${filters.provider} @change=${choose('provider')}>
+            <option value="">All providers</option>
+            ${options('provider', 'provider')}
+          </select>
+          <select aria-label="State" .value=${filters.status} @change=${choose('status')}>
+            <option value="">All statuses</option>
+            ${options('status', 'state')}
+          </select>
+          <button
+            @click=${() => {
+              for (const field in filters) filters[field] = ''
+              page = 0
+              show()
+            }}
+          >
+            Reset
+          </button>
+        </div>
+        ${
+          data.length
+            ? html`<div class="oc-table">
+                <table aria-label="Request history">
+                  <thead>
+                    <tr>
+                      <th>Endpoint</th>
+                      <th>Status</th>
+                      <th>Started</th>
+                      <th>Duration</th>
+                      <th>Estimate</th>
+                      <th>Request ID</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${visible.map(
+                      (row) =>
+                        html`<tr @click=${(e) => open(row.id, e.currentTarget.querySelector('button'))}>
+                          <td>
+                            <button class="oc-link">${row.endpoint}</button><small>${row.provider}</small>
+                          </td>
+                          <td>${state(row.state)}</td>
+                          <td>${when(row.at)}</td>
+                          <td><span>Duration </span>${duration(row)}</td>
+                          <td><span>Estimate </span>${estimate(row)}</td>
+                          <td title=${row.external || row.id}>${row.external || row.id}</td>
+                        </tr>`,
+                    )}
+                  </tbody>
+                </table>
+              </div>`
+            : html`<p class="oc-empty">
+                ${rows.length ? 'No matching requests. Change a filter or reset your search.' : html`There are no requests in this browser. <a href="#playground/browser">Open Playground →</a>`}
+              </p>`
+        }
+        <div class="or-footer">
+          <small>Exports include matching prompts and request details across all pages.</small>
+          ${
+            pages > 1
+              ? html`<div>
+                  <button
+                    ?disabled=${page === 0}
+                    @click=${() => {
+                      page--
+                      show()
+                    }}
+                  >
+                    Previous
+                  </button>
+                  <span>${page + 1} / ${pages}</span
+                  ><button
+                    ?disabled=${page + 1 >= pages}
+                    @click=${() => {
+                      page++
+                      show()
+                    }}
+                  >
+                    Next
+                  </button>
+                </div>`
+              : nothing
+          }
+        </div>
+        ${
+          selected
+            ? html`<dialog
+                class="oc-detail"
+                aria-labelledby="or-title"
+                @cancel=${(e) => {
+                  e.preventDefault()
+                  open()
+                }}
+              >
+                <div class="oc-title">
+                  <h2 id="or-title">Request details</h2>
+                  <button autofocus @click=${() => open()}>Close</button>
+                </div>
+                ${focus ? details(focus) : html`<p>This log is unavailable in this browser. Check the link or choose another request.</p>`}
+              </dialog>`
+            : nothing
+        }
+      </section>`,
+    )
+    const dialog = root.querySelector('dialog')
+    if (dialog && !dialog.open) dialog.showModal()
+  }
+  const subscription = liveQuery(() => list('runs')).subscribe({
+    next(data) {
+      rows = data
+      show()
+    },
+    error(error) {
+      note(error.message)
+    },
+  })
+  signal.addEventListener('abort', () => {
+    subscription.unsubscribe()
+    assets?.unsubscribe()
+  })
+}
