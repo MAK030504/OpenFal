@@ -3,7 +3,7 @@ import { releaseTools } from './release-tools.js'
 import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
-import { tile } from './activity'
+import { estimator, tile } from './activity.js'
 import { workerPicker, workersPanel, recoveryPanel } from './replicas.js'
 import { generateUrl } from '../runner.js'
 import { charts } from './charts.js'
@@ -54,37 +54,7 @@ export async function operator(ctx) {
       html`${bar}
         <div class="oc-panel">
           <h2>Hosted request estimate</h2>
-          <p>
-            Fetch a price using your fal key. This sends the input to fal for estimation without submitting a
-            generation.
-          </p>
-          <form
-            class="oc-form"
-            @submit=${handle(async (e) => {
-              if (!runner.status?.providers?.includes('fal')) return runner.open(true)
-              const endpoint = e.target.endpoint.value.trim()
-              let input
-              try {
-                input = JSON.parse(e.target.payload.value)
-              } catch {
-                throw Error('Check the input. Use double quotes around field names and text.')
-              }
-              const output = e.target.querySelector('pre')
-              output.textContent = 'Getting estimate…'
-              try {
-                const result = await runner.estimate({ endpoint, input })
-                output.textContent = JSON.stringify(result, null, 2)
-              } catch (err) {
-                output.textContent = err.message
-              }
-            })}
-          >
-            <label>Endpoint<input name="endpoint" value="fal-ai/flux/schnell" required /></label
-            ><label
-              >JSON input<textarea rows="4" name="payload">{"prompt":"A lake at sunset"}</textarea></label
-            ><button class="oc-main">${status?.providers?.includes('fal') ? 'Get estimate' : 'Connect a runner with your fal key'}</button>
-            <pre></pre>
-          </form>
+          ${estimator(ctx)}
           <a href="#spending">Manage spending controls →</a>
         </div>
         <div class="oc-panel">
