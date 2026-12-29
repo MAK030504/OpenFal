@@ -1,6 +1,6 @@
-export async function fileData(f) {
-  if (!f || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 8 * 1024 * 1024)
-    throw Error('Choose a PNG, JPEG or WebP up to 8 MB.')
+export async function fileData(f, limit = 8) {
+  if (!f || !['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > limit * 1024 * 1024)
+    throw Error('Choose a PNG, JPEG or WebP up to ' + limit + ' MB.')
   const bitmap = await createImageBitmap(f).catch(() => {
     throw Error('This picture cannot be read. Choose a valid PNG, JPEG or WebP and try again.')
   })

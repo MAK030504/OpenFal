@@ -1,5 +1,6 @@
 import { html, render, nothing } from 'lit-html'
-import { saveAsset, download } from './console/store.js'
+import { download } from './console/store.js'
+import { installLibrary } from './colab-library.js'
 import './colab.css'
 
 export function modelList(template) {
@@ -48,20 +49,26 @@ export async function mountColab(root) {
     book = await r.json()
     models = modelList(book)
   } catch (e) {
-    render(html`<p>${e.message} <a download href="./Studio-Colab.ipynb">Original notebook</a></p>`, root)
+    render(
+      html`<p>
+        ${e.message}
+        <a download href="./Studio-Colab.ipynb">Original notebook</a>
+      </p>`,
+      root,
+    )
     return
   }
   let task = models[0],
     prompt = '',
     start = false,
-    message = '',
-    preview
+    message = ''
   const form = () =>
     render(
-      html` <div class="cb-heading">
+      html`
+        <div class="cb-heading">
           <a href="#sandbox">← Sandbox</a>
           <h1>Google Colab</h1>
-          <p>Prepare a render here, run it in your own notebook and bring the file back.</p>
+          <p>Use a Google GPU. Prepare your notebook, run it in Colab and import the result.</p>
         </div>
         <div class="cb-grid">
           <form
@@ -70,7 +77,9 @@ export async function mountColab(root) {
               try {
                 const out = customize(book, task.name, prompt, start)
                 download(
-                  new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }),
+                  new Blob([JSON.stringify(out, null, 1)], {
+                    type: 'application/json',
+                  }),
                   'OpenFal-Colab.ipynb',
                 )
                 message = 'Notebook prepared. Upload the downloaded file in Colab.'
@@ -93,13 +102,15 @@ export async function mountColab(root) {
                 ${models.map((m) => html`<option ?selected=${task.name === m.name}>${m.name}</option>`)}
               </select></label
             >
+            ${task.name === 'Z-Image Turbo' ? html`<p>Recommended for a first picture · 768 × 768</p>` : nothing}
             <div class="cb-hardware">
               <div>GPU memory estimate<b>${task.vram} GB</b></div>
               <div>Model files<b>${task.gb} GB</b></div>
             </div>
             <p>
-              Review <a href=${task.link} rel="noreferrer" target="_blank">${task.licence} ↗</a> and the
-              additional terms in the notebook before setup.
+              Review
+              <a href=${task.link} rel="noreferrer" target="_blank">${task.licence} ↗</a>
+              and the additional terms in the notebook before setup.
             </p>
             ${task.kind !== 'upscale' ? html`<label>Prompt<textarea rows="5" maxlength="2000" .value=${prompt} @input=${(e) => (prompt = e.target.value)}></textarea></label>` : nothing}
             ${
@@ -119,6 +130,7 @@ export async function mountColab(root) {
             }
             ${task.kind === 'upscale' || (task.kind === 'video' && start) ? html`<p>Choose the image in step 3 of the notebook. Up to 8 MB and 2 megapixels.</p>` : nothing}
             <button class="primary">Download notebook</button>
+            <p role="status">${message}</p>
             <small>Includes the prompt. No provider keys, uploaded files or weights are embedded.</small>
           </form>
           <section>
@@ -141,53 +153,17 @@ export async function mountColab(root) {
               >.
             </p>
             <h2>3. Bring back a result</h2>
-            <label class="cb-result"
-              >Choose PNG, JPEG, WebP or MP4<input
-                aria-label="Import Colab result"
-                type="file"
-                accept="image/png,image/jpeg,image/webp,video/mp4"
-                @change=${async (e) => {
-                  const file = e.target.files[0]
-                  e.target.value = ''
-                  if (!file) return
-                  try {
-                    if (preview) {
-                      URL.revokeObjectURL(preview)
-                      preview = undefined
-                    }
-                    if (file.type === 'video/mp4') {
-                      preview = URL.createObjectURL(file)
-                      message = 'Video preview stays in this tab. Keep the downloaded file.'
-                    } else {
-                      if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 32 * 1024 * 1024)
-                        throw Error('Choose a supported image up to 32 MiB or an MP4.')
-                      const image = new Image()
-                      const data = await new Promise((resolve, reject) => {
-                        const reader = new FileReader()
-                        reader.onload = () => resolve(reader.result)
-                        reader.onerror = () => reject(Error('File unavailable.'))
-                        reader.readAsDataURL(file)
-                      })
-                      image.src = data
-                      await image.decode()
-                      const id = await saveAsset(data, file.name, 'Colab')
-                      if (!root.hidden) location.hash = 'assets/' + id
-                      message = 'Saved in Assets.'
-                    }
-                  } catch (e) {
-                    message = e.message
-                  }
-                  form()
-                }} /></label
-            >${preview ? html`<video controls src=${preview}></video>` : nothing}
+            <div class="cb-library"></div>
           </section>
         </div>
-        <p role="status">${message}</p>`,
+      `,
       root,
     )
   form()
+  installLibrary(root.querySelector('.cb-library'), root)
   return ({ prompt: nextPrompt, kind, start: nextStart }) => {
-    if (task.kind !== kind) task = models.find((t) => t.kind === kind) || models[0]
+    if (task.kind !== kind || task.licence.includes('restrictions'))
+      task = models.find((t) => t.kind === kind) || models[0]
     prompt = nextPrompt
     start = !!nextStart
     message = ''

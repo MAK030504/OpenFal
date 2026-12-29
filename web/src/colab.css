@@ -1,6 +1,7 @@
 #colab {
   max-width: 1060px;
-  margin: 40px auto 72px;
+  margin: 24px auto 72px;
+  padding-inline: clamp(12px, 2vw, 24px);
 }
 .cb-heading {
   margin: 32px auto;
@@ -14,7 +15,8 @@
 .cb-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 24px;
+  gap: 16px;
+  align-items: start;
 }
 .cb-grid > *,
 .cb-hardware {
@@ -74,4 +76,28 @@
   .cb-grid > * {
     padding: 16px;
   }
+}
+.cb-library {
+  overflow-wrap: anywhere;
+}
+.cb-player video,
+.cb-clip {
+  display: block;
+  width: 100%;
+}
+.cb-library button {
+  background: #f3f3f5;
+  padding: 9px 12px;
+  border-radius: 6px;
+  margin: 4px 4px 4px 0;
+  text-align: left;
+  white-space: normal;
+  font-size: 14px;
+}
+.cb-library button:is(:hover, [aria-pressed='true']) {
+  background: #e5dfff;
+}
+.cb-library h3 {
+  font-size: 15px;
+  margin: 18px 0 8px;
 }
