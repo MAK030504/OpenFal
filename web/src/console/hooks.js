@@ -11,6 +11,7 @@ const deliveryNames = {
   delivered: 'Delivered', sending: 'Sending', interrupted: 'Interrupted', local: 'Saved here',
   filtered: 'Skipped by preference', failed: 'Failed',
 }
+const localJobs = new Set(['queued', 'running', 'completed', 'failed', 'cancelled'])
 
 const setup = html`<details class="oc-panel">
   <summary>Advanced · Set up sending and receiving</summary>
@@ -29,7 +30,7 @@ const setup = html`<details class="oc-panel">
     results, use <a href="#jobs">Queue recovery</a> with the original request ID.</p>
 </details>`
 
-export async function showHooks({ runner, paint, note, handle, id, signal }, bar) {
+export async function showHooks({ runner, paint, note, handle, id, signal, root }, bar) {
   const intro = html`${bar}<p>Choose which job and worker updates to send to another app and check what arrived.</p>`
   if (!runner.status) return paint(html`${intro}
     <div class="oc-panel">
@@ -40,8 +41,18 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
 
   const call = (action, body) => runner.control({ action, ...body })
   const pages = []
-  let query = id || '', delivery = '', data, open, details, version = 0
+  let query = '', delivery = '', data, open, details, version = 0
   const sending = new Set()
+  if (id) {
+    try {
+      query = decodeURIComponent(id).trim()
+      if (query.length > 128) throw new RangeError()
+    } catch {
+      query = ''
+      note('This search link is invalid. Showing all events. Enter up to 128 characters to search again.')
+      window.history.replaceState(window.history.state, '', '#hooks')
+    }
+  }
 
   async function refresh() {
     const request = ++version
@@ -53,6 +64,17 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
     data = next
     details = detail
     draw()
+    return true
+  }
+
+  async function filter(search, state) {
+    query = search.trim()
+    delivery = state
+    pages.length = 0
+    open = undefined
+    if (await refresh()) {
+      window.history.replaceState(window.history.state, '', query ? '#hooks/' + encodeURIComponent(query) : '#hooks')
+    }
   }
   const replay = idx => handle(async () => {
     if (sending.has(idx) || !confirm('Send this notification to ' + data.host + ' again? This could repeat an action there.')) return
@@ -121,14 +143,13 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
         <span>${data.callback ? 'Enabled for new hosted queue submissions' : data.receive ? 'Signed results accepted' : 'Off. Set up hosted results in Advanced.'}</span>
       </div>
       ${setup}${preferences()}
-      <h2>Delivery history</h2>
-      <form class="oc-actions" @submit=${handle(async e => {
-        const fields = new FormData(e.target)
-        query = fields.get('query').trim()
-        delivery = fields.get('delivery')
-        pages.length = 0
-        await refresh()
-      })}>
+      <h2 tabindex="-1" id="hook-history">Delivery history</h2>
+      <form class="oc-actions" aria-labelledby="hook-history"
+        @submit=${handle(e => {
+          const fields = new FormData(e.target)
+          return filter(fields.get('query'), fields.get('delivery'))
+        })}
+        @reset=${handle(() => filter('', ''))}>
         <input type="search" name="query" aria-label="Find events" maxlength="128"
           placeholder="Request, state or endpoint" .value=${query} />
         <select name="delivery" aria-label="Delivery state">
@@ -136,12 +157,14 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
           ${Object.entries(deliveryNames).map(([value, label]) => html`<option value=${value}>${label}</option>`)}
         </select>
         <button>Refresh history</button>
+        <button type="reset">Clear filters</button>
       </form>
       ${!data.events.length ? html`<p>No matching events. <a href="#local">Open the local queue →</a></p>` : nothing}
       ${data.events.map(e => html`<div class="oc-entry">
         <b>#${e.idx} · ${labels[e.kind] || e.kind}</b>
         <span>${e.id} · ${when(e.at)}</span>
         <span>${deliveryNames[e.delivery]} · ${e.attempts} attempts</span>
+        ${localJobs.has(e.kind) ? html`<a href=${'#local/' + encodeURIComponent(e.id)}>Open local job →</a>` : nothing}
         <button aria-expanded=${String(open === e.idx)} @click=${handle(async () => {
           open = open === e.idx ? undefined : e.idx
           await refresh()
@@ -154,5 +177,9 @@ export async function showHooks({ runner, paint, note, handle, id, signal }, bar
         ${data.more ? html`<button @click=${handle(() => { pages.push(data.events.at(-1).idx); return refresh() })}>Older</button>` : nothing}
       </div>`)
   }
-  await refresh()
+  if (await refresh() && query) {
+    const historyTitle = root.querySelector('#hook-history')
+    historyTitle.focus({ preventScroll: true })
+    historyTitle.scrollIntoView({ block: 'start' })
+  }
 }
