@@ -264,9 +264,29 @@
         <div class="intro">
           <div>
             <h1>Run history</h1>
-            <p>The last 12 results stay in this tab until you reload or close it.</p>
+            <p>Reopen a picture, change its settings or save the original.</p>
           </div>
-          <button id="clear">Clear history</button>
+          <div class="rh-links"><a href="#requests">All requests</a><a href="#jobs">Queue</a><a href="#assets">Assets</a></div>
+        </div>
+        <form class="rh-controls" role="search">
+          <input name="query" type="search" aria-label="Find a saved picture" placeholder="Search prompts, models or requests" />
+          <select name="engine" aria-label="History provider">
+            <option value="">All providers</option>
+            <option value="browser">In browser</option>
+            <option value="comfyui">This computer</option>
+            <option value="fal">fal</option>
+            <option value="replicate">Replicate</option>
+            <option value="imagineart">ImagineArt</option>
+          </select>
+          <select name="period" aria-label="History period">
+            <option value="0">All time</option><option value="1">Last 24 hours</option><option value="7">Last week</option><option value="30">Last 30 days</option>
+          </select>
+          <select name="order" aria-label="History order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select>
+        </form>
+        <div id="saved-runs"></div>
+        <div class="rh-current">
+          <div><h2>This tab</h2><p>Up to 12 recent results. Clearing these leaves your saved pictures in Assets.</p></div>
+          <button id="clear">Clear this tab</button>
         </div>
         <div id="runs" class="tiles"></div>
       </section>

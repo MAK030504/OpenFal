@@ -1,3 +1,4 @@
+import { mountHistory } from './history/index.js'
 import { displayName, readyName } from './model-choice'
 import { mountSandbox } from './sandbox/index.js'
 import { publicRouter } from './public-router.js'
@@ -315,6 +316,7 @@ function historyList() {
   }
   if (!history.length) list.textContent = 'Run a model to see your recent results here.'
 }
+const savedRuns = mountHistory($('#history'), { models, restore })
 const showPublic = publicRouter({}, runner)
 let lastRoute, colabView
 function navigate() {
@@ -338,6 +340,7 @@ function navigate() {
     ? route
     : 'home'
   $('#models dialog[open]')?.close()
+  savedRuns.show(view === 'history')
   const inConsole = workspace.show(route, id)
   const isPublic = showPublic(route, id)
   document.body.classList.toggle('home', !inConsole && !isPublic && view === 'home')

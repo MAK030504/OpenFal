@@ -70,7 +70,7 @@ npm ci
 npm start
 ```
 
-Open the local URL printed by Vite and select **Playground**. In **Landscape Studio**, choose **Try an example**, adjust the seed and aspect ratio, then press **Run**. This procedural graphics demo runs entirely in the browser without AI, credentials or a GPU. Use **Request** to inspect parameters and **Download** to save an image. **History** keeps the last 12 runs in this tab until reload.
+Open the local URL printed by Vite and select **Playground**. In **Landscape Studio**, choose **Try an example**, adjust the seed and aspect ratio, then press **Run**. This procedural graphics demo runs entirely in the browser without AI, credentials or a GPU. Use **Request** to inspect parameters and **Download** to save an image. **[History](docs/history/README.md)** reopens Playground pictures saved in this browser after a reload. Search by prompt, filter by provider or date and download the original. The separate tab strip keeps the latest 12 results until reload.
 
 For AI generation, use **Explore** or **Switch model** to choose ComfyUI, fal.ai, Replicate or ImagineArt. All four use the local runner.
 
