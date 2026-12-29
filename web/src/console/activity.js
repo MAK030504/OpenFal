@@ -154,22 +154,24 @@ export function spending(ctx) {
           show()
         })}>Undo removal</button>
       </div>` : nothing}
-      ${totals.map(({ p, state }) => html`<details open class="oc-rule">
-        <summary>${p.provider} · ${p.period} · ${usd.format(state.used)} / ${usd.format(p.limit)}
-          <span>${state.released ? 'Unlocked until reset' : state.blocked ? 'Blocked' :
-            state.acknowledged ? 'Alert silenced until reset' : state.triggered ? 'Alert reached' : p.lock ? 'Lock enabled' : 'Alert only'}</span>
-        </summary>
-        <meter aria-label=${p.provider + ' ' + p.period + ' reserves'} min="0" max=${p.limit}
-          value=${Math.min(state.used, p.limit)}></meter>
-        <p>${usd.format(p.reserve)} reserved per request. Resets ${when(state.reset)} in your time zone.
-          ${active.filter(r => r.provider === p.provider).length} active in this browser.</p>
+      ${totals.map(({ p, state }) => html`<section class="oc-rule">
+        <details>
+          <summary>${p.provider} · ${p.period} · ${usd.format(state.used)} / ${usd.format(p.limit)}
+            <span>${state.released ? 'Unlocked until reset' : state.blocked ? 'Blocked' :
+              state.acknowledged ? 'Alert silenced until reset' : state.triggered ? 'Alert reached' : p.lock ? 'Lock enabled' : 'Alert only'}</span>
+          </summary>
+          <meter aria-label=${p.provider + ' ' + p.period + ' reserves'} min="0" max=${p.limit}
+            value=${Math.min(state.used, p.limit)}></meter>
+          <p>${usd.format(p.reserve)} reserved per request. Resets ${when(state.reset)} in your time zone.
+            ${active.filter(r => r.provider === p.provider).length} recorded as active in this browser.</p>
+        </details>
         <div class="oc-actions">
           ${p.lock && !state.released ? html`<button @click=${change(p, state, true)}>Unlock until reset</button>` : nothing}
           ${state.released || state.acknowledged ? html`<button @click=${change(p, state, false)}>Re-arm now</button>` : nothing}
           <button @click=${() => edit(p)}>Edit alert</button>
           <button @click=${remove(p)}>Remove</button>
         </div>
-      </details>`)}
+      </section>`)}
       <details class="oc-panel">
         <summary>Advanced · estimate a hosted request</summary>
         ${estimator(ctx)}
