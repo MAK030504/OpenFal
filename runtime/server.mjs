@@ -61,6 +61,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     ...overrides,
   }
   const video = createWan(overrides.wan)
+  const imageConnection = randomBytes(16).toString('hex')
   const state = { installing: false, progress: 0 }
   let imageDownload
   let busy = false
@@ -73,7 +74,11 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     const providers = deps.configured()
     if (comfy) providers.unshift('comfyui')
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models, await imagePackBytes(directory)), ...state }
-    if (providers.some(id => ['fal', 'imagineart', 'replicate'].includes(id))) result.hostedImages = 1
+    if (providers.some(id => ['fal', 'imagineart', 'replicate'].includes(id))) {
+      result.hostedImages = 1
+      result.imageCatalog = 1
+      result.imageConnection = imageConnection
+    }
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {

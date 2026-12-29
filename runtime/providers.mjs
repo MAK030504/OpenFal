@@ -1,3 +1,4 @@
+import { models, checkRoute } from './adapters/image-routes.mjs';
 import { modules } from './modules.mjs';
 import { authenticatedApi, comfyOrigin, readImage } from './transport.mjs';
 export { graph } from './adapters/comfyui.mjs';
@@ -18,6 +19,12 @@ export function createProviders(selected, env = process.env) {
     if (typeof provider !== 'string' || !Object.hasOwn(hosted, provider) || !env[keys[provider]]) throw Error('Provider key is missing.');
     if (input.image || input.mask !== undefined) throw Error('Reference images require ComfyUI.');
     const { origin, scheme, key } = hosted[provider];
+    if (Object.keys(input).some(k => !['provider', 'prompt', 'model'].includes(k)) ||
+      (input.model !== undefined && input.model !== models[provider][0]))
+      throw Error('This provider accepts a prompt only for ' + models[provider][0] + '.');
+    if (selected[provider].generate === modules[provider].generate)
+      await checkRoute(provider, false, env[key], prompt.trim().length, true);
+    signal?.throwIfAborted();
     const api = authenticatedApi(origin, scheme + ' ' + env[key]);
     return readImage(await selected[provider].generate(prompt, api, pause));
   }

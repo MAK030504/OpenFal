@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test'
 
 const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
-async function pair(page, provider, respond) {
+async function pair(page, provider, respond, capabilities = {}) {
   await page.route('https://**', route => route.abort())
   await page.route('http://127.0.0.1:8789/**', route => {
     const req = route.request()
     if (req.headers().authorization !== 'Bearer test-pair') return route.fulfill({ status: 401, json: {} })
     if (req.url().endsWith('/status'))
-      return route.fulfill({ json: { providers: ['fal', 'replicate', 'imagineart'], hostedImages: 1, models: [] } })
+      return route.fulfill({ json: { providers: ['fal', 'replicate', 'imagineart'], hostedImages: 1, models: [], ...capabilities } })
     if (!req.url().endsWith('/hosted-image')) return route.abort()
     return route.fulfill({ json: respond(req.postDataJSON()) })
   })
@@ -98,4 +98,33 @@ test('saved image inputs stay with their provider and restore without a paid sub
   await fields.locator('[data-open]').click()
   await expect(panel.locator('img[alt="Edit reference"]')).toHaveAttribute('src', image)
   expect(submitted.filter(b => b.action === 'submit')).toEqual([])
+})
+
+test('inspect an account model and saved edit without submitting or sharing the image', async ({ page }) => {
+  const calls = []
+  await pair(page, 'imagineart', body => {
+    calls.push(body)
+    return { model: body.edit ? 'imagineart-2.0-edit' : 'imagineart-1.5', min: 3, max: 178, cancel: false }
+  }, { imageCatalog: 1, imageConnection: 'connected' })
+  const panel = page.locator('#pg-fields .hosted-controls')
+  await panel.getByRole('button', { name: 'Check text model access' }).click()
+  await expect(panel).toContainText('imagineart-1.5 · 3–178')
+  await page.evaluate(async data => {
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('openfal-console-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const tx = database.transaction('assets', 'readwrite')
+    tx.objectStore('assets').put({ id: 'sun', at: Date.now(), data, name: 'Sunrise', folder: 'Photos' })
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error) })
+    database.close()
+  }, image)
+  await panel.getByRole('button', { name: 'Use a saved image' }).click()
+  await panel.getByRole('button', { name: 'Sunrise · Photos' }).click()
+  await expect(panel.locator('img')).toHaveAttribute('src', image)
+  await panel.getByRole('button', { name: 'Check image edit access' }).click()
+  await expect(panel).toContainText('imagineart-2.0-edit · 3–178')
+  await expect(panel).toContainText('may still incur charges')
+  expect(calls).toEqual([false, true].map(edit => ({ action: 'catalog', provider: 'imagineart', edit })))
 })

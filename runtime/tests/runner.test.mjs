@@ -1,3 +1,4 @@
+import { imageCatalogResponse } from './image-catalog.fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
@@ -104,7 +105,9 @@ for (const provider of Object.keys(keys)) test(provider + ' sends credentials on
   const result = { url: 'https://cdn.imagine.art/output.png' };
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     if (String(url) === result.url) { assert.equal(init.headers, undefined); return image(); }
-    assert.equal(init.headers.Authorization, provider === 'fal' ? 'Key fixture' : 'Bearer fixture');
+    assert.equal(new Headers(init.headers).get('authorization'), provider === 'fal' ? 'Key fixture' : 'Bearer fixture');
+    const catalog = imageCatalogResponse(url);
+    if (catalog) return catalog;
     if (init.method === 'POST') starts++;
     if (provider === 'fal') return Response.json({ images: [result] });
     const job = init.method === 'POST' ? { id: '1' } : { status: 'completed', images: [result] };
