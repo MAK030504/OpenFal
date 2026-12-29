@@ -136,7 +136,12 @@ const rawRunner = setupRunner((status) => {
     } else navigate()
   }
 })
-const runner = createRecorder(rawRunner, renderPostcard)
+const warning = $('#save-warning')
+warning.querySelector('button').onclick = () => { warning.hidden = true }
+const runner = createRecorder(rawRunner, renderPostcard, (message) => {
+  warning.querySelector('span').textContent = message
+  warning.hidden = false
+})
 const sprite = () => provider === 'sprite'
 const browser = () => provider === 'browser' || sprite()
 let drawing

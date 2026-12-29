@@ -54,7 +54,7 @@ export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
   await db.assets.put({ id, at: Date.now(), data, name, folder, tags: '', ...extra })
   return id
 }
-export function createRecorder(client, landscape) {
+export function createRecorder(client, landscape, warn = console.warn) {
   async function job(provider, endpoint, input, fn) {
     const id = crypto.randomUUID(),
       at = Date.now()
@@ -105,7 +105,7 @@ export function createRecorder(client, landscape) {
           addEvent(r, 'failed')
           r.error = e.message
         })
-        .catch(() => {})
+        .catch(() => warn('This error could not be saved in History. Check browser storage.'))
       throw e
     }
     const patch = {
@@ -120,7 +120,8 @@ export function createRecorder(client, landscape) {
           ...(provider === 'browser' && input.photo ? { landscape: { photo: input.photo, opacity: input.opacity } } : {}),
         })
       } catch {
-        patch.error = 'Asset storage is full. Download the current result.'
+        patch.error = 'Could not save to Assets. Download the result now and check browser storage.'
+        warn(patch.error)
       }
     }
     await db.runs
@@ -130,8 +131,10 @@ export function createRecorder(client, landscape) {
         Object.assign(r, patch)
         addEvent(r, patch.state)
       })
-      .catch(() => {})
-    return result
+      .catch(() => warn(result.request_id
+        ? 'History could not save this request. Keep its ID to reopen it in Queue. ' + result.request_id
+        : 'Could not update History. Check Assets or download the current result.'))
+    return patch.asset ? { ...result, assetId: patch.asset } : result
   }
   return {
     get status() {
@@ -169,13 +172,13 @@ export function createRecorder(client, landscape) {
     async render(body, options = {}) {
       if (body.provider === 'sprite' || body.model === 'mini-pixel-art/l-p1') {
         const { spriteData } = await import('../pixel/client.js')
-        return (
-          await job('browser', 'mini-pixel-art/l-p1', body, async () => ({
+        const result = await job('browser', 'mini-pixel-art/l-p1', body, async () => ({
             image: await spriteData({ ...body, ...options }),
           }))
-        ).image
+        return options.withAsset ? result : result.image
       }
-      return (await job('browser', 'browser', body, async () => ({ image: await landscape(body) }))).image
+      const result = await job('browser', 'browser', body, async () => ({ image: await landscape(body) }))
+      return options.withAsset ? result : result.image
     },
     generate: (body) => job(body.provider, body.provider, body, () => client.generate(body)),
     async inference(body) {
@@ -193,7 +196,7 @@ export function createRecorder(client, landscape) {
           .modify((r) => {
             addEvent(r, state)
           })
-          .catch(() => {})
+          .catch(() => warn('Could not update History. Keep your request ID to check progress in Queue.'))
       return res
     },
   }

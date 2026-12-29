@@ -119,7 +119,9 @@ export function attachField({ el, k, spec }, label) {
     let items = []
     try {
       items = values()
-    } catch {}
+    } catch {
+      message = 'Check the list of URLs. Use one quoted address per item inside square brackets.'
+    }
     el.hidden = items.some((v) => v.startsWith('data:'))
     render(
       html`<div class="attachment-bar">

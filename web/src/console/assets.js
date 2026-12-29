@@ -71,7 +71,10 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
                 show()
               }
             })
-            .catch(() => {})
+            .catch(() => {
+              if (!signal.aborted && current === query)
+                note('Could not check this preview link. Reconnect the local app and reopen the picture.')
+            })
       }
     }
     if (!signal.aborted) {
@@ -221,7 +224,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
         <h4>Source and edits</h4>
         ${item.workflow ? html`<p>Workflow · ${item.workflow}</p>` : nothing}
         ${request ? html`<a href=${'#requests/' + request.id}>View request · ${request.endpoint}</a>` : nothing}
-        ${reusable ? html`<button @click=${() => prefill({ ...request.input, provider: request.input.model === 'mini-pixel-art/l-p1' ? 'sprite' : request.provider })}>${request.input.usedReference ? 'Reuse prompt and settings' : 'Reuse settings'}</button>` : nothing}
+        ${reusable ? html`<button @click=${() => prefill({ ...request.input, ...(request.provider === 'browser' ? item.landscape : {}), provider: request.input.model === 'mini-pixel-art/l-p1' ? 'sprite' : request.provider })}>${request.input.usedReference ? 'Reuse prompt and settings' : 'Reuse settings'}</button>` : nothing}
         ${request?.input?.usedReference ? html`<p>Add the original reference again in Playground.</p>` : nothing}
         ${
           source.length

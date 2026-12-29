@@ -634,3 +634,20 @@ dialog::backdrop {
   height: min(88%, 384px);
   object-fit: contain;
 }
+#save-warning {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  max-width: min(420px, calc(100vw - 24px));
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: #fff2cd;
+  color: #392804;
+  border: 1px solid #cb9940;
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #23140124;
+  overflow-wrap: anywhere;
+}
