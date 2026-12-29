@@ -1,3 +1,4 @@
+import { computeMetrics } from './compute-metrics.js'
 import { releaseTools } from './release-tools.js'
 import { livePanel } from './live.js'
 import { html } from 'lit-html'
@@ -84,6 +85,7 @@ export async function operator(ctx) {
         }
         ${samples.installed}
         <section class="oc-panel" aria-label="Cloud GPUs" data-cloud-machines></section>
+        ${computeMetrics(ctx)}
         <div class="oc-panel">
           <h2>Google Colab</h2>
           <a href="#colab">Choose model and prepare a notebook →</a>
