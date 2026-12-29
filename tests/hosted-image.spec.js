@@ -128,3 +128,20 @@ test('inspect an account model and saved edit without submitting or sharing the 
   await expect(panel).toContainText('may still incur charges')
   expect(calls).toEqual([false, true].map(edit => ({ action: 'catalog', provider: 'imagineart', edit })))
 })
+
+test('a model removed after pricing does not block a later retry as an uncertain charge', async ({ page }) => {
+  const calls = []
+  await pair(page, 'fal', body => {
+    calls.push(body)
+    if (body.action === 'price') return { model: 'fal-ai/flux/schnell', rate: 'USD 0.003 per image' }
+    return { error: 'Model unavailable. No generation was sent.', notSubmitted: true }
+  }, { imageCatalog: 1, imageConnection: 'connected' })
+  page.on('dialog', d => d.accept())
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    await page.locator('#run').click()
+    await expect.poll(() => calls.length).toBe(2 * attempt)
+    await expect(page.locator('#error')).toContainText('No generation was sent')
+    await expect(page.locator('#error')).not.toContainText('may still charge')
+    expect(calls.at(-1).model).toBe('fal-ai/flux/schnell')
+  }
+})

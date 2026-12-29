@@ -52,7 +52,11 @@ test('missing fields, unsupported IDs and extra required inputs stop before uplo
   assert.equal(sent.length, 0)
   for (inputs of [[prompt], [prompt, reference, { name: 'extra', required: true, kind: 'string' }],
     [prompt, { ...reference, min_length: 2 }], [{ ...prompt, kind: 'number' }, reference]])
-    await assert.rejects(hostedImage(submit, owner), /unavailable/)
+    await assert.rejects(hostedImage(submit, owner), error => {
+      assert.match(error.message, /unavailable/)
+      assert.equal(error.notSubmitted, true)
+      return true
+    })
   assert.deepEqual(await hostedImage({ ...edit, action: 'status', requestId: 'job1' }, owner), { state: 'running' })
   assert.deepEqual(sent, Array(5).fill('GET'))
 })

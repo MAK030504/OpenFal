@@ -131,6 +131,17 @@ export function createRecorder(client, landscape) {
       if (billable && !direct && !result?.image && !validRequest(endpoint, result?.request_id || ''))
         throw Error('Missing provider request ID.')
     } catch (e) {
+      if (hosted && e.notSubmitted === true) {
+        await db.transaction('rw', db.runs, db.reservations, async () => {
+          await db.reservations.delete(id)
+          await db.runs.update(id, r => {
+            r.error = e.message
+            r.billable = false
+            addEvent(r, 'not submitted')
+          })
+        })
+        throw e
+      }
       await db.runs
         .where('id')
         .equals(id)
@@ -175,7 +186,14 @@ export function createRecorder(client, landscape) {
     async hosted(body, model) {
       if (body.action === 'submit') {
         const endpoint = body.provider === 'imagineart' ? 'imagineart/' + model : model
-        return job(body.provider, endpoint, { ...body, model }, () => client.hosted(body), { hosted: true })
+        const connection = client.status?.imageConnection || client.status
+        return job(body.provider, endpoint, { ...body, model }, () => {
+          // Recording can wait on another tab's spending lock. Re-check the
+          // pairing before any prompt or image leaves the browser.
+          if (connection !== (client.status?.imageConnection || client.status))
+            throw Object.assign(Error('The connection changed. Check the account again.'), { notSubmitted: true })
+          return client.hosted(body)
+        }, { hosted: true })
       }
       const result = await client.hosted(body)
       if (!body.requestId) return result

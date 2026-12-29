@@ -378,7 +378,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         busy = false
       }
     } catch (e) {
-      return reply(400, { error: e.message || 'Request failed.' })
+      return reply(400, {
+        error: e.message || 'Request failed.',
+        ...(req.url === '/hosted-image' && e.notSubmitted === true && { notSubmitted: true }),
+      })
     }
   })
   attachRealtime(server, control, token, trusted)

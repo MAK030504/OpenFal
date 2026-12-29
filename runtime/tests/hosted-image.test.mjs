@@ -143,6 +143,7 @@ test('SDK errors and ambiguous receipts hide provider content and do not retry p
       await assert.rejects(operation(provider, false)(submitted), error => {
         assert.match(error.message, code === 401 ? /HTTP 401/ : /billing/)
         assert.doesNotMatch(error.message, /fixture/)
+        assert.notEqual(error.notSubmitted, true)
         return true
       })
       assert.equal(calls.slice(before).filter(c => c.method === 'POST').length, 1)

@@ -26,8 +26,11 @@ export async function request(token, path, body, signal) {
   if (response.ok && path === '/training' && response.headers.get('Content-Type') === 'application/octet-stream')
     return response.blob()
   const result = await response.json()
-  if (!response.ok || (result.error && path !== '/status' && path !== '/control'))
-    throw new Error(result.error || 'Runner error ' + response.status)
+  if (!response.ok || (result.error && path !== '/status' && path !== '/control')) {
+    const error = new Error(result.error || 'Runner error ' + response.status)
+    if (path === '/hosted-image' && result.notSubmitted === true) error.notSubmitted = true
+    throw error
+  }
   return result
 }
 

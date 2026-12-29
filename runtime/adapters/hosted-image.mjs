@@ -126,7 +126,10 @@ export async function hostedImage(input, env) {
   const file = image && prepareFiles({ image_url: image }).image_url
   if (file?.size > 8 * 1024 * 1024) throw Error('Use a reference up to 8 MiB.')
   if (action === 'catalog' || action === 'price' || action === 'submit') {
+    // A rejection here predates every upload and provider POST. Any transport
+    // failure after this point must remain unconfirmed until reconciled.
     const route = await checkRoute(provider, edit, key, prompt?.length ?? parsed.data.promptLength)
+      .catch(error => { throw Object.assign(error, { notSubmitted: true }) })
     if (action === 'catalog') return route
   }
   try {
