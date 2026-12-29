@@ -44,6 +44,7 @@ const groups = [
     ['deployments', 'Deployments', Box, operator],
     ['local', 'Local queue', Workflow, operator],
     ['compute', 'Compute', HardDrive, operator],
+    ['cluster', 'Cluster workloads', Server, async ctx => (await import('./cluster.js')).clusterPanel(ctx)],
   ],
   [
     'Manage',

@@ -24,7 +24,7 @@ const config = z
   .strict()
 const params = z.object({ prompt: z.string().trim().min(1).max(1500), seed: seed.optional() }).strict()
 export const inputSchema = z.toJSONSchema(params)
-export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true, workers = [], workerRequest }) {
+export function platform({ file = ':memory:', execute, installed, verifySample, notify, hookOptions, available = () => true, workers = [], workerRequest, cluster }) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(file)
   const updates = new EventEmitter()
@@ -144,6 +144,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     return proof
   }
   const actions = {
+    ...(cluster && { cluster }),
     async testModel({ model, prompt, ticket }) {
       if (!verifySample) throw Error('This runner cannot check installed models.')
       const c = config.parse({ engine: 'comfyui', model, size: 'square' })

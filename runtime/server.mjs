@@ -7,6 +7,7 @@ import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
+import { cluster } from './control/cluster.mjs'
 import { verifySample } from './control/release-check.mjs'
 import { lambdaCloud } from './control/lambda.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
@@ -80,6 +81,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     return { directory, result }
   }
   const control = platform({
+    cluster: cluster(env),
     verifySample,
     workers: workerSettings(env.OPENFAL_WORKERS),
     file: env.OPENFAL_DB || ':memory:',
