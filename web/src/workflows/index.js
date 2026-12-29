@@ -8,6 +8,7 @@ import { displayName, readyName } from '../model-choice'
 import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
+import { connected } from '../imagineart/run.js'
 import { schedule, execute } from './execute.js'
 import { fileData } from '../console/file-data.js'
 import { db, list, saveAsset, download } from '../console/store.js'
@@ -47,7 +48,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     previews.delete(id)
   }
   root.innerHTML = `
-  <p class="wf-intro">Connect text, pictures, video and speech to make a finished image or film. Start with the example or open a saved project.</p>
+  <p class="wf-intro">Connect text, pictures, video and speech to make a finished image or film.
+    <a href="#imagineart/image">ImagineArt · Official</a> · <a href="#rates">Compare rates</a></p>
   <div class="wf-toolbar"><h2><a href="#templates" title="Browse workflow templates">Workflows ↗</a></h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
@@ -87,10 +89,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       new Option('ComfyUI template', 'comfyui'),
       new Option('Campaign sizes', 'variants'),
       new Option('Photo treatment', 'photo'),
+      new Option('ImagineArt · Official', 'imagineart'),
       ...Object.entries(mediaTemplates).map(([id, [label]]) => new Option(label, id)),
       new Option('fal model', 'fal'),
       new Option('Replicate', 'replicate'),
-      new Option('ImagineArt', 'imagineart'),
       new Option('Local endpoint', 'deployment'),
     )
     try {
@@ -145,7 +147,15 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields =
         selector('Saved asset') +
         '<button data-upload>Choose a picture</button><a href="#assets">Open Assets ↗</a>'
-    else if (type === 'fal' || kind.provider === 'fal')
+    else if (kind.provider === 'imagineart') {
+      const category = kind.out === 'video' ? 'video' : kind.frames ? 'edit' : 'image'
+      fields =
+        '<small>Official · Paid · Model defaults</small>' +
+        '<select data-imagine-model aria-label="ImagineArt model"></select><small data-price>Loading prices…</small>' +
+        '<a data-model-page href="#imagineart/' + category + '">All model settings ↗</a>' +
+        (runner.localApp ? '<button data-key>Provider setup</button>' :
+          '<a href="https://github.com/imagine-art/OpenFal/releases/latest">Open the app to use your key</a>')
+    } else if (type === 'fal' || kind.provider === 'fal')
       fields =
         '<small>Paid key · ' +
         (kind.category || 'text-to-image') +
@@ -160,8 +170,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         selector('Local image model') +
         '<select data-size aria-label="Image size"></select>' +
         seedControl
-    else if (kind.paid)
-      fields = '<small>Paid key · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small> <button data-setup>Set up</button>'
+    else if (type === 'replicate')
+      fields = '<small>Paid key · FLUX.1 Schnell</small> <button data-setup>Set up</button>'
     else fields = '<small>Browser · Procedural</small>' + seedControl
     if (type === 'browser' || type === 'comfyui')
       fields += type === 'browser'
@@ -180,7 +190,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields +=
           '<label>Export format<select data-format><option value="auto">Best available</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
     }
-    if (['wan', 'ltx', 'falVideo', 'falAnimate'].includes(type))
+    if (['wan', 'ltx', 'falVideo', 'falAnimate', 'imagineVideo', 'imagineAnimate'].includes(type))
       fields += '<a data-original hidden download>Download original clip ↓</a>'
     if (type === 'pair') fields = '<div class="wf-input-labels">Left picture · Right picture</div>' + fields
     else if (kind.frames)
@@ -296,6 +306,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     }
     const key = node.querySelector('[data-key]')
     if (key) key.onclick = () => runner.open(true)
+    if (kind.provider === 'imagineart') {
+      node.querySelector('[data-imagine-model]').add(new Option(model || 'Loading models…', model))
+      import('./imagineart.js')
+        .then(({ picker }) => picker(node, kind, () => editor.updateConnectionNodes('node-' + id)))
+        .catch(() => { node.querySelector('[data-price]').textContent = 'Cannot load models. Reopen this workflow.' })
+    }
     if (['asset', 'deployment', 'fal'].includes(type) || kind.provider === 'fal') {
       const select = node.querySelector('select')
       const fallback = type === 'fal' ? 'fal-ai/flux/schnell' : kind.initial || ''
@@ -830,6 +846,14 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     for (const { node } of work) {
       const kind = kinds[node.type]
       const provider = kind.provider || node.type
+      if (provider === 'imagineart') {
+        if (!runner.localApp) return note('Open the app to use your key. Save or export your workflow first.')
+        if (!connected(runner)) {
+          runner.open(true)
+          return note('Connect ImagineArt before running this workflow.')
+        }
+        if (!node.model) throw Error('Choose an ImagineArt model for ' + kind.title + '.')
+      }
       if (
         ((provider === 'comfyui' || (node.type === 'upscale' && node.model === 'GPU 2×')) &&
           !runner.status?.comfy) ||
@@ -850,6 +874,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       if ((['deployment', 'asset', 'fal'].includes(node.type) || provider === 'fal') && !node.model)
         throw Error('Choose ' + kinds[node.type].title + '.')
     }
+    const official = paid.map(({ node }) => node).filter(node => kinds[node.type].provider === 'imagineart')
+    const review = official.length
+      ? await (await import('./imagineart.js')).review(runner, official, changes ? requests : undefined)
+      : undefined
+    if (run.disabled || root.hidden || identity(snapshot()) !== identity(graph)) return
     if (
       work.some(({ node }) => ['localEdit', 'ltx', 'wan'].includes(node.type)) &&
       !confirm(
@@ -865,10 +894,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           ' paid steps? Existing jobs are checked first when resuming. New requests send prompts and any attached images to ' +
           paid
             .map(({ node }) =>
-              node.type === 'fal' || kinds[node.type].provider === 'fal' ? node.model : node.type,
+              node.type === 'fal' || kinds[node.type].provider === 'fal' ? node.model :
+                kinds[node.type].provider === 'imagineart' ? 'ImagineArt' : node.type,
             )
             .join(', ') +
-          '.',
+          '.' + (review?.summary || ''),
       )
     )
       return
@@ -903,6 +933,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       let warning = ''
       const { results, errors } = await execute(steps, cache, registry, {
         requests,
+        approvals: review?.approvals,
         checkpoint: async (id) => {
           if (!keeping) return
           try {
@@ -995,7 +1026,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       }
       return
     }
-    if (Object.hasOwn(mediaTemplates, id) || ['browser', 'comfyui', 'variants', 'photo'].includes(id))
+    if (Object.hasOwn(mediaTemplates, id) || ['browser', 'comfyui', 'variants', 'photo', 'imagineart'].includes(id))
       load(template(id))
   }
 }

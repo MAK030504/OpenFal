@@ -52,6 +52,7 @@ function directory(root) {
             <h1>Workflow templates</h1>
             <p>Choose a starting point for your next project.</p>
           </div>
+          <a href="#rates">Compare rates</a>
           <a class="tp-btn tp-primary" href="#workflows">My workflows</a>
         </div>
         <div class="tp-directory">
@@ -185,7 +186,7 @@ function details(root, item) {
             </div>
             <div class="tp-panel tp-line">
               <h3>Provider charge</h3>
-              <span>${item.paid ? 'Check provider rates' : 'None'}</span>
+              <span>${item.paid ? html`<a href="#rates">Check provider rates</a>` : 'None'}</span>
             </div>
             <div class="tp-panel tp-models">
               <h3>Models and tools</h3>
