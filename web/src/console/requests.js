@@ -102,7 +102,7 @@ export function requests(ctx) {
       ${picture ? html`<img alt=${picture.name} src=${picture.data} />` : picture === null ? html`<p>The image is no longer in Assets.</p>` : nothing}
       <div class="oc-actions">
         ${picture ? html`<a class="oc-main" href=${'#assets/' + row.asset}>View asset →</a>` : nothing}
-        ${canReopen ? html`<button @click=${() => ctx.prefill({ ...row.input, provider: row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider })}>Open in Playground</button>` : nothing}
+        ${canReopen ? html`<button @click=${() => ctx.prefill({ ...row.input, ...(row.provider === 'browser' ? picture?.landscape : {}), provider: row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider })}>Open in Playground</button>` : nothing}
         ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
       </div>
       ${recoverable && pending ? html`<p>Use Queue to check progress or request cancellation. Checking will not submit a new run.</p>` : nothing}

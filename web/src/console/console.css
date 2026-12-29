@@ -504,3 +504,35 @@ body.operator main.wrap {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+#console .oc-agent .oc-suggest {
+  margin-block: clamp(12px, 3vh, 28px);
+  row-gap: clamp(12px, 3vh, 28px);
+}
+#console .oc-agent .oc-suggest button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#console .oc-agent .oc-suggest img {
+  flex-shrink: 0;
+}
+#console .oc-agent .oc-grid {
+  grid-template-columns: repeat(auto-fit,minmax(min(250px,100%),1fr));
+}
+#console .oc-agent .oc-grid img {
+  object-fit: contain;
+}
+@media (max-width: 680px) {
+  #console .oc-agent .oc-suggest {
+    row-gap: 6px;
+  }
+  #console .oc-agent .oc-suggest button {
+    padding-block: 4px;
+  }
+  #console .oc-agent .oc-title {
+    margin-bottom: 0;
+  }
+  #console .oc-agent .oc-title h2 {
+    width: 100%;
+  }
+}
