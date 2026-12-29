@@ -382,7 +382,7 @@ ${result.error || ''}</pre>
                         class="oc-main"
                         @click=${handle(async () => {
                           const id = await saveAsset(result.image, result.body.prompt, 'Local queue', {
-                            request: result.id,
+                            request: result.id, origin: 'local',
                           })
                           if (!signal.aborted) location.hash = 'assets/' + id
                         })}

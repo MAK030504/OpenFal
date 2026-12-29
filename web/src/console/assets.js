@@ -66,7 +66,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
       shareLoading = false
       if (focus) {
         const row = focus
-        if (row.request) {
+        if (row.request && row.origin !== 'local') {
           try {
             const record = await db.runs.get(row.request)
             if (current === query) request = record
@@ -262,8 +262,10 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
       <section>
         <h4>Source and edits</h4>
         ${item.workflow ? html`<p>Workflow · ${item.workflow}</p>` : nothing}
-        ${request ? html`<a href=${'#requests/' + request.id}>View request · ${request.endpoint}</a>` : nothing}
-        ${reusable ? html`<button @click=${() => prefill({ ...request.input, ...(request.provider === 'browser' ? item.landscape : {}), provider: request.input.model === 'mini-pixel-art/l-p1' ? 'sprite' : request.provider })}>${request.input.usedReference ? 'Reuse prompt and settings' : 'Reuse settings'}</button>` : nothing}
+        ${request ? html`<a href=${'#requests/' + request.id}>View request · ${request.endpoint}</a>`
+          : item.request && (item.origin === 'local' || item.folder === 'Local queue')
+            ? html`<a href=${'#local/' + item.request}>View local job →</a>` : nothing}
+        ${reusable ? html`<button @click=${() => prefill({ ...request.input, ...(request.provider === 'browser' ? item.landscape : {}), provider: request.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : request.provider })}>${request.input.usedReference ? 'Reuse prompt and settings' : 'Reuse settings'}</button>` : nothing}
         ${request?.input?.usedReference ? html`<p>Add the original reference again in Playground.</p>` : nothing}
         ${
           source.length
