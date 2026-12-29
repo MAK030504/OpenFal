@@ -41,6 +41,7 @@ export function workflowEdits(root, editor, snapshot, restore) {
   })
   // Keep native text undo, but prevent structural edits while a job owns the board.
   root.addEventListener('keydown', (e) => {
+    if (e.target.closest('.wf-hosted')) return
     if ((running() || e.target.closest('dialog')) && (e.metaKey || e.ctrlKey) && /^[yz]$/i.test(e.key))
       e.stopImmediatePropagation()
   }, true)

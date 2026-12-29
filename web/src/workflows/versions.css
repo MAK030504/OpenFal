@@ -131,3 +131,24 @@
     }
   }
 }
+#workflows .wf-hosted {
+  width: min(680px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+  [aria-live]:not(:empty) {
+    position: sticky;
+    top: 0;
+    background: #f4f2fc;
+    color: #33275c;
+    padding: 10px;
+    border-radius: 8px;
+    z-index: 1;
+  }
+  textarea {
+    font-family: ui-monospace, monospace;
+    font-size: 13px;
+  }
+  button, a { margin: 3px; }
+  a { text-decoration: underline; }
+  li { margin: 6px 0; }
+}
+#workflows .wf-hosted input[type=checkbox] { width: auto; }

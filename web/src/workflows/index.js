@@ -50,7 +50,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   <div class="wf-toolbar"><h2><a href="#templates" title="Browse workflow templates">Workflows ↗</a></h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
-    <button data-undo>Undo</button><button data-redo>Redo</button><button data-save title="Save your workflow and completed steps in this browser">Save</button><button data-clear-progress hidden>Clear saved results</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
+    <button data-undo>Undo</button><button data-redo>Redo</button><button data-save title="Save your workflow and completed steps in this browser">Save</button><button data-clear-progress hidden>Clear saved results</button><button data-versions>Versions</button><button data-hosted>Hosted · key</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
     <button data-export title="Workflow settings only">Export</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-feedback">
@@ -771,6 +771,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       replay.disabled =
       saved.disabled =
       title.disabled =
+      $('[data-hosted]').disabled =
       $('[data-versions]').disabled =
       $('[data-save]').disabled =
       $('[data-import]').disabled =
@@ -856,6 +857,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         replay.disabled =
         saved.disabled =
         title.disabled =
+        $('[data-hosted]').disabled =
         $('[data-versions]').disabled =
         $('[data-save]').disabled =
         $('[data-import]').disabled =
@@ -867,6 +869,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       $('.wf-board').inert = false
     }
   }
+  $('[data-hosted]').onclick = guard(async () => {
+    const { hosted } = await import('./hosted.js')
+    if (!root.hidden && !run.disabled && !root.querySelector('.wf-versions'))
+      hosted(root, { runner, modules, snapshot })
+  })
   $('[data-versions]').onclick = guard(async () => {
     const { versions } = await import('./versions.js')
     if (!root.hidden && !run.disabled && !root.querySelector('.wf-versions'))

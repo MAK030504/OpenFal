@@ -37,3 +37,16 @@ export function describe(event) {
     default: return step + 'Provider update'
   }
 }
+
+// A recovery replaces the failed request. Other submitted branches can keep
+// running after one fails, so retain those IDs until completion or final output.
+export function runningSteps(events) {
+  const active = new Map()
+  for (const update of events) {
+    if (update.type === 'output') active.clear()
+    if (update.type === 'submit' && update.request_id && update.app_id)
+      active.set(update.node_id, update)
+    if (['recovery', 'completion', 'error'].includes(update.type)) active.delete(update.node_id)
+  }
+  return [...active.values()]
+}
