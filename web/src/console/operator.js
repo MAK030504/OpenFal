@@ -2,6 +2,7 @@ import { releaseTools } from './release-tools.js'
 import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
+import { cloudMachines } from './cloud-machines.js'
 import { tile } from './activity'
 
 const labels = {
@@ -35,7 +36,7 @@ export async function operator(ctx) {
   </div>`
   if (view === 'compute') {
     const r = status?.recommendation
-    return paint(
+    paint(
       html`${bar}
         <p>Compute on this computer</p>
         ${
@@ -81,6 +82,7 @@ export async function operator(ctx) {
                 ${snippet('npm ci --prefix runtime\nnode runtime/server.mjs')}`
         }
         ${samples.installed}
+        <section class="oc-panel" aria-label="Cloud GPUs" data-cloud-machines></section>
         <div class="oc-panel">
           <h2>Google Colab</h2>
           <a href="#colab">Choose model and prepare a notebook →</a>
@@ -114,6 +116,7 @@ export async function operator(ctx) {
           /><button>Estimate</button><output></output>
         </form>`,
     )
+    return cloudMachines(ctx)
   }
   if (view === 'estimate')
     return paint(

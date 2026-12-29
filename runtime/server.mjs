@@ -7,6 +7,7 @@ import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
 import { verifySample } from './control/release-check.mjs'
+import { lambdaCloud } from './control/lambda.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
@@ -39,6 +40,7 @@ async function body(req) {
 
 export function runner(token, { modules, env = process.env, ...overrides } = {}) {
   const selected = selectModules(modules)
+  const gpu = lambdaCloud(env, overrides.lambda)
   const videos = new Set()
   const deps = {
     localVideo: (input) => localVideo(input, { owned: videos }),
@@ -65,6 +67,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (comfy) providers.unshift('comfyui')
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state }
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
+    if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
       const mode = await deps.desktop.state(comfy)
       if (mode) result.desktop = mode
@@ -202,6 +205,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         })
       if (req.url === '/control' && req.method === 'POST')
         return reply(200, await control.call(await body(req), owner ? undefined : secret))
+      if (owner && req.method === 'POST' && req.url === '/gpu')
+        return reply(200, await gpu.call(await body(req)))
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result)
