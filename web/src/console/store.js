@@ -173,7 +173,7 @@ export function createRecorder(client, landscape) {
           }))
         ).image
       }
-      return (await job('browser', 'browser', body, () => ({ image: landscape(body) }))).image
+      return (await job('browser', 'browser', body, async () => ({ image: await landscape(body) }))).image
     },
     generate: (body) => job(body.provider, body.provider, body, () => client.generate(body)),
     async inference(body) {
