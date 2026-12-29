@@ -1,94 +1,11 @@
 import { readyName } from '../model-choice'
 import { html } from 'lit-html'
-import { db, list, saveAsset, download } from './store'
+import { db, list } from './store'
 import { pack, archive } from './image-archive.js'
 
 import { fileData } from './file-data.js'
 const allowed = 'image/png,image/jpeg,image/webp'
-export async function editor({ paint, handle, id, note, signal }) {
-  const all = await list('assets')
-  let item = all.find((a) => a.id === id) || all[0],
-    result,
-    working = false
-  const show = () =>
-    paint(
-      html`<div class="oc-title">
-          <h1>Image tools</h1>
-          <a href="#assets">Upload assets →</a>
-        </div>
-        ${
-          item
-            ? html`<div class="oc-split">
-                <form
-                  class="oc-form"
-                  @submit=${handle(async (e) => {
-                    if (working) return
-                    working = true
-                    show()
-                    try {
-                      const config = Object.fromEntries(new FormData(e.target))
-                      note(config.cutout ? 'Loading the MediaPipe segmenter…' : 'Processing…')
-                      result = await (await import('./edit')).processImage(item.data, config)
-                      note('Preview ready. Your original is unchanged.')
-                    } finally {
-                      working = false
-                      show()
-                    }
-                  })}
-                >
-                  <label
-                    >Source<select
-                      ?disabled=${working}
-                      @change=${(e) => {
-                        item = all.find((a) => a.id === e.target.value)
-                        result = null
-                        show()
-                      }}
-                    >
-                      ${all.map((a) => html`<option value=${a.id} ?selected=${item.id === a.id}>${a.name}</option>`)}
-                    </select></label
-                  >
-                  <label
-                    >Output width<input type="number" name="width" min="128" max="4096" value="1024" required
-                  /></label>
-                  <label
-                    >Crop<select name="crop">
-                      <option value="">Original ratio</option>
-                      <option>1:1</option>
-                      <option>4:5</option>
-                      <option>16:9</option>
-                      <option>9:16</option>
-                    </select></label
-                  >
-                  <label>Contrast<input type="range" name="contrast" min="50" max="175" value="100" /></label>
-                  <label><input type="checkbox" name="cutout" />Remove background · portraits</label>
-                  <small
-                    >For portrait cutouts, download Google's selfie model on demand. Image processing stays in
-                    the browser. Resizing uses Pica, without AI detail synthesis.</small
-                  >
-                  <button ?disabled=${working} class="oc-main">Apply</button>
-                  <button
-                    type="button"
-                    ?disabled=${!result || working}
-                    @click=${handle(async () => {
-                      const key = await saveAsset(result, 'Edit · ' + item.name, 'Edits', { parent: item.id })
-                      if (!signal.aborted) location.hash = 'assets/' + key
-                    })}
-                  >
-                    Save a copy
-                  </button>
-                </form>
-                <div class="oc-panel">
-                  <img src=${result || item.data} alt="Image preview" /><small
-                    >${result ? 'Edited' : 'Original'}</small
-                  >
-                </div>
-              </div>`
-            : html`<p>Start with a photo from <a href="#assets">Assets</a>.</p>`
-        }`,
-    )
-  show()
-}
+export { editor } from './editor.js'
 export async function training({ paint, handle, note, runner }) {
   let busy = false,
     requestId = '',

@@ -25,7 +25,7 @@ curl http://127.0.0.1:8789/control \
 | #requests | Search IDs, filter status, inspect errors, delete logs, reopen supported inputs or recover a hosted job | Browser, optional runner |
 | [#assets](screens/ops-assets.jpg) | Import, organize, tag, reuse, edit, download and export images | Browser |
 | [#agent](screens/ops-agent.jpg) | Projects, suggestions, prompt review, optional local Ollama refinement and approved render | Browser or runner |
-| [#editor](screens/ops-editor.jpg) | Resize, crop, contrast, portrait cutout and save a copy | Browser, optional Google model download |
+| [#editor](asset-editor/README.md) | Upload, resize, crop, adjust contrast, compare, save a linked copy or download a PNG | Browser, optional Google model download for portrait cutout |
 | [#training](screens/ops-training.jpg) | Select images, label a dataset, export ZIP or confirm paid submission and retrieve weights by ID | Browser preparation, paid fal training requires manual submission |
 | #serverless | Configure and submit to local endpoints | Runner |
 | [#deployments](screens/ops-deployments.jpg) | Create revisions, activate earlier revisions and pause or resume | Runner |
