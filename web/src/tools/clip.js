@@ -60,7 +60,7 @@ function draw(ctx, caption, image, t, theme) {
   )
   ctx.restore()
 }
-async function encode({ script, files, seconds, ratio, theme, format, signal, onFrame }) {
+export async function encode({ script, files, seconds, ratio, theme, format, signal, onFrame }) {
   const scenes = script
     .split(/\r?\n/)
     .map((s) => s.trim())

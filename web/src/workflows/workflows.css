@@ -275,3 +275,115 @@
     padding: 6px;
   }
 }
+
+#workflows .drawflow_content_node video {
+  display: block;
+  width: 100%;
+  height: 150px;
+  margin: 0 0 10px;
+  background: #161616;
+  border-radius: 6px;
+}
+#workflows .drawflow_content_node video[hidden] {
+  display: none;
+}
+#workflows .inputs .input + .input {
+  margin-top: 24px;
+}
+#workflows [data-medium='image'] {
+  background: #047b68;
+  box-shadow: 0 0 0 1px #38ac98;
+}
+#workflows [data-medium='video'] {
+  background: #cf6217;
+  box-shadow: 0 0 0 1px #ec9655;
+}
+#workflows .wf-input-labels {
+  font: 500 11px/1.5 system-ui;
+  color: #4e4e54;
+  margin: 0 0 10px;
+}
+#workflows .drawflow_content_node [hidden] {
+  display: none;
+}
+#workflows .wf-board.wf-steps {
+  height: auto;
+  min-height: 200px;
+  overflow: visible;
+  .wf-canvas {
+    display: block;
+    overflow: visible;
+    touch-action: auto;
+    height: auto;
+  }
+  .drawflow {
+    transform: none !important;
+    display: grid;
+    gap: 14px;
+    padding: 12px;
+    height: auto;
+    max-width: 640px;
+    margin: auto;
+    user-select: text;
+  }
+  .drawflow-node {
+    position: relative;
+    top: auto !important;
+    left: auto !important;
+    width: 100%;
+    min-width: 0;
+    cursor: auto;
+  }
+  .parent-node {
+    min-width: 0;
+  }
+  .wf-scale,
+  .drawflow svg,
+  .inputs,
+  .outputs,
+  .drawflow-delete {
+    display: none;
+  }
+  .wf-tools {
+    position: sticky;
+    top: 4px;
+    left: auto;
+    max-width: none;
+    margin: 8px;
+    justify-content: center;
+  }
+  .wf-head::before {
+    content: attr(data-index);
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+    color: #5228a1;
+    background: #f2ebff;
+    border-radius: 50%;
+  }
+  .wf-head button {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .wf-links {
+    border-top: 1px solid #ebe7f1;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #595565;
+  }
+  .drawflow_content_node :is(select, textarea, input) {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .drawflow_content_node a:not([hidden]) {
+    display: block;
+    padding: 10px 0;
+    font-size: 15px;
+  }
+  .drawflow_content_node video {
+    height: auto;
+    max-height: 50vh;
+  }
+}

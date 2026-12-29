@@ -1,13 +1,19 @@
+import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
 import { schedule, execute } from './execute.js'
 import { list, saveAsset } from '../console/store.js'
-import { kinds, starter, template, presets, readGraph, plan } from './graph.js'
+import { kinds, starter, template, mediaTemplates, presets, readGraph, plan } from './graph.js'
 import './workflows.css'
 
 export function mountWorkflows(root, { runner, modules, overrides }) {
   const registry = createNodes({ runner, modules, overrides })
   const cache = new Map()
+  const previews = new Map()
+  function release(id) {
+    if (previews.has(id)) URL.revokeObjectURL(previews.get(id))
+    previews.delete(id)
+  }
   root.innerHTML = `
   <div class="wf-toolbar"><h2>Workflows</h2>
     <input aria-label="Workflow name" maxlength="80">
@@ -29,6 +35,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   const help =
     'Drag between ports to connect. Select a wire and press Delete to disconnect. Drag the canvas to pan.'
   editor.start()
+  editor.on('nodeRemoved', (id) => {
+    release(Number(id))
+    cache.delete(Number(id))
+  })
   editor.zoom_min = 0.3
   const getNodes = () => Object.values(editor.export().drawflow.Home.data)
   const element = (id) => $('#node-' + id)
@@ -41,6 +51,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       new Option('ComfyUI template', 'comfyui'),
       new Option('Campaign sizes', 'variants'),
       new Option('Photo treatment', 'photo'),
+      ...Object.entries(mediaTemplates).map(([id, [label]]) => new Option(label, id)),
       new Option('fal model', 'fal'),
       new Option('Replicate', 'replicate'),
       new Option('ImagineArt', 'imagineart'),
@@ -52,7 +63,17 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       note('Browser storage unavailable. Use Export.')
     }
   }
-  function add({ type, x, y, prompt = '', seed = 42, model = '' }) {
+  function add({
+    type,
+    x,
+    y,
+    prompt = '',
+    seed = 42,
+    model = '',
+    ratio = '16:9',
+    seconds = 3,
+    format = 'mp4',
+  }) {
     const kind = kinds[type]
     const label = kind.title
     const seedControl = '<label>Seed<input type="number" min="0" max="2147483647"></label>'
@@ -63,21 +84,56 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (type === 'output')
       fields =
         '<a download="workflow.png" hidden><img alt="Workflow result">Download image ↓</a><span>Run to preview</span><button data-edit hidden>Edit result</button>'
+    else if (type === 'videoOutput')
+      fields =
+        '<video controls playsinline hidden></video><a hidden download>Download video ↓</a><span>Run to preview</span>'
+    else if (type === 'clip' || type === 'ltx')
+      fields =
+        type === 'clip'
+          ? '<small>Browser · One caption per line</small>'
+          : '<small>Local GPU · ComfyUI</small>' + seedControl
     else if (presets[type]) fields = selector(label + ' preset')
     else if (type === 'cutout') fields = '<small>MediaPipe · On-device portrait mask</small>'
     else if (type === 'asset') fields = selector('Saved asset') + '<a href="#assets">Open Assets ↗</a>'
-    else if (type === 'fal')
-      fields = '<small>Paid · Schema-based prompt</small>' + selector('fal endpoint') + seedControl
+    else if (type === 'fal' || kind.provider === 'fal')
+      fields =
+        '<small>Paid · ' +
+        (kind.category || 'text-to-image') +
+        '</small>' +
+        selector('fal endpoint') +
+        seedControl
     else if (type === 'deployment')
       fields = selector('Local endpoint') + '<a href="#deployments">Deployments ↗</a>' + seedControl
-    else if (type === 'comfyui')
+    else if (type === 'comfyui' || type === 'localEdit')
       fields = '<small>Local GPU · Paired runner</small>' + selector('Checkpoint') + seedControl
     else if (kind.paid)
       fields = '<small>Paid · ' + (type === 'replicate' ? 'FLUX.1 Schnell' : 'ImagineArt 1.5') + '</small>'
     else fields = '<small>Browser · Procedural</small>' + seedControl
+    if (kind.out === 'video') {
+      fields +=
+        '<label>Shape<select data-shape><option>16:9</option><option>9:16</option><option>1:1</option></select></label>'
+      if (type === 'ltx' || type === 'clip')
+        fields +=
+          '<label>Seconds<select data-seconds>' +
+          (type === 'clip' ? '<option>2</option>' : '') +
+          '<option>3</option><option>4</option><option>5</option></select></label>'
+      if (type === 'clip')
+        fields +=
+          '<label>Export format<select data-format><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
+    }
+    if (kind.frames)
+      fields =
+        '<div class="wf-input-labels">Text · ' +
+        (kind.required
+          ? 'Reference image'
+          : type === 'ltx'
+            ? 'First and last frames optional'
+            : 'Optional image') +
+        '</div>' +
+        fields
     const id = editor.addNode(
       type,
-      +!!kind.in,
+      +!!kind.in + (kind.frames || 0),
       +!!kind.out,
       x,
       y,
@@ -91,6 +147,21 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields,
     )
     const node = element(id)
+    if (kind.frames) {
+      const labels = [
+        'Prompt',
+        kind.required ? 'Reference image' : 'First frame (optional)',
+        'Last frame (optional)',
+      ]
+      node.querySelectorAll('.inputs .input').forEach((port, i) => {
+        port.title = labels[i]
+        port.dataset.medium = i ? 'image' : 'text'
+      })
+    }
+    if (kind.out === 'video') node.querySelector('[data-shape]').value = ratio
+    if (type === 'clip' || type === 'ltx') node.querySelector('[data-seconds]').value = String(seconds)
+    if (type === 'clip') node.querySelector('[data-format]').value = format
+    if (kind.out) node.querySelector('.outputs .output').dataset.medium = kind.out
     node.querySelector('button').onclick = () => editor.removeNodeId('node-' + id)
     if (type === 'prompt' || type === 'suffix') node.querySelector('textarea').value = prompt
     if (type === 'output') {
@@ -107,12 +178,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (presets[type]) {
       const select = node.querySelector('select')
       for (const option of presets[type])
-        select.add(new Option(option + (type === 'upscale' ? '×' : ''), option))
+        select.add(new Option(option + (type === 'upscale' && !option.includes('×') ? '×' : ''), option))
       if (model) select.value = model
     }
-    if (['asset', 'deployment', 'fal'].includes(type)) {
+    if (['asset', 'deployment', 'fal'].includes(type) || kind.provider === 'fal') {
       const select = node.querySelector('select')
-      const fallback = type === 'fal' ? 'fal-ai/flux/schnell' : ''
+      const fallback = type === 'fal' ? 'fal-ai/flux/schnell' : kind.initial || ''
       const update = (rows) => {
         const current = select.value || model || fallback
         const byID = new Map(rows)
@@ -135,10 +206,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
                 x.name + ' · v' + x.rev + (x.paused ? ' (paused)' : ''),
               ]),
             )
-          if (type === 'fal')
+          if (type === 'fal' || kind.provider === 'fal')
             update(
               (await modules.catalog.index())
-                .filter((x) => x.category === 'text-to-image' && x.kind !== 'training')
+                .filter((x) => x.category === (kind.category || 'text-to-image') && x.kind !== 'training')
                 .map((x) => [x.id, x.id]),
             )
         } catch (e) {
@@ -151,14 +222,17 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       select.onfocus = options
     }
     if (node.querySelector('input')) node.querySelector('input').value = seed
-    if (type === 'comfyui') {
+    if (type === 'comfyui' || type === 'localEdit') {
       const select = node.querySelector('select')
       const options = () => {
         const current = select.value || model
         const choices = runner.status?.models || []
         select.replaceChildren(new Option('Select checkpoint', ''))
         for (const m of new Set([...choices, ...(current ? [current] : [])])) select.add(new Option(m, m))
-        select.value = current
+        const recommended = runner.status?.recommendation
+        select.value =
+          current ||
+          (recommended?.installed && choices.includes(recommended.name) ? recommended.name : choices[0] || '')
       }
       options()
       select.onfocus = options
@@ -179,11 +253,21 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           y: n.pos_y,
           prompt: node.querySelector('textarea')?.value,
           seed: node.querySelector('input')?.valueAsNumber,
-          model: node.querySelector('select')?.value,
+          model: node.querySelector('select:not([data-wire],[data-shape],[data-seconds],[data-format])')
+            ?.value,
+          ratio: node.querySelector('[data-shape]')?.value,
+          seconds: node.querySelector('[data-seconds]')
+            ? Number(node.querySelector('[data-seconds]').value)
+            : undefined,
+          format: node.querySelector('[data-format]')?.value,
         }
       }),
       edges: nodes.flatMap((n) =>
-        (n.outputs.output_1?.connections || []).map((c) => [Number(n.id), Number(c.node)]),
+        (n.outputs.output_1?.connections || []).map((c) => [
+          Number(n.id),
+          Number(c.node),
+          Number(c.output.split('_')[1]),
+        ]),
       ),
     })
   }
@@ -203,26 +287,30 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       'translate(' + editor.canvas_x + 'px,' + editor.canvas_y + 'px) scale(' + z + ')'
     for (const n of nodes) editor.updateConnectionNodes('node-' + n.id)
   }
+  const inSteps = mountSteps({ root, editor, getNodes, element, fit })
   function load(raw) {
     const graph = readGraph(raw)
+    for (const id of previews.keys()) release(id)
     cache.clear()
     $('.wf-trace').replaceChildren()
     editor.clear()
     title.value = graph.name
     const ids = new Map(graph.nodes.map((n) => [n.id, add(n)]))
-    for (const [a, b] of graph.edges) editor.addConnection(ids.get(a), ids.get(b), 'output_1', 'input_1')
+    for (const [a, b, port = 1] of graph.edges)
+      editor.addConnection(ids.get(a), ids.get(b), 'output_1', 'input_' + port)
     fit()
-    note(help)
+    note(inSteps() ? 'Choose the source for each step, or switch to the graph to move nodes.' : help)
   }
   const extra = $('.wf-tools select')
   const addToCanvas = (type) => {
     const count = getNodes().length
     if (count >= 32) return note('This workflow already has 32 nodes.')
-    add({
+    const id = add({
       type,
       x: (canvas.clientWidth / 2 - editor.canvas_x) / editor.zoom - 120 + (count % 4) * 20,
       y: (canvas.clientHeight * 0.58 - editor.canvas_y) / editor.zoom,
     })
+    if (inSteps()) element(id).scrollIntoView({ block: 'center' })
   }
   for (const [type, kind] of Object.entries(kinds)) {
     if (!['prompt', 'browser', 'comfyui', 'output'].includes(type)) {
@@ -252,7 +340,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   saved.onchange = guard(() => {
     const value = saved.value
     saved.value = ''
-    if (value) load(/^\d+$/.test(value) ? savedWorkflows()[Number(value)] : template(value))
+    if (value) {
+      load(/^\d+$/.test(value) ? savedWorkflows()[Number(value)] : template(value))
+      history.replaceState(null, '', '#workflows' + (Object.hasOwn(mediaTemplates, value) ? '/' + value : ''))
+    }
   })
   $('[data-save]').onclick = guard(() => {
     const graph = snapshot()
@@ -271,6 +362,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const graph = readGraph(JSON.parse(await source.text()))
     plan(graph)
     load(graph)
+    history.replaceState(null, '', '#workflows')
   })
   $('[data-export]').onclick = guard(() => {
     const graph = snapshot()
@@ -284,9 +376,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   const run = $('[data-run]')
   const replay = $('[data-replay]'),
     stop = $('[data-stop]')
-  let stopped = false
+  let stopped = false,
+    controller
   stop.onclick = () => {
     stopped = true
+    controller?.abort()
     note('Stopping after the current operation. Check Queue for submitted work.')
   }
   async function start(changes) {
@@ -294,32 +388,46 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const work = steps.filter((s) => !s.reuse)
     const paid = work.filter(({ node }) => kinds[node.type].paid)
     for (const { node } of work) {
+      const kind = kinds[node.type]
+      const provider = kind.provider || node.type
       if (
-        ((node.type === 'comfyui' || (node.type === 'upscale' && node.model === 'GPU 2×')) &&
+        ((provider === 'comfyui' || (node.type === 'upscale' && node.model === 'GPU 2×')) &&
           !runner.status?.comfy) ||
         (node.type === 'deployment' && !runner.status) ||
-        (kinds[node.type].paid && !runner.status?.providers.includes(node.type))
+        (kinds[node.type].paid && !runner.status?.providers.includes(provider))
       ) {
         runner.open()
         return note('Connect your runner for ' + kinds[node.type].title + '.')
       }
-      if (node.type === 'comfyui' && !runner.status.models.includes(node.model))
+      if (['comfyui', 'localEdit'].includes(node.type) && !runner.status.models.includes(node.model))
         throw Error('Select an installed checkpoint.')
-      if (['deployment', 'asset', 'fal'].includes(node.type) && !node.model)
+      if ((['deployment', 'asset', 'fal'].includes(node.type) || provider === 'fal') && !node.model)
         throw Error('Choose ' + kinds[node.type].title + '.')
     }
+    if (
+      work.some(({ node }) => ['localEdit', 'ltx'].includes(node.type)) &&
+      !confirm(
+        'Send the connected prompts and frames to your local ComfyUI? Input frames can stay on that computer.',
+      )
+    )
+      return note('Cancelled before sending to ComfyUI.')
     if (
       paid.length &&
       !confirm(
         'Run ' +
           paid.length +
-          ' paid requests? Prompts will be sent to ' +
-          paid.map(({ node }) => (node.type === 'fal' ? node.model : node.type)).join(', ') +
+          ' paid requests? Connected prompts and any attached images will be sent to ' +
+          paid
+            .map(({ node }) =>
+              node.type === 'fal' || kinds[node.type].provider === 'fal' ? node.model : node.type,
+            )
+            .join(', ') +
           '.',
       )
     )
       return
     stopped = false
+    controller = new AbortController()
     stop.hidden = false
     run.disabled =
       replay.disabled =
@@ -338,6 +446,17 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       entry.textContent = kinds[node.type].title + ' · Waiting'
       log.set(node.id, entry)
       trace.append(entry)
+      if (node.type === 'videoOutput') {
+        const row = element(node.id)
+        const video = row.querySelector('video')
+        video.pause()
+        video.removeAttribute('src')
+        video.load()
+        video.hidden = row.querySelector('a').hidden = true
+        row.querySelector('a').removeAttribute('href')
+        row.querySelector('span').hidden = false
+        release(node.id)
+      }
       if (node.type === 'output') {
         const row = element(node.id)
         row.querySelector('a').hidden = row.querySelector('[data-edit]').hidden = true
@@ -348,14 +467,27 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     try {
       const { results, errors } = await execute(steps, cache, registry, {
         stopped: () => stopped,
+        signal: controller.signal,
         report: (node, state) => {
           log.get(node.id).textContent = kinds[node.type].title + ' · ' + state
           log.get(node.id).dataset.state = state
           note(kinds[node.type].title + ' · ' + state)
         },
       })
-      for (const { node, image } of results) {
+      for (const { node, image, video } of results) {
         const row = element(node.id)
+        if (video) {
+          const url = URL.createObjectURL(video)
+          previews.set(node.id, url)
+          const link = row.querySelector('a'),
+            player = row.querySelector('video')
+          link.href = player.src = url
+          link.download = 'workflow.' + video.type.slice(6)
+          player.hidden = link.hidden = false
+          row.querySelector('span').hidden = true
+          editor.updateConnectionNodes('node-' + node.id)
+          continue
+        }
         row.querySelector('a').href = row.querySelector('img').src = image
         row.querySelector('a').download =
           'workflow.' +
@@ -364,6 +496,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         row.querySelector('span').hidden = true
         editor.updateConnectionNodes('node-' + node.id)
       }
+      if (inSteps() && results.length && !stopped)
+        element(results[0].node.id).scrollIntoView({ block: 'center' })
       const count = results.length
       note(
         (stopped ? 'Stopped' : errors.length ? 'Finished with errors' : 'Completed') +
@@ -394,4 +528,11 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   load(starter())
   refresh()
   new ResizeObserver(fit).observe(canvas)
+  return (id) => {
+    if (run.disabled) {
+      stop.onclick()
+      return
+    }
+    if (Object.hasOwn(mediaTemplates, id)) load(template(id))
+  }
 }

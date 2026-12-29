@@ -463,6 +463,36 @@ globalThis.screenGuide = [
   ],
   [
     "OpenFal",
+    "#workflows/clip",
+    "preview/workflows-clip-1440.jpg",
+    "preview/workflows-clip-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#workflows/remix",
+    "preview/workflows-remix-1440.jpg",
+    "preview/workflows-remix-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#workflows/localEdit",
+    "preview/workflows-localEdit-1440.jpg",
+    "preview/workflows-localEdit-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#workflows/movie",
+    "preview/workflows-movie-1440.jpg",
+    "preview/workflows-movie-390.jpg"
+  ],
+  [
+    "OpenFal",
+    "#workflows/ltx",
+    "preview/workflows-ltx-1440.jpg",
+    "preview/workflows-ltx-390.jpg"
+  ],
+  [
+    "OpenFal",
     "#sandbox",
     "preview/sandbox-1440.jpg",
     "preview/sandbox-390.jpg"

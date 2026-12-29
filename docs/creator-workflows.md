@@ -51,11 +51,28 @@ Open `#workflows`. Start with **Campaign sizes** for a two-output browser exampl
 | Text | Prompt, Prompt suffix |
 | Sources and execution | Saved image, Landscape Studio, ComfyUI, fal model, Replicate, ImagineArt, Local endpoint |
 | Image changes | Crop, Extend, Upscale, Portrait cutout, Color grade |
-| Destination | Output with download and editor handoff |
+| Two-input edits | ComfyUI edit, fal image edit |
+| Video | Caption clip, LTX 2.5, fal text to video, fal image to video |
+| Destinations | Output with download and editor handoff, Video output with inline playback and download |
 
 **Run workflow** executes the graph. **Run changes** uses cached outputs from the current session where inputs and upstream nodes have stayed the same. Changing a downstream color grade can reuse a paid image. Saved images and local endpoints refresh on each run because their underlying data can change. Review the pending paid steps before confirming. A failed step blocks dependent nodes. Independent branches can still finish. Stop does not revoke a job already sent.
 
-Exports store the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 image graph. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
+Exports store the graph and settings. Reconnect local assets, endpoint names and checkpoints on a different computer. Imported data cannot supply executable node markup. This editor has its own v1 graph format. The [hosted editor](https://fal.ai/workflows) requires account access for comparison.
+
+## Build a video workflow
+
+Open [Caption film](https://imagine-art.github.io/OpenFal/#workflows/clip) and run it in a browser with WebCodecs support. This example creates a silent, two-scene film from two prompts and a procedural still. Each nonempty line in the second prompt becomes a caption. Set shape, seconds per scene and MP4 or WebM on **Caption clip**. To animate a personal photo, replace Landscape Studio and its prompt with a **Saved image** from Assets. **Video output** plays the result. Download the file before switching graphs or closing the page.
+
+On narrow screens, steps open at full size. Select a source under **Text from**, **Image from** or a frame selector. **Show graph** switches to the canvas. **Edit steps** switches back without losing settings. Step numbers describe their position in this view. The connections determine execution order.
+
+| Starting point | Inputs and execution |
+|---|---|
+| [Local edit](https://imagine-art.github.io/OpenFal/#workflows/localEdit) | Choose an installed ComfyUI checkpoint and pair the runner. Supply a prompt and one image up to 8 MiB. |
+| [Local video](https://imagine-art.github.io/OpenFal/#workflows/ltx) | Pair a ComfyUI installation with the [LTX files](#make-a-video). Supply text alone or one or two frames up to 4 MiB each. Connect the first frame before the last one. The runner checks the model inventory before any frame upload. |
+| [Hosted image edit](https://imagine-art.github.io/OpenFal/#workflows/remix) and [image to video](https://imagine-art.github.io/OpenFal/#workflows/movie) | Set the fal key on the runner. Review the selected model, prompt and connected image. The confirmation covers the listed requests. Each reference has a 10 MiB limit. Endpoint schemas vary. Use Playground for additional required parameters. |
+| Text to video | Add **fal text to video**, connect a Prompt, then connect **Video output**. Hosted clips must be accessible to the browser. Open the original in Queue if it exceeds the 48 MiB download limit. |
+
+**Stop** or leaving the editor stops subsequent steps. Review already submitted jobs in Queue or ComfyUI before retrying. The [media modules](../web/src/workflows/media-nodes.js) use the existing runner, schema adapter and browser encoder. A connection stores the source and destination IDs, plus a port number for additional inputs. The graph contains settings and references. Rendered media and cached results stay out of the JSON.
 
 ## Use a local agent
 

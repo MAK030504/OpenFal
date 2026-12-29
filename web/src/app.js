@@ -283,6 +283,7 @@ let lastRoute, colabView
 function navigate() {
   const [route, id, tab] = location.hash.slice(1).split('/')
   const source = lastRoute
+  if (source === 'workflows' && route !== source) openWorkflow()
   lastRoute = route
   const view = [
     'explore',
@@ -313,6 +314,7 @@ function navigate() {
     return
   }
   document.title = view.charAt(0).toUpperCase() + view.slice(1) + ' · OpenFal'
+  if (view === 'workflows' && id) openWorkflow(id)
   if (view === 'models') directoryView(id)
   if (view === 'detail') detail(id, tab)
   if (view === 'jobs') priorRequests()
@@ -482,7 +484,7 @@ select('browser')
 showResult({ image: landscape(params()), info: 'Example · 1536 × 1024' })
 catalog()
 historyList()
-mountWorkflows($('#workflows'), { runner, modules })
+const openWorkflow = mountWorkflows($('#workflows'), { runner, modules })
 const samples = examples
   .slice(1, 4)
   .map((prompt) => landscape({ ...params(), width: 540, height: 360, prompt }))

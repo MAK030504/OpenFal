@@ -23,6 +23,8 @@
 </p>
 
 <p align="center">
+  <a href="https://imagine-art.github.io/OpenFal/"><strong>Open the studio</strong></a> ·
+  <a href="https://imagine-art.github.io/OpenFal/screen-guide/">Browse screens</a> ·
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="#automatic-model-selection">Model selection</a> ·
   <a href="runtime/README.md">Runner guide</a> ·
@@ -41,14 +43,14 @@
 | **Connect a prompt, model and output** | **Take an endpoint into your own app** |
 | [![Workflow canvas with three connected nodes](docs/screens/preview/workflows-1440.jpg)](docs/creator-workflows.md) | [![API guide with a first request, queue and schema navigation](docs/screens/preview/detail-fal-ai-2Fflux-2Fschnell-api-1440.jpg)](docs/model-modules.md) |
 
-[Browse all 115 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
+[Browse all 120 desktop and phone views](docs/local-screen-check.md) · [Choose where to run](docs/creator-workflows.md#pick-an-execution-path) · [Check what was tested](docs/verification.md)
 
 ## Quick start
 
-Use Node.js 22.23 or newer on the 22.x line. To run the preview pictured above, start with a fresh checkout. If you already have this branch, start at `npm ci`.
+Use Node.js 22.23 or newer on the 22.x line. If you already have a checkout of the latest release, start at `npm ci`.
 
 ```sh
-git clone --branch studio-preview-20261229 --single-branch https://github.com/imagine-art/OpenFal.git
+git clone https://github.com/imagine-art/OpenFal.git
 cd OpenFal
 npm ci
 npm start
@@ -65,6 +67,10 @@ The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editi
 ### Browser tools
 
 Open **Products → Free tools** to remove a portrait background, enlarge a picture, expand a canvas or crop to a precise size. **Image Upscaler → 3× · Browser AI** runs a neural model on your device with no account or API key. For **2× · Real-ESRGAN on local GPU**, follow the [ComfyUI upscaler setup](runtime/README.md#neural-upscaling). Pica remains available for conventional resizing. Drop a JPEG, PNG or WebP. Compare your edit with the original, download a PNG or save a copy in Assets. The portrait tool downloads a MediaPipe model on first use.
+
+**Run a film workflow without a key.** Open [Caption film](https://imagine-art.github.io/OpenFal/#workflows/clip) and select **Run workflow**. The first prompt paints the backdrop in your browser. The second supplies a caption for each scene. Change the text, choose **Run changes** and download the result. On a phone, edit full-size steps and select each input without dragging tiny ports.
+
+[![A landscape renderer and a script feed the caption video encoder and video output](docs/screens/preview/workflows-clip-1440.jpg)](docs/creator-workflows.md#build-a-video-workflow)
 
 **Turn a script into a clip on your device.** Open **Free tools → Text to Video**, write one line per scene, then choose **Make a caption video in your browser**. Add photos or use a graphic backdrop. Export a silent MP4 or WebM with no key or model download. For generated video, [choose local LTX, an interactive Google Colab notebook or a hosted model](docs/creator-workflows.md#make-a-video). The local path checks your ComfyUI installation before sending any frames.
 
@@ -166,7 +172,7 @@ Browser tests cover local rendering and real runner pairing. They simulate check
 
 The [model catalog, schemas, request operations and API reference](docs/model-modules.md) use separate contracts. The [homepage](web/src/landing.js) accepts an injected carousel, model list and runner callback. [Embla](https://github.com/davidjerleke/embla-carousel) handles horizontal browsing.
 
-Open **Products → Workflows** to connect 15 interchangeable node types. Try **Campaign sizes** to make two formats from one render. Change a crop or color grade and choose **Run changes** to reuse unchanged upstream results in this session. [See controls, costs, storage and module boundaries](docs/creator-workflows.md). [Drawflow](https://github.com/jerosoler/Drawflow) handles graph editing. The [workflow planner](web/src/workflows/graph.js) checks inputs and connections before running. Graphs use the local OpenFal format.
+Open **Products → Workflows** to connect 22 interchangeable node types. Try **Campaign sizes** to make two formats from one render. Change a crop or color grade and choose **Run changes** to reuse unchanged upstream results in this session. [See controls, costs, storage and module boundaries](docs/creator-workflows.md). [Drawflow](https://github.com/jerosoler/Drawflow) handles graph editing. The [workflow planner](web/src/workflows/graph.js) checks inputs and connections before running. Graphs use the local OpenFal format.
 
 See [desktop and mobile verification](docs/verification.md).
 

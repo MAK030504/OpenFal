@@ -76,6 +76,19 @@ try {
             .first()
             .waitFor({ timeout: 14000 })
             .catch(() => issues.push([route, 'Missing ' + selector]))
+        if (route.startsWith('#workflows/')) {
+          const expected = {
+            clip: 'clip',
+            remix: 'falEdit',
+            localEdit: 'localEdit',
+            movie: 'falAnimate',
+            ltx: 'ltx',
+          }[route.split('/')[1]]
+          await page
+            .locator('#workflows .drawflow-node.' + expected)
+            .waitFor({ timeout: 5000 })
+            .catch(() => issues.push([route, 'Missing workflow node ' + expected]))
+        }
         if (route === '#tools/image-upscaler')
           await page
             .locator('.ft-photo.ft-sample')

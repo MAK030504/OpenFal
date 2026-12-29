@@ -1,0 +1,170 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+test.beforeEach(async ({ page }) => {
+  await page.route('https://**', (r) => r.abort())
+})
+async function connect(page, template, provider, handle) {
+  await page.route('http://127.0.0.1:8789/**', (r) =>
+    r.request().url().endsWith('/status')
+      ? r.fulfill({ json: { providers: [provider], comfy: provider === 'comfyui', models: [] } })
+      : r.fulfill({ json: handle(r.request().postDataJSON()) }),
+  )
+  await page.goto('/#workflows/' + template)
+  await page.locator('#connect').click()
+  await page.locator('#token').fill('temporary-test-pairing-token')
+  await page.locator('#pair button').click()
+  await expect(page.locator('#hardware')).toBeVisible()
+  await page.locator('#close').click()
+  return page.locator('#workflows')
+}
+test('render two scenes in-browser, export graph and change size and codec without rerunning inputs', async ({
+  page,
+}) => {
+  await page.goto('/#workflows/clip')
+  const root = page.locator('#workflows'),
+    v = root.locator('video'),
+    status = root.getByRole('status')
+  await expect(root.locator('.main-path')).toHaveCount(4)
+  await root.locator('[data-run]').click()
+  await expect(status).toContainText('Completed · 1 output', { timeout: 15000 })
+  await expect
+    .poll(() => v.evaluate((el) => [el.videoWidth, el.videoHeight, Math.round(el.duration)]))
+    .toEqual([1280, 720, 6])
+  await expect(root.locator('.videoOutput a')).toHaveAttribute('download', 'workflow.mp4')
+  await root.locator('[data-shape]').selectOption('9:16')
+  await root.locator('[data-format]').selectOption('webm')
+  await root.locator('[data-seconds]').selectOption('2')
+  await root.locator('[data-replay]').click()
+  await expect(status).toContainText('Completed · 1 output · 3 reused', { timeout: 15000 })
+  await expect
+    .poll(() => v.evaluate((el) => [el.videoWidth, el.videoHeight, Math.round(el.duration)]))
+    .toEqual([720, 1280, 4])
+  await expect(root.locator('.videoOutput a')).toHaveAttribute('download', 'workflow.webm')
+  const downloading = page.waitForEvent('download')
+  await root.locator('[data-export]').click()
+  const file = await (await downloading).path()
+  const { nodes, edges } = JSON.parse(await readFile(file))
+  const findId = (type) => nodes.find((n) => n.type === type).id
+  expect(edges).toContainEqual([findId('browser'), findId('clip'), 2])
+  await root.locator('[data-seconds]').selectOption('5')
+  await root.locator('[type=file]').setInputFiles(file)
+  await expect(root.locator('[data-seconds]')).toHaveValue('2')
+  await expect(root.locator('[data-shape]')).toHaveValue('9:16')
+  await expect(root.locator('[data-format]')).toHaveValue('webm')
+})
+test('inspect the local graph before uploading any frames', async ({ page }) => {
+  const calls = []
+  const root = await connect(page, 'ltx', 'comfyui', (body) => {
+    calls.push(body)
+    return { ready: false, nodes: [], files: [{ file: 'missing.safetensors', installed: false }] }
+  })
+  page.once('dialog', (d) => d.accept())
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('missing.safetensors')
+  expect(calls).toEqual([{ action: 'inspect', count: 1 }])
+})
+test('consent covers prompt and attached pixels, changes can reuse a paid edit', async ({ page }) => {
+  const calls = []
+  const image =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  await page.route('https://api.fal.ai/v1/models?**', (r) => {
+    const endpoint_id = new URL(r.request().url()).searchParams.get('endpoint_id')
+    const schema = {
+      type: 'object',
+      properties: { prompt: { type: 'string' }, image_url: { type: 'string' } },
+    }
+    const openapi = {
+      paths: {
+        ['/' + endpoint_id]: { post: { requestBody: { content: { 'application/json': { schema } } } } },
+      },
+    }
+    return r.fulfill({ json: { models: [{ endpoint_id, metadata: {}, openapi }] } })
+  })
+  const root = await connect(page, 'remix', 'fal', (body) => {
+    calls.push(body)
+    return {
+      submit: { request_id: 'job123' },
+      status: { status: 'COMPLETED' },
+      result: { data: { images: [{ url: image }] } },
+    }[body.action]
+  })
+  page.once('dialog', (d) => d.dismiss())
+  await root.locator('[data-run]').click()
+  expect(calls).toHaveLength(0)
+  page.once('dialog', (d) => d.accept())
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('1 output')
+  expect(calls.map((c) => c.action)).toEqual(['submit', 'status', 'result'])
+  expect(calls[0]).toMatchObject({
+    input: {
+      prompt: 'Change the time of day to blue hour.',
+      image_url: expect.stringMatching(/^data:image\//),
+    },
+  })
+  await root.locator('[data-replay]').click()
+  await expect(root.getByRole('status')).toContainText('5 reused')
+  expect(calls).toHaveLength(3)
+})
+test('phone step editor connects without dragging and preserves the graph when rotated', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#workflows/clip')
+  const root = page.locator('#workflows')
+  const step = root.locator('.wf-steps .clip')
+  await expect(step.getByLabel('First frame from')).toHaveValue(/\d+/)
+  await expect(step.getByLabel('Text from')).toHaveValue(/\d+/)
+  expect(await step.evaluate((n) => n.getBoundingClientRect().width)).toBeGreaterThan(300)
+  await step.getByLabel('First frame from').selectOption('')
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('unused Landscape Studio')
+  await step.getByLabel('First frame from').selectOption({ index: 1 })
+  await root.getByLabel('Prompt', { exact: true }).last().fill('Light returns')
+  await root.getByText('Show graph', { exact: true }).click()
+  await expect(root.locator('.main-path')).toHaveCount(4)
+  await root.getByText('Edit steps', { exact: true }).click()
+  await expect(step.getByLabel('First frame from')).toHaveValue(/\d+/)
+  await root.locator('[data-run]').click()
+  await expect(root.getByRole('status')).toContainText('Completed · 1 output', { timeout: 15000 })
+  await page.setViewportSize({ width: 1240, height: 900 })
+  await expect(root.locator('.wf-steps')).toHaveCount(0)
+  await expect(root.getByLabel('Prompt', { exact: true }).last()).toHaveValue('Light returns')
+  await expect(root.locator('video')).toBeVisible()
+  await root.locator('[data-replay]').click()
+  await expect(root.getByRole('status')).toContainText('5 reused')
+})
+test('leaving the graph while a schema loads prevents a later paid submission', async ({ page }) => {
+  const calls = []
+  const root = await connect(page, 'remix', 'fal', (body) => {
+    calls.push(body)
+    return {}
+  })
+  let resume, loaded
+  const hold = new Promise((resolve) => {
+    resume = resolve
+  })
+  const request = new Promise((resolve) => {
+    loaded = resolve
+  })
+  await page.route('https://api.fal.ai/v1/models?**', async (r) => {
+    loaded()
+    await hold
+    const endpoint_id = new URL(r.request().url()).searchParams.get('endpoint_id')
+    const schema = {
+      type: 'object',
+      properties: { prompt: { type: 'string' }, image_url: { type: 'string' } },
+    }
+    const openapi = {
+      paths: {
+        ['/' + endpoint_id]: { post: { requestBody: { content: { 'application/json': { schema } } } } },
+      },
+    }
+    await r.fulfill({ json: { models: [{ endpoint_id, metadata: {}, openapi }] } })
+  })
+  page.once('dialog', (d) => d.accept())
+  await root.locator('[data-run]').click()
+  await request
+  await page.goto('/#tools')
+  await expect(root).toBeHidden()
+  resume()
+  await expect(root.getByRole('status', { includeHidden: true })).toContainText('Stopped')
+  expect(calls).toHaveLength(0)
+})

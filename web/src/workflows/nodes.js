@@ -1,3 +1,4 @@
+import { mediaNodes } from './media-nodes.js'
 import { db } from '../console/store.js'
 import { comparisonEngine } from '../sandbox/engine.js'
 import { kinds } from './graph.js'
@@ -131,6 +132,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     extend: transform,
     upscale: transform,
     output: moduleFor(({ input }) => input),
+    ...mediaNodes({ moduleFor, runner, engine, readRemote }),
     ...overrides,
   }
   for (const [type, m] of Object.entries(nodes))

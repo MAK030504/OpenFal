@@ -3,26 +3,42 @@ import { plan, kinds } from './graph.js'
 // An upstream identity changes whenever a node is re-run. Layout edits do not invalidate a result.
 export function schedule(graph, cache, changedOnly = false) {
   const dirty = new Set()
-  return plan(graph).map(({ node, source }) => {
-    const key = JSON.stringify([node.type, node.seed, node.model, node.prompt, source])
+  return plan(graph).map(({ node, source, frames }) => {
+    const key = JSON.stringify([
+      node.type,
+      node.seed,
+      node.model,
+      node.prompt,
+      source,
+      frames,
+      node.ratio,
+      node.seconds,
+      node.format,
+    ])
     const reuse =
       changedOnly &&
       !dirty.has(source) &&
+      !frames.some((id) => dirty.has(id)) &&
       cache.get(node.id)?.key === key &&
       !['asset', 'deployment'].includes(node.type)
     if (!reuse) dirty.add(node.id)
-    return { node, source, key, reuse }
+    return { node, source, frames, key, reuse }
   })
 }
-export async function execute(steps, cache, modules, { report = () => {}, stopped = () => false } = {}) {
+export async function execute(
+  steps,
+  cache,
+  modules,
+  { report = () => {}, stopped = () => false, signal } = {},
+) {
   const keep = new Set(steps.filter((s) => s.reuse).map((s) => s.node.id))
   for (const id of cache.keys()) if (!keep.has(id)) cache.delete(id)
   const unavailable = new Set()
   const results = [],
     errors = []
-  for (const { node, source, reuse, key } of steps) {
+  for (const { node, source, frames = [], reuse, key } of steps) {
     if (stopped()) break
-    if (unavailable.has(source)) {
+    if (unavailable.has(source) || frames.some((id) => unavailable.has(id))) {
       unavailable.add(node.id)
       cache.delete(node.id)
       report(node, 'Skipped')
@@ -38,7 +54,9 @@ export async function execute(steps, cache, modules, { report = () => {}, stoppe
         const output = await module.run({
           node,
           input: cache.get(source)?.value,
+          frames: frames.map((id) => cache.get(id)?.value),
           stopped,
+          signal,
           progress: (msg) => report(node, msg),
         })
         if (
@@ -48,9 +66,15 @@ export async function execute(steps, cache, modules, { report = () => {}, stoppe
           throw Error('Use a prompt of 1–2,000 characters.')
         if (kinds[node.type].out === 'image' && !/^data:image\/(png|jpeg|webp);base64,/.test(output))
           throw Error('Expected PNG, JPEG or WebP data.')
+        if (
+          (kinds[node.type].out === 'video' || node.type === 'videoOutput') &&
+          (!(output instanceof Blob) || !['video/mp4', 'video/webm'].includes(output.type) || !output.size)
+        )
+          throw Error('Expected a playable MP4 or WebM file.')
         cache.set(node.id, { key, value: output })
       }
       report(node, reuse ? 'Reused' : 'Done')
+      if (node.type === 'videoOutput') results.push({ node, video: cache.get(node.id).value })
       if (node.type === 'output') results.push({ node, image: cache.get(node.id).value })
     } catch (error) {
       unavailable.add(node.id)

@@ -15,6 +15,41 @@ export const kinds = {
   cutout: { title: 'Portrait cutout', in: 'image', out: 'image' },
   filter: { title: 'Color grade', in: 'image', out: 'image' },
   output: { title: 'Output', in: 'image' },
+  localEdit: { title: 'ComfyUI edit', in: 'text', frames: 1, required: 1, out: 'image', provider: 'comfyui' },
+  falEdit: {
+    title: 'fal image edit',
+    in: 'text',
+    frames: 1,
+    required: 1,
+    out: 'image',
+    provider: 'fal',
+    paid: true,
+    category: 'image-to-image',
+    initial: 'fal-ai/flux-pro/kontext',
+  },
+  falVideo: {
+    title: 'fal text to video',
+    in: 'text',
+    out: 'video',
+    provider: 'fal',
+    paid: true,
+    category: 'text-to-video',
+    initial: 'minimax/h3-max/text-to-video',
+  },
+  falAnimate: {
+    title: 'fal image to video',
+    in: 'text',
+    frames: 1,
+    required: 1,
+    out: 'video',
+    provider: 'fal',
+    paid: true,
+    category: 'image-to-video',
+    initial: 'minimax/h3-max/image-to-video',
+  },
+  ltx: { title: 'LTX 2.5', in: 'text', frames: 2, out: 'video', provider: 'comfyui' },
+  clip: { title: 'Caption clip', in: 'text', frames: 1, out: 'video' },
+  videoOutput: { title: 'Video output', in: 'video' },
 }
 export const presets = {
   crop: ['1:1', '16:9', '9:16', '4:5'],
@@ -23,7 +58,36 @@ export const presets = {
   filter: ['Monochrome', 'Warm', 'Cool', 'High contrast', 'Vintage'],
 }
 
+export const mediaTemplates = {
+  clip: ['Caption film', 'clip', 'A ridge in the morning light\nOne quiet moment'],
+  movie: ['Image to video · fal', 'falAnimate', 'A slow move forward. Mist rises from the lake.'],
+  ltx: ['Animate locally · LTX', 'ltx', 'A slow move forward. Mist rises from the lake.'],
+  remix: ['Edit with a model · fal', 'falEdit', 'Change the time of day to blue hour.'],
+  localEdit: ['Edit locally · ComfyUI', 'localEdit', 'Warm light in a mountain valley, golden sky.'],
+}
+
+function storyboard(key) {
+  const [name, type, prompt] = mediaTemplates[key]
+  return {
+    version: 1,
+    name,
+    nodes: [
+      { id: 1, type: 'prompt', x: 20, y: 260, prompt: 'Sunrise over a mountain lake' },
+      { id: 2, type: 'browser', x: 315, y: 260, seed: 42 },
+      { id: 3, type: 'prompt', x: 315, y: 36, prompt },
+      { id: 4, type, x: 610, y: 128, model: kinds[type].initial || '' },
+      { id: 5, type: kinds[type].out === 'image' ? 'output' : 'videoOutput', x: 906, y: 128 },
+    ],
+    edges: [
+      [1, 2],
+      [3, 4],
+      [2, 4, 2],
+      [4, 5],
+    ],
+  }
+}
 export function template(key) {
+  if (Object.hasOwn(mediaTemplates, key)) return storyboard(key)
   if (key === 'variants')
     return {
       version: 1,
@@ -97,32 +161,59 @@ export function readGraph(raw) {
   )
     throw Error('Expected an OpenFal v1 workflow with a name and up to 32 nodes.')
   const ids = new Set()
-  const nodes = raw.nodes.map(({ id, type, x, y, prompt = '', seed = 42, model = '' }) => {
-    if (
-      !Number.isSafeInteger(id) ||
-      id < 1 ||
-      ids.has(id) ||
-      !Object.hasOwn(kinds, type) ||
-      typeof type !== 'string' ||
-      ![x, y].every((n) => Number.isFinite(n) && Math.abs(n) < 100000) ||
-      typeof prompt !== 'string' ||
-      prompt.length > 2000 ||
-      typeof model !== 'string' ||
-      model.length > 512 ||
-      !Number.isInteger(seed) ||
-      seed < 0 ||
-      seed > 2147483647
-    )
-      throw Error('Invalid node, prompt or seed.')
-    if (presets[type] && !presets[type].includes(model)) throw Error('Unsupported ' + type + ' preset.')
-    if (type === 'fal' && model && !/^[a-z0-9_-]+(?:\/[a-z0-9_-][a-z0-9_.-]*)+$/i.test(model))
-      throw Error('Invalid model endpoint.')
-    ids.add(id)
-    return { id, type, x, y, prompt, seed, model }
-  })
-  const edges = raw.edges.map(([from, to]) => {
+  const nodes = raw.nodes.map(
+    ({ id, type, x, y, prompt = '', seed = 42, model = '', ratio = '16:9', seconds = 3, format = 'mp4' }) => {
+      if (
+        !Number.isSafeInteger(id) ||
+        id < 1 ||
+        ids.has(id) ||
+        !Object.hasOwn(kinds, type) ||
+        typeof type !== 'string' ||
+        ![x, y].every((n) => Number.isFinite(n) && Math.abs(n) < 100000) ||
+        typeof prompt !== 'string' ||
+        prompt.length > 2000 ||
+        typeof model !== 'string' ||
+        model.length > 512 ||
+        !Number.isInteger(seed) ||
+        seed < 0 ||
+        seed > 2147483647
+      )
+        throw Error('Invalid node, prompt or seed.')
+      if (presets[type] && !presets[type].includes(model)) throw Error('Unsupported ' + type + ' preset.')
+      if (
+        !['16:9', '9:16', '1:1'].includes(ratio) ||
+        !Number.isInteger(seconds) ||
+        seconds < 2 ||
+        seconds > 5 ||
+        (type === 'ltx' && seconds < 3) ||
+        !['mp4', 'webm'].includes(format)
+      )
+        throw Error('Invalid video settings.')
+      if (
+        (type === 'fal' || kinds[type].provider === 'fal') &&
+        model &&
+        !/^[a-z0-9_-]+(?:\/[a-z0-9_-][a-z0-9_.-]*)+$/i.test(model)
+      )
+        throw Error('Invalid model endpoint.')
+      ids.add(id)
+      return {
+        id,
+        type,
+        x,
+        y,
+        prompt,
+        seed,
+        model,
+        ...(kinds[type].out === 'video' && { ratio, seconds, format }),
+      }
+    },
+  )
+  const edges = raw.edges.map((edge) => {
+    if (!Array.isArray(edge) || edge.length < 2 || edge.length > 3) throw Error('Invalid connection.')
+    const [from, to, port = 1] = edge
+    if (!Number.isInteger(port) || port < 1 || port > 3) throw Error('Invalid input port.')
     if (!ids.has(from) || !ids.has(to) || from === to) throw Error('Invalid connection.')
-    return [from, to]
+    return port === 1 ? [from, to] : [from, to, port]
   })
   return { version: 1, name: raw.name.trim(), nodes, edges }
 }
@@ -131,18 +222,25 @@ export function plan(graph) {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]))
   const parent = new Map()
   const used = new Set()
-  for (const [from, to] of graph.edges) {
+  for (const [from, to, port = 1] of graph.edges) {
     const output = kinds[byId.get(from).type].out
-    if (!output || output !== kinds[byId.get(to).type].in)
-      throw Error('Incompatible connection. Match text ports to text and image ports to image.')
-    if (parent.has(to)) throw Error('Each input needs exactly one connection.')
-    parent.set(to, byId.get(from))
+    const target = kinds[byId.get(to).type]
+    const expected = port === 1 ? target.in : port <= 1 + (target.frames || 0) ? 'image' : undefined
+    if (!output || output !== expected)
+      throw Error('Incompatible connection. Match text, image and video ports.')
+    const sources = parent.get(to) || []
+    if (sources[port - 1]) throw Error('Each input needs exactly one connection.')
+    sources[port - 1] = byId.get(from)
+    parent.set(to, sources)
     used.add(from)
   }
-  const outputs = graph.nodes.filter((n) => n.type === 'output')
+  const outputs = graph.nodes.filter((n) => n.type === 'output' || n.type === 'videoOutput')
   if (!outputs.length) throw Error('Add an Output node.')
   for (const n of graph.nodes) {
-    if ((kinds[n.type].in && !parent.has(n.id)) || (kinds[n.type].out && !used.has(n.id)))
+    const sources = parent.get(n.id) || []
+    if ((kinds[n.type].required || sources[2]) && !sources[1])
+      throw Error('Connect the first image port on ' + kinds[n.type].title + '.')
+    if ((kinds[n.type].in && !sources[0]) || (kinds[n.type].out && !used.has(n.id)))
       throw Error('Connect or remove the unused ' + kinds[n.type].title + ' node.')
     if (n.type === 'prompt' && !n.prompt.trim()) throw Error('Enter a prompt.')
   }
@@ -153,9 +251,9 @@ export function plan(graph) {
     if (visiting.has(node.id)) throw Error('A cycle was found. Disconnect the loop before running.')
     if (done.has(node.id)) return
     visiting.add(node.id)
-    const source = parent.get(node.id)
-    if (source) visit(source)
-    ordered.push({ node, source: source?.id })
+    const sources = parent.get(node.id) || []
+    for (const source of sources) visit(source)
+    ordered.push({ node, source: sources[0]?.id, frames: sources.slice(1).map((n) => n.id) })
     visiting.delete(node.id)
     done.add(node.id)
   }

@@ -1,5 +1,10 @@
 # OpenFal screen map
 
+## Workflow views
+
+Open `#workflows` for the canvas or full-size phone steps. [Video workflows](creator-workflows.md#build-a-video-workflow) covers `#workflows/clip` (local caption encoding), `#workflows/movie` (hosted animation), `#workflows/ltx` (local video), `#workflows/remix` (hosted editing) and `#workflows/localEdit` (local editing). The toolbar saves, imports and exports the graph. Output nodes show the rendered file. The execution log reports failed, skipped and reused nodes.
+
+
 [Public layout measurements, controls and outstanding routes](public-screen-inventory.md)
 
 28 December 2026 · [Module plan](reuse-research.md) · [Sources](reuse-sources.md) · [Execution options](runtime-options.md)

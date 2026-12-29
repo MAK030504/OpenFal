@@ -1,6 +1,6 @@
 # Static build screen check
 
-29 December 2026 · 115 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 120 routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
 Chrome loaded the production build from a project subdirectory on a loopback server. The images show the first viewport at the listed CSS widths. The check flags empty pages, uncaught JavaScript exceptions and horizontal document overflow. It uses an empty browser profile without pairing or provider accounts. Empty, permission and setup states are expected. The captures do not verify all interactions, paid services, account-only screens or visual equivalence.
 
@@ -12,7 +12,7 @@ The Pages workflow also includes the guide under `screen-guide/`, with a button 
 
 ## Workflow checks and limits
 
-90 checks passed across 40 browser cases, 14 module tests and 36 runner tests. Chrome exported playable MP4 and WebM clips. The connected LTX inventory check found four missing files. A simulated ComfyUI service exercised the video submission and return path. Chrome ran the ONNX upscaler in the browser and the Real-ESRGAN model through local ComfyUI on a Mac. Paid calls and diffusion checkpoint installations used fixtures. [See evidence and remaining differences](verification.md).
+98 checks passed across 45 browser cases, 17 module tests and 36 runner tests. Chrome exported playable MP4 and WebM clips. The connected LTX inventory check found four missing files. A simulated ComfyUI service exercised the video submission and return path. Chrome ran the ONNX upscaler in the browser and the Real-ESRGAN model through local ComfyUI on a Mac. Paid calls and diffusion checkpoint installations used fixtures. [See evidence and remaining differences](verification.md).
 
 ### Hardware recommendation
 
@@ -108,6 +108,11 @@ node docs/check-screens.mjs '#sandbox'
 | `#models/lab=ideogram` | [1440](screens/preview/models-lab-ideogram-1440.jpg) | [390](screens/preview/models-lab-ideogram-390.jpg) | Rendered |
 | `#models/lab=pixverse` | [1440](screens/preview/models-lab-pixverse-1440.jpg) | [390](screens/preview/models-lab-pixverse-390.jpg) | Rendered |
 | `#workflows` | [1440](screens/preview/workflows-1440.jpg) | [390](screens/preview/workflows-390.jpg) | Rendered |
+| `#workflows/clip` | [1440](screens/preview/workflows-clip-1440.jpg) | [390](screens/preview/workflows-clip-390.jpg) | Rendered |
+| `#workflows/remix` | [1440](screens/preview/workflows-remix-1440.jpg) | [390](screens/preview/workflows-remix-390.jpg) | Rendered |
+| `#workflows/localEdit` | [1440](screens/preview/workflows-localEdit-1440.jpg) | [390](screens/preview/workflows-localEdit-390.jpg) | Rendered |
+| `#workflows/movie` | [1440](screens/preview/workflows-movie-1440.jpg) | [390](screens/preview/workflows-movie-390.jpg) | Rendered |
+| `#workflows/ltx` | [1440](screens/preview/workflows-ltx-1440.jpg) | [390](screens/preview/workflows-ltx-390.jpg) | Rendered |
 | `#sandbox` | [1440](screens/preview/sandbox-1440.jpg) | [390](screens/preview/sandbox-390.jpg) | Rendered |
 | `#colab` | [1440](screens/preview/colab-1440.jpg) | [390](screens/preview/colab-390.jpg) | Rendered |
 | `#history` | [1440](screens/preview/history-1440.jpg) | [390](screens/preview/history-390.jpg) | Rendered |
