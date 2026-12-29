@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { releaseNotices } from '../scripts/release-notices.mjs'
 
 // Serve just the public notebook from the helper. The model list and both
 // download links must follow the same source in development and on Pages.
 const name = 'Studio-Colab.ipynb'
 const file = new URL('../runtime/' + name, import.meta.url)
 export default defineConfig({
+  build: { license: { fileName: 'bundled-licenses.json' } },
   // Avoid a dependency reload on first use of the lazy upscaler.
   optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   plugins: [
+    releaseNotices,
     {
       name: 'openfal-studio-notebook',
       generateBundle() {
