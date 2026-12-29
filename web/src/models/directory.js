@@ -112,7 +112,8 @@ export function createDirectory(catalog, schema) {
     const sorts = ['Catalog', 'Newest', 'Name']
     if (!sorts.includes(state.sort)) state.sort = defaults.sort
     if (state.saved !== '1') state.saved = ''
-    if (state.archived !== '1' && !(state.shelf && state.archived === '0')) state.archived = ''
+    const archiveOnly = () => state.kind === 'archive' || state.category === 'Archived'
+    if (state.archived !== '1' && !(state.shelf && state.archived === '0' && !archiveOnly())) state.archived = ''
     if (!options.includes(state.size)) state.size = '24'
     if (!['list', 'grid'].includes(state.view)) state.view = 'grid'
     const href = () => {
@@ -129,6 +130,7 @@ export function createDirectory(catalog, schema) {
       if (k === 'shelf' && state.archived === '0') state.archived = ''
       if (!['page', 'view'].includes(k)) state.page = '1'
       state[k] = v
+      if (state.archived === '0' && archiveOnly()) state.archived = ''
       draw()
       history.replaceState(null, '', href())
     }
@@ -277,8 +279,7 @@ export function createDirectory(catalog, schema) {
           </div>`
     const draw = () => {
       const group = shelves.get(state.shelf)
-      const includeArchives = state.archived === '1' || state.kind === 'archive' ||
-        state.category === 'Archived' || (!!group && state.archived !== '0')
+      const includeArchives = state.archived === '1' || archiveOnly() || (!!group && state.archived !== '0')
       const pool = group ? collectionRows(group, rows) : data
       const { matches, counts } = queryRows(pool, {
         ...state,
