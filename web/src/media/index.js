@@ -275,10 +275,12 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     else $('[data-example]').click()
   }
   if (mesh) {
+    run.disabled = $('[data-reset]').disabled = true
     const start = async () => {
       const plugin = overrides.mesh || (await import('./mesh.js')).meshTool
       if (closed) return
       if (plugin.contract !== 1 || !plugin.version) throw Error('Incompatible 3D viewer')
+      run.disabled = $('[data-reset]').disabled = false
       disposeMesh = plugin.mount({
         $,
         out,
@@ -291,7 +293,15 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         depthModel: overrides.depth,
       })
     }
-    start().catch(error)
+    start().catch((e) => {
+      if (closed) return
+      controls.textContent = 'You can still open a photo in the hosted Playground.'
+      run.hidden = $('[data-reset]').hidden = true
+      $('[data-info]').textContent = ''
+      out.textContent = '3D preview unavailable on this device.'
+      describe({ error: e.message })
+      error(e)
+    })
   }
   return () => {
     closed = true

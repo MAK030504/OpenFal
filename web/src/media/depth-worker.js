@@ -10,10 +10,25 @@ ort.env.wasm.wasmPaths = { wasm: new URL(wasm, location.href).href, mjs: new URL
 ort.env.logLevel = 'error'
 async function model() {
   const cache = await self.caches?.open('openfal-depth-v1').catch(() => null)
-  const saved = await cache?.match(url)
-  const response = saved || (await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }))
-  if (!response.ok) throw Error('Could not load the depth model.')
-  const bytes = await response.arrayBuffer()
+  const saved = await cache?.match(url).catch(() => null)
+  const response = saved || (await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+    .catch(() => null))
+  if (!response?.ok || !response.body)
+    throw Error('Could not load the depth model. Check your connection and try again.')
+  const pieces = []
+  let loaded = 0, last = 0
+  for await (const piece of response.body) {
+    loaded += piece.byteLength
+    if (loaded > 40 * 1024 * 1024)
+      throw Error('The depth model download was larger than expected. Check your connection and retry.')
+    pieces.push(piece)
+    if (!saved && loaded - last > 1000000) {
+      last = loaded
+      self.postMessage({ message: 'Downloading the depth model · ' + (loaded / 1e6).toFixed(1) + ' MB' })
+    }
+  }
+  self.postMessage({ message: 'Checking the depth model…' })
+  const bytes = await new Blob(pieces).arrayBuffer()
   const digest = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')
@@ -21,7 +36,13 @@ async function model() {
     await cache?.delete(url)
     throw Error('The depth model failed its file check. Retry the download.')
   }
-  if (!saved) await cache?.put(url, new Response(bytes)).catch(() => {})
+  if (!saved && cache) {
+    try {
+      await cache.put(url, new Response(bytes))
+    } catch {
+      self.postMessage({ message: 'The model will run now. Free browser storage to keep it for later.' })
+    }
+  }
   return ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] })
 }
 self.onmessage = async ({ data: { rgba, width, height } }) => {

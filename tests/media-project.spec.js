@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { wave } from '../web/src/media/wave.js'
+import { checkGlb } from '../web/src/media/geometry.js'
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://**', (route) => route.abort())
@@ -133,4 +134,59 @@ for (const width of [390, 1440]) {
       expect(JSON.parse(await page.getByLabel('Model input JSON').inputValue())).toMatchObject(draft)
     })
   }
+}
+
+for (const width of [390, 1440]) {
+  test('3D relief restores its photo, camera and undo history at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/#mesh')
+    const el = page.locator('.mf')
+    await expect(el.locator('.mf-note')).toContainText('triangles', { timeout: 14000 })
+    await checkLayout(page, width)
+    await expect(el.locator('[data-origin]')).toContainText('Example')
+    await el.locator('[type=file]').setInputFiles('web/public/studio-art/amber-dunes.jpg')
+    await expect(el.locator('[data-origin]')).toHaveText('amber-dunes.jpg')
+    const depth = el.locator('[type=range]')
+    await depth.press('End')
+    await expect(depth).toHaveValue('1.5')
+    const canvas = el.locator('canvas')
+    await canvas.scrollIntoViewIfNeeded()
+    const rect = await canvas.boundingBox()
+    await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(rect.x + rect.width / 3, rect.y + rect.height / 2 + 30, { steps: 6 })
+    await page.mouse.up()
+    const info = async () => JSON.parse(await el.locator('pre').textContent())
+    const view = (await info()).view
+    await el.locator('[data-wire]').check()
+    await el.locator('[data-undo]').click()
+    await expect(el.locator('[data-wire]')).not.toBeChecked()
+    await el.locator('[data-redo]').click()
+    await expect(el.locator('[data-wire]')).toBeChecked()
+    await el.getByLabel('Project name').fill('Dunes')
+    await el.locator('[data-save]').click()
+    await expect(el.locator('.mf-note')).toContainText('Saved')
+    await page.reload()
+    await expect(el.locator('[data-origin]')).toContainText('Example')
+    await el.getByLabel('Saved projects').selectOption('Dunes')
+    await el.locator('[data-open]').click()
+    await expect(el.locator('.mf-note')).toContainText('Opened')
+    await expect(el.locator('[data-origin]')).toHaveText('amber-dunes.jpg')
+    await expect(depth).toHaveValue('1.5')
+    await expect(el.locator('[data-wire]')).toBeChecked()
+    const restored = (await info()).view
+    for (const axis of ['x', 'y', 'z']) expect(restored[axis]).toBeCloseTo(view[axis], 5)
+    const bytes = await exported(page, '[data-glb]')
+    const model = checkGlb(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))
+    expect(model.cameras).toHaveLength(1)
+    expect(model.images).toHaveLength(1)
+    const primitive = model.meshes[0].primitives[0]
+    expect(primitive.mode ?? 4).toBe(4)
+    const positions = model.accessors[primitive.attributes.POSITION]
+    expect(positions.max[2] - positions.min[2]).toBeGreaterThan(0.55)
+    await el.locator('[data-undo]').click()
+    await expect(el.locator('[data-wire]')).not.toBeChecked()
+    await el.locator('[data-hosted]').click()
+    await expect(page.locator('.attachment-previews img')).toBeVisible()
+  })
 }
