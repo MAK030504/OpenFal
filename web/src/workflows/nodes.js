@@ -1,3 +1,4 @@
+import { pairPictures } from './pair.js'
 import { grade } from './grade.js'
 import { mediaNodes } from './media-nodes.js'
 import { db } from '../console/store.js'
@@ -147,6 +148,7 @@ export function createNodes({ runner, modules, overrides = {} }) {
     replicate: image,
     imagineart: image,
     deployment: local,
+    pair: moduleFor(({ input, frames }) => pairPictures(input, frames[0])),
     asset: moduleFor(async ({ node }) => {
       const asset = await db.assets.get(node.model)
       if (!asset) throw Error('Select an available image from Assets.')

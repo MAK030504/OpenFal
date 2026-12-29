@@ -1,0 +1,27 @@
+{
+  "name": "Two pictures in motion",
+  "version": 1,
+  "nodes": [
+    { "id": 1, "type": "asset", "x": 24, "y": 30 },
+    { "id": 2, "type": "asset", "x": 24, "y": 318 },
+    { "id": 3, "type": "pair", "x": 352, "y": 80 },
+    {
+      "id": 4,
+      "type": "prompt",
+      "x": 352,
+      "y": 322,
+      "prompt": "Two friends turn toward each other for a warm hug. Gentle movement, the camera stays still."
+    },
+    { "id": 5, "type": "wan", "x": 674, "y": 287, "ratio": "16:9", "seconds": 3, "seed": 42 },
+    { "id": 6, "type": "output", "x": 674, "y": 14 },
+    { "id": 7, "type": "videoOutput", "x": 996, "y": 286 }
+  ],
+  "edges": [
+    [1, 3],
+    [2, 3, 2],
+    [3, 6],
+    [4, 5],
+    [3, 5, 2],
+    [5, 7]
+  ]
+}

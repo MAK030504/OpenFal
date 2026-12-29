@@ -164,6 +164,10 @@ The [installer](runtime/pack-install.mjs) checks the size and SHA-256 of each fi
 
 Once ComfyUI reports the recommended file, the playground selects it. Restart ComfyUI and choose **Refresh** in the runner panel if needed. If no model fits, the panel explains why. If disk space is unknown, set `COMFYUI_DIR` and restart the runner.
 
+### Start with a workflow
+
+[Browse 15 editable templates](https://imagine-art.github.io/OpenFal/#templates) or [choose two pictures](https://imagine-art.github.io/OpenFal/#templates/pair). Save their combined frame on the page, or animate it on your computer with Wan. [See the gallery, API examples and phone screenshots](docs/templates/README.md).
+
 ### Google Colab
 
 Open **Products → Google Colab** or follow the link from Sandbox. Keep **Z-Image Turbo** for a first picture or select another model. Review the size and memory estimate, then download the notebook with your prompt. Alternatively, use the [blank notebook](runtime/Studio-Colab.ipynb). Upload it to [Google Colab](https://colab.research.google.com/), review the terms, run the cells and download the result. Import pictures into Assets or [save a video in your browser](docs/colab/README.md). You can reopen clips, download the original MP4 or save a frame for editing. GPU availability varies. See the [notebook guide](runtime/README.md#google-gpu).

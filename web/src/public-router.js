@@ -7,6 +7,7 @@ export const publicScreens = Object.freeze({
   'release-notes': 'Changelog',
   rates: 'Pricing',
   tools: 'Tools',
+  templates: 'Workflow templates',
   'enterprise-hub': 'Enterprise hub',
   worlds: 'Worlds',
   speech: 'Kokoro',
@@ -24,7 +25,13 @@ export function publicRouter(overrides = {}, runner) {
         contract: 1,
         version: '1.0.0',
         load:
-          route === 'worlds' ? loadWorld : ['speech', 'audio', 'mesh'].includes(route) ? loadMedia : loadPage,
+          route === 'templates'
+            ? () => import('./workflows/templates.js').then((m) => m.mountTemplates)
+            : route === 'worlds'
+              ? loadWorld
+              : ['speech', 'audio', 'mesh'].includes(route)
+                ? loadMedia
+                : loadPage,
       }
       if (screen.contract !== 1 || !screen.version || typeof screen.load !== 'function')
         throw Error('Incompatible public module ' + route)

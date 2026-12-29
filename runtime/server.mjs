@@ -5,6 +5,7 @@ import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
+import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
 import { platform } from './control/platform.mjs'
 import { homedir } from 'node:os'
@@ -102,6 +103,16 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     deps.configured,
   )
   const sharedImages = assetLinks()
+  const templates = templateJobs({
+    video: (input) => video({ model: 'wan-t2v', ...input }, { status }),
+    acquire() {
+      if (busy || control.active || state.installing) throw Error('Wait for the current job to finish.')
+      busy = true
+      return () => {
+        busy = false
+      }
+    },
+  })
   const server = createServer(async (req, res) => {
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -136,6 +147,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     try {
       if (req.method === 'POST' && req.url === '/asset-links')
         return reply(200, sharedImages.call(await body(req), port))
+      if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))
       if (req.url === '/workflows') {
         if (req.method === 'GET') return reply(200, { releases: workflows.list() })
         if (req.method === 'POST') {
@@ -292,6 +304,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
   })
   server.once('close', () => {
+    templates.close()
     sharedImages.close()
     workflows.close()
     control.close()

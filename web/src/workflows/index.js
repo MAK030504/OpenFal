@@ -41,7 +41,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     previews.delete(id)
   }
   root.innerHTML = `
-  <div class="wf-toolbar"><h2>Workflows</h2>
+  <div class="wf-toolbar"><h2><a href="#templates" title="Browse workflow templates">Workflows ↗</a></h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
     <button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
@@ -131,6 +131,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields = (type === 'speech' ? '<small>Browser · About 97 MB</small>' : '') + selector(label + ' preset')
     else if (type === 'subject') fields = '<small>People and objects · 4.6 MB</small>'
     else if (type === 'cutout') fields = '<small>MediaPipe · On-device portrait mask</small>'
+    else if (type === 'pair')
+      fields = '<small>Each photo fills half of the frame. Center crop · 1024 × 576</small>'
     else if (type === 'asset')
       fields =
         selector('Saved asset') +
@@ -166,7 +168,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         fields +=
           '<label>Export format<select data-format><option value="auto">Best available</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>'
     }
-    if (kind.frames)
+    if (type === 'pair') fields = '<div class="wf-input-labels">Left picture · Right picture</div>' + fields
+    else if (kind.frames)
       fields =
         '<div class="wf-input-labels">Text · ' +
         (kind.narration ? 'Audio · ' : '') +
@@ -200,9 +203,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         'Last frame (optional)',
       ]
       node.querySelectorAll('.inputs .input').forEach((port, i) => {
-        port.title = kind.narration
-          ? [kind.in === 'text' ? 'Captions' : 'Video', 'Speech', 'Picture (optional)'][i]
-          : labels[i]
+        port.title =
+          type === 'pair'
+            ? ['Left picture', 'Right picture'][i]
+            : kind.narration
+              ? [kind.in === 'text' ? 'Captions' : 'Video', 'Speech', 'Picture (optional)'][i]
+              : labels[i]
         port.dataset.medium = inputType(kind, i + 1)
       })
     }
@@ -720,6 +726,20 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       stop.onclick()
       return
     }
-    if (Object.hasOwn(mediaTemplates, id)) load(template(id))
+    if (id?.startsWith('saved-')) {
+      try {
+        const name = decodeURIComponent(id.slice(6))
+        const copy = savedWorkflows().find((item) => item.name === name)
+        if (!copy) return note('This workflow is missing in this browser. Open a template to get started.')
+        load(copy)
+        refresh()
+        note('Opened your copy · ' + name)
+      } catch {
+        note('Cannot open this copy. Choose another workflow.')
+      }
+      return
+    }
+    if (Object.hasOwn(mediaTemplates, id) || ['browser', 'comfyui', 'variants', 'photo'].includes(id))
+      load(template(id))
   }
 }

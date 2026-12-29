@@ -29,6 +29,7 @@ async function fitCheck(root) {
 
 for (const key of [
   'starter',
+  'pair',
   'clip',
   'localEdit',
   'movie',

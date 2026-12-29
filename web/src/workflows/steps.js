@@ -24,17 +24,22 @@ export function mountSteps({ root, editor, getNodes, element, fit, onMode }) {
         const primary = port === 'input_1'
         const medium = inputType(kind, Number(port.slice(6)))
         const label = document.createElement('label')
-        label.textContent = primary
-          ? { text: 'Text from', image: 'Image from', video: 'Video from', audio: 'Audio from' }[medium]
-          : kind.narration
-            ? medium === 'audio'
-              ? 'Speech from'
-              : 'Picture from'
-            : port === 'input_2'
-              ? kind.required
-                ? 'Reference image from'
-                : 'First frame from'
-              : 'Last frame from'
+        label.textContent =
+          node.name === 'pair'
+            ? primary
+              ? 'Left picture from'
+              : 'Right picture from'
+            : primary
+              ? { text: 'Text from', image: 'Image from', video: 'Video from', audio: 'Audio from' }[medium]
+              : kind.narration
+                ? medium === 'audio'
+                  ? 'Speech from'
+                  : 'Picture from'
+                : port === 'input_2'
+                  ? kind.required
+                    ? 'Reference image from'
+                    : 'First frame from'
+                  : 'Last frame from'
         const choice = document.createElement('select')
         choice.dataset.wire = port
         choice.add(

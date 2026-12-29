@@ -1,3 +1,4 @@
+import together from './together.json' with { type: 'json' }
 import film from './local-film.json' with { type: 'json' }
 import postcard from './alpine-postcard.json' with { type: 'json' }
 // Persist only typed data. Never hydrate Drawflow's HTML from a file.
@@ -10,6 +11,7 @@ export const kinds = {
   audioOutput: { title: 'Audio output', in: 'audio' },
   browser: { title: 'Landscape Studio', in: 'text', out: 'image' },
   comfyui: { title: 'ComfyUI', in: 'text', out: 'image' },
+  pair: { title: 'Side by side', in: 'image', out: 'image', frames: 1, required: 1 },
   asset: { title: 'Saved image', out: 'image' },
   suffix: { title: 'Prompt suffix', in: 'text', out: 'text' },
   fal: { title: 'fal model', in: 'text', out: 'image', paid: true },
@@ -85,6 +87,7 @@ export function nativeSize(node) {
 }
 export const mediaTemplates = {
   film: [film.name],
+  pair: [together.name],
   postcard: [postcard.name],
   sprite: ['Pixel badge'],
   talk: ['Spoken message'],
@@ -118,6 +121,7 @@ function storyboard(key) {
   }
 }
 export function template(key) {
+  if (key === 'pair') return structuredClone(together)
   if (key === 'film') return structuredClone(film)
   if (key === 'story')
     return {
