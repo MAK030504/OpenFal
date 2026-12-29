@@ -9,6 +9,7 @@ db.version(1).stores({
   projects: 'id,at',
 })
 db.version(2).stores({ flowVersions: '[name+revision],name,created' })
+db.version(3).stores({ drafts: 'id' })
 export const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -143,13 +144,14 @@ export function createRecorder(client, landscape) {
       if (body.action === 'submit')
         return job('fal', endpoint, {}, async () => {
           const { requestId } = await call()
+          if (!requestId) throw Error('No training ID received. Check your provider history before trying again.')
           return { request_id: requestId }
         })
       const result = await call()
       await db.runs
         .filter((row) => row.endpoint === endpoint && row.external === body.requestId)
-        .modify({ state: result.status.toLowerCase(), ended: Date.now() })
-        .catch(() => {})
+        .modify(row => addEvent(row, body.action === 'cancel' ? 'cancel requested' : result.status))
+        .catch(() => { result.warning = 'The request log could not be updated. Keep the training ID.' })
       return result
     },
     deviceStatus: client.deviceStatus,

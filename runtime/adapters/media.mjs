@@ -23,6 +23,7 @@ function buildInput({
   ratio,
   voice,
   trigger,
+  mode = 'style',
   steps,
   rights,
   path,
@@ -64,10 +65,12 @@ function buildInput({
   if (kind === 'train') {
     if (rights !== true || !/^[a-z0-9_]{2,32}$/i.test(trigger || '') || ![500, 1000, 1500].includes(steps))
       throw Error('Check dataset rights, trigger and training steps.')
+    if (!['style', 'subject'].includes(mode)) throw Error('Choose style or subject training.')
     return {
+      data_archive_format: 'zip',
       images_data_url: dataFile(source, /^data:application\/zip;base64,UEs/),
       trigger_word: trigger,
-      is_style: true,
+      is_style: mode === 'style',
       steps,
     }
   }
@@ -112,8 +115,16 @@ export async function runMedia(request, client) {
     return { status: 'Cancellation requested' }
   }
   if (action !== 'status') throw Error('Unknown media action.')
-  const { status } = await client.queue.status(endpoint, params)
-  if (status !== 'COMPLETED') return { status }
+  const update = await client.queue.status(endpoint, kind === 'train' ? { ...params, logs: true } : params)
+  const { status } = update
+  if (status !== 'COMPLETED') {
+    if (kind !== 'train') return { status }
+    return {
+      status,
+      position: update.queue_position,
+      messages: update.logs?.slice(-12).map(entry => entry.message),
+    }
+  }
   const { data } = await client.queue.result(endpoint, params)
   const output = {
     train: data.diffusers_lora_file,
@@ -127,6 +138,8 @@ export async function runMedia(request, client) {
     style: data.images?.[0],
   }[kind]
   if (!/^https:\/\//.test(output?.url)) throw Error('Result unavailable. Check the provider queue.')
+  if (kind === 'train' && /^https:\/\//.test(data.config_file?.url))
+    return { status, url: output.url, config: data.config_file.url }
   return { status, url: output.url }
 }
 export default {
