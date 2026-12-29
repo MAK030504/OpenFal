@@ -19,7 +19,7 @@
 
 <p align="center">
   <strong>An open-source model catalog and playground for your GPU or provider keys.</strong><br>
-  OpenFal checks your GPU, memory and free disk space, recommends a Stable Diffusion model and verifies the download before installation.
+  OpenFal checks your GPU, memory and free disk space, checks whether Z-Image Turbo fits and verifies the download before installation.
 </p>
 
 <p align="center">
@@ -47,15 +47,15 @@
 
 ## Quick start
 
-**[Pick the best available model](https://imagine-art.github.io/OpenFal/#setup)** checks your computer in the local app. **[Choose a model](https://imagine-art.github.io/OpenFal/#setup/manual)** opens the manual choices. Browser tools are available immediately.
+**[Use the best model for my computer](https://imagine-art.github.io/OpenFal/#setup)** checks your computer in the local app. **[Choose a model](https://imagine-art.github.io/OpenFal/#setup/manual)** opens the manual choices. Browser tools are available immediately.
 
 1. [Download OpenFal](https://github.com/imagine-art/OpenFal/releases/latest) for your computer and extract the folder.
 2. For AI images, open [ComfyUI](https://www.comfy.org/download). Open **Start OpenFal.command** on Mac, **Start OpenFal.cmd** on Windows or **Start OpenFal.sh** on Linux.
-3. Choose **Pick the best available model**. Use a compatible installed model or review the download before approving it. No terminal setup or pairing code is needed with the launcher.
+3. Choose **Use the best model for my computer**. If Z-Image Turbo fits, press **Download** once. When it is ready, choose **Create an image**. No terminal setup or pairing code is needed with the launcher.
 
 | Model selection | In-browser speech |
 |---|---|
-| [![Choose automatically or browse models](docs/screens/preview/setup-1440.jpg)](https://imagine-art.github.io/OpenFal/#setup) | [![Kokoro speech editor](docs/screens/preview/speech-1440.jpg)](https://imagine-art.github.io/OpenFal/#speech) |
+| [![Choose automatically or browse models](docs/screens/local-setup/automatic-1440.jpg)](https://imagine-art.github.io/OpenFal/#setup) | [![Kokoro speech editor](docs/screens/preview/speech-1440.jpg)](https://imagine-art.github.io/OpenFal/#speech) |
 
 **Try it in the browser.** [Read text aloud](https://imagine-art.github.io/OpenFal/#speech) with Kokoro, [trim an audio clip](https://imagine-art.github.io/OpenFal/#audio) or [turn a photo into a depth relief](https://imagine-art.github.io/OpenFal/#mesh). The speech and depth tools fetch model files when you run them. [See browser limits and file formats](docs/creator-workflows.md#speech-audio-and-depth).
 
@@ -134,16 +134,17 @@ For automatic setup, follow [Quick start](#quick-start). [Launcher details and r
 
 ### Automatic model selection
 
-On this Mac with 24 GB of unified memory, the local studio found ComfyUI in a custom project directory and recommended SDXL. The check stopped at download review.
+**Use the best model for my computer** checks the GPU, memory and free disk space. On our M4 Pro with 24 GB of shared memory, OpenFal found a running ComfyUI in a custom directory and offered **Z-Image Turbo**. The first download is about **12.2 GB**. The [automatic](docs/screens/local-setup/automatic-390.jpg) and [manual](docs/screens/local-setup/manual-390.jpg) views show what happens on a phone-sized screen.
 
-The [picker](runtime/models.mjs) checks the reported GPU, system memory and free disk space in the checkpoint folder. It prefers a compatible catalog model already visible in ComfyUI, then tries SDXL and SD 1.5 in order. These are screening thresholds. Memory use varies with image dimensions and other workloads.
+The [installer](runtime/pack-install.mjs) checks the size and SHA-256 of each file against a [pinned revision](runtime/workflows/z-image.files.json). If a transfer stops, choose Download again to resume it. A second studio using the same ComfyUI can share the files. If any existing file differs, OpenFal leaves it untouched and reports the problem. Memory requirements depend on other apps and image size. These are the [picker's](runtime/models.mjs) minimums.
 
 | Model | Dedicated GPU | Apple unified memory | Free disk for new install |
 |---|---|---|---|
-| [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | 8 GiB VRAM and 8 GiB RAM | 24 GiB | 8 GB |
-| [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) | 4 GiB VRAM and 8 GiB RAM | 16 GiB | 6 GB |
+| [Z-Image Turbo](https://huggingface.co/Comfy-Org/Z-Image-Turbo) · Apache-2.0 | 8 GiB VRAM and 16 GiB RAM | 24 GiB | 14 GB |
+| [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) · manual | 8 GiB VRAM and 8 GiB RAM | 24 GiB | 8 GB |
+| [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) · manual | 4 GiB VRAM and 8 GiB RAM | 16 GiB | 6 GB |
 
-**You approve the download.** Review the model card, license and size, tick the acceptance box and choose **Download model**. The runner downloads a pinned Hugging Face revision to a temporary file. It verifies the byte count and SHA-256 digest before placing the checkpoint in ComfyUI, leaves existing files intact and removes incomplete downloads.
+**Choose a model** lists available downloads and installed checkpoints. The two Stable Diffusion options have use restrictions. To install either, read the linked license, tick the acceptance box if you agree and choose **Download model**.
 
 Once ComfyUI reports the recommended file, the playground selects it. Restart ComfyUI and choose **Refresh** in the runner panel if needed. If no model fits, the panel explains why. If disk space is unknown, set `COMFYUI_DIR` and restart the runner.
 

@@ -107,14 +107,16 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
   await page.locator('#pair button').click()
   await expect(page.locator('#machine')).toContainText('Local CUDA')
   await expect(page.locator('#machine')).toContainText('Provider keys · fal, replicate, imagineart')
-  await page.locator('#reviewModel').click()
+  await expect(page.locator('#reviewModel')).toBeHidden()
+  await page.locator('#manualChoice').click()
+  await page.getByRole('button', {name:/Restricted license/}).click()
   const install = page.getByRole('button', { name: 'Download model' })
   await expect(install).toBeDisabled()
   expect(requests).toHaveLength(0)
   await page.locator('#recommend input').check()
   await install.click()
   await expect(page.locator('#recommend')).toContainText('45%')
-  await page.locator('#tryLocal').click()
+  await page.locator('#availableModels').getByText('verified-model', { exact: true }).click()
   await expect(page.locator('#checkpoint')).toHaveValue(name)
   await page.locator('#file').setInputFiles({
     name: 'reference.png',
@@ -124,7 +126,7 @@ test('pair, consent, install, select checkpoint, attach image, submit and isolat
   await expect(page.locator('#reference')).toBeVisible()
   await page.locator('#run').click()
   await expect(page.locator('#status')).toContainText('Completed')
-  expect(requests[0]).toEqual({ id: 'sdxl', acceptLicense: true })
+  expect(requests[0]).toEqual({ id: 'sdxl', acceptLicense: true, manual: true })
   expect(requests[1]).toMatchObject({
     provider: 'comfyui',
     model: name,
@@ -257,3 +259,46 @@ test('public gallery, model schema, API, hosted queue recovery and comparison sa
   await page.locator('#composer button').click()
   await expect(page.locator('#comparison img')).toBeVisible()
 })
+
+for (const width of [390, 1440]) {
+  test('best model is a verified download and never the first arbitrary checkpoint at ' + width, async ({page}) => {
+    await page.setViewportSize({width, height: 850})
+    const requests = []
+    const model = { id:'z-image', name:'Z-Image Turbo', gb:12.2, license:'Apache-2.0', installed:false }
+    const options = {gpu:'Apple Silicon', memoryGB:24, unified:true, diskGB:85, comfy:true,
+      providers:['comfyui'], models:['sd_xl_base_1.0.safetensors'], recommendation:model,
+      manualOptions:[], installing:false, progress:0}
+    await page.route(host + '/**', async route => {
+      if (route.request().url() === host + '/status') {
+        await route.fulfill({json:options})
+        if (options.installing) {
+          options.installing = false
+          model.installed = true
+          options.models.push(model.name)
+        }
+        return
+      }
+      expect(route.request().url()).toBe(host+'/install')
+      requests.push(route.request().postDataJSON())
+      options.installing = true
+      options.progress = 58
+      await route.fulfill({status:202,json:{}})
+    })
+    await page.goto('/#setup')
+    await page.locator('#manual summary').click()
+    await page.locator('#token').fill(fakeToken)
+    await page.locator('#pair button').click()
+    await expect(page.locator('#reviewModel')).toHaveText('Download Z-Image Turbo · 12.2 GB')
+    await expect(page.locator('#checkpoint')).toHaveValue('')
+    await page.locator('#manual summary').click()
+    await expect(page.locator('#recommend input')).toHaveCount(0)
+    expect(requests).toEqual([])
+    await page.locator('#reviewModel').click()
+    await expect(page.locator('#recommend')).toContainText('58%')
+    await expect(page.locator('#tryLocal')).toBeVisible()
+    await page.locator('#tryLocal').click()
+    await expect(page.locator('#checkpoint')).toHaveValue('Z-Image Turbo')
+    await expect(page.locator('#playground')).toBeVisible()
+    expect(requests).toEqual([{id:'z-image'}])
+  })
+}

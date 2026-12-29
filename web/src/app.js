@@ -1,3 +1,4 @@
+import { displayName, readyName } from './model-choice'
 import { mountSandbox } from './sandbox/index.js'
 import { publicRouter } from './public-router.js'
 import { createConsole } from './console/index.js'
@@ -91,12 +92,13 @@ let workspace, sandbox
 const rawRunner = setupRunner((status) => {
   const select = $('#checkpoint')
   const previous = select.value
-  const recommended = status?.recommendation
+  const recommended = readyName(status)
   const available = status?.models ?? []
-  select.replaceChildren(...available.map((m) => new Option(m, m)))
+  select.replaceChildren(...available.map((m) => new Option(displayName(m), m)))
   if (available.includes(previous)) select.value = previous
-  else if (recommended?.installed && available.includes(recommended.name)) select.value = recommended.name
-  if (!available.length) select.add(new Option('No checkpoints available', ''))
+  else if (recommended) select.value = recommended
+  else if (available.length) select.insertBefore(new Option('Choose a model', '', true, true), select.firstChild)
+  if (!available.length) select.add(new Option('Choose a model', ''))
   update()
   catalog()
   sandbox?.refresh()
@@ -524,3 +526,12 @@ sandbox = mountSandbox($('#sandbox'), {
   },
 })
 navigate()
+
+if (!location.hash) {
+  let firstVisit = true
+  try { firstVisit = !sessionStorage.getItem('openfal:chosen') } catch { /* Private tabs */ }
+  if (firstVisit) {
+    runner.open()
+    try { sessionStorage.setItem('openfal:chosen', '1') } catch { /* Private tabs */ }
+  }
+}

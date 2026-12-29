@@ -1,3 +1,4 @@
+import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
 import { falOperations, falSchema } from '../models/fal.js'
 import { resultActions, validateUpload } from '../models/attachments.js'
@@ -210,6 +211,8 @@ export function generator(root, tool, runner, openModel, signal) {
       ...(models.length ? models.map((v) => new Option(v, v)) : [new Option('Connect a model', '')]),
     )
     if (models.includes(selected)) checkpoint.value = selected
+    else if (readyName(runner.status)) checkpoint.value = readyName(runner.status)
+    else if (models.length) checkpoint.insertBefore(new Option('Choose a model', '', true, true), checkpoint.firstChild)
     $('.fg-checkpoint').hidden = provider.value !== 'comfyui'
     $('[data-estimate]').hidden = $('[data-advanced]').hidden = provider.value !== 'fal'
     if ($('.fg-model a')) $('.fg-model a').href = '#detail/' + encodeURIComponent(endpoint())

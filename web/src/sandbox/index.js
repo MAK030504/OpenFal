@@ -1,3 +1,4 @@
+import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
 import { comparisonEngine, choicesFor, isPaid, modes, ratios } from './engine.js'
 import { history } from './history.js'
@@ -114,10 +115,8 @@ export function mountSandbox(
   function showChoices() {
     if (selected.has('comfyui:') && runner.status?.models.length) {
       selected.delete('comfyui:')
-      const model = runner.status.recommendation?.installed
-        ? runner.status.recommendation.name
-        : runner.status.models[0]
-      selected.add('comfyui:' + model)
+      const model = readyName(runner.status)
+      if (model) selected.add('comfyui:' + model)
     }
     const q = find.value.trim().toLowerCase()
     const items = all().filter((x) => [x.title, x.id, x.provider].join(' ').toLowerCase().includes(q))

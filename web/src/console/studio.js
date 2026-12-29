@@ -1,3 +1,4 @@
+import { readyName } from '../model-choice'
 import { html } from 'lit-html'
 import { db, list, saveAsset, download, when } from './store'
 import { zipSync, strToU8 } from 'fflate'
@@ -443,7 +444,8 @@ export async function agent({ paint, runner, handle, note, signal, samples }) {
         height: 512,
       }
       if (engine === 'comfyui') {
-        body.model = runner.status.models[0]
+        body.model = readyName(runner.status) || document.querySelector('#checkpoint')?.value
+        if (!body.model) throw Error('Choose a model first, then try again.')
         if (attachment) body.image = attachment
       }
       const image = engine === 'browser' ? await runner.render(body) : (await runner.generate(body)).image

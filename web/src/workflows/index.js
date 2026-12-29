@@ -1,3 +1,4 @@
+import { readyName } from '../model-choice'
 import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
@@ -229,10 +230,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         const choices = runner.status?.models || []
         select.replaceChildren(new Option('Select checkpoint', ''))
         for (const m of new Set([...choices, ...(current ? [current] : [])])) select.add(new Option(m, m))
-        const recommended = runner.status?.recommendation
-        select.value =
-          current ||
-          (recommended?.installed && choices.includes(recommended.name) ? recommended.name : choices[0] || '')
+        select.value = current || readyName(runner.status)
       }
       options()
       select.onfocus = options

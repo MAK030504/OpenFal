@@ -1,12 +1,7 @@
+import { automatic, displayName, optionalDownloads, readyName } from './model-choice'
 import './chooser.css'
 
 const release = 'https://github.com/imagine-art/OpenFal/releases/latest'
-const displayName = (name) =>
-  ({
-    'sd_xl_base_1.0.safetensors': 'Stable Diffusion XL',
-    'v1-5-pruned-emaonly.safetensors': 'Stable Diffusion 1.5',
-  })[name] ?? name.replace(/\.safetensors$/i, '').replaceAll('_', ' ')
-
 async function downloadLink(link) {
   const os = navigator.userAgentData?.platform || navigator.platform
   const info = await navigator.userAgentData
@@ -39,81 +34,117 @@ async function downloadLink(link) {
     '. Your models connect automatically.'
 }
 
-export function setupChooser($) {
+export function setupChooser($, install) {
   const dialog = $('body > dialog')
   const options = [$('#automaticChoice'), $('#manualChoice')]
-  let status,
-    manual = false
-  const go = (hash) => {
+  let status, selected, manual = false, pending = false
+  const go = (name) => {
+    $('#checkpoint').value = name
+    $('#checkpoint').dispatchEvent(new Event('input', { bubbles: true }))
     dialog.close()
-    location.hash = hash
+    location.hash = 'playground/comfyui'
+  }
+  const pick = (label, action) => {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = action
+    return button
+  }
+  async function start(model, restricted) {
+    if (pending || status?.installing) return
+    pending = true
+    selected = model
+    render()
+    try {
+      await install(restricted ? { id: model.id, manual: true, acceptLicense: true } : { id: model.id })
+    } finally {
+      pending = false
+      render()
+    }
   }
   function render() {
     options.forEach((el, i) => el.setAttribute('aria-pressed', String(i === Number(manual))))
     $('#autoModels').hidden = manual
     $('#ownModels').hidden = !manual
-    const r = status?.recommendation
-    const ready = status?.comfy && r?.installed && status.models.includes(r.name)
+    const r = automatic(status)
+    const ready = readyName(status)
     const installed = status?.comfy ? status.models : []
+    const busy = pending || status?.installing
+    const canInstall = !busy && status?.comfy && r && !ready && status.diskGB != null
+    const restricted = optionalDownloads(status)
+    const target = $('#recommend')
+    target.replaceChildren()
     $('#availableModels').replaceChildren(
-      ...installed.map((name) => {
-        const b = document.createElement('button')
-        b.textContent = displayName(name)
-        b.onclick = () => {
-          $('#checkpoint').value = name
-          $('#checkpoint').dispatchEvent(new Event('input', { bubbles: true }))
-          go('playground/comfyui')
-        }
-        return b
-      }),
+      ...(canInstall ? [pick('Download ' + r.name + ' · ' + r.gb + ' GB', () => start(r, false))] : []),
+      ...installed.map((name) => pick(displayName(name), () => go(name))),
+      ...restricted.map((m) => pick(displayName(m.name) + ' · ' + m.gb + ' GB · Restricted license', () => {
+        selected = m
+        render()
+        $('#installReview').open = true
+        target.scrollIntoView({ block: 'nearest' })
+      })),
     )
     $('#getApp').hidden = !!status
     $('#readyInfo').hidden = !status
-    $('#tryLocal').hidden = !ready && !installed.length
+    $('#tryLocal').hidden = !ready || !!busy
     $('#getComfy').hidden = !status || !!status.comfy
-    $('#reviewModel').hidden =
-      !status?.comfy || !r || ready || status.installing || status.diskGB == null || !!installed.length
-    $('#reviewModel').textContent = 'Review download'
+    $('#checkAgain').hidden = !!busy || !!canInstall || !!ready
+    $('#reviewModel').hidden = !canInstall
+    $('#reviewModel').textContent = canInstall ? 'Download ' + r.name + ' · ' + r.gb + ' GB' : ''
+    $('#reviewModel').onclick = () => canInstall && start(r, false)
     $('#modelSummary').textContent = ready
-      ? displayName(r.name) + ' is ready on this computer.'
+      ? displayName(ready) + ' is ready on this computer.'
       : !status
         ? 'Open the local app to find an image model that fits your computer.'
         : !status.comfy
           ? 'Open ComfyUI on this computer, then check again.'
-          : installed.length
-            ? 'Choose from the models already on this computer.'
-            : status.installing
-              ? 'Downloading your model…'
-              : !$('#reviewModel').hidden
-                ? (r.id === 'sdxl' ? 'Stable Diffusion XL' : 'Stable Diffusion 1.5') +
-                  ' fits your computer. Download size is ' +
-                  r.gb +
-                  ' GB.'
-                : 'No suitable image model found. Try a browser tool or choose a model.'
-    $('#tryLocal').textContent = ready ? 'Create an image' : 'See installed models'
-    $('#tryLocal').onclick = () => {
-      if (!ready) return select(true)
-      $('#checkpoint').value = r.name
-      $('#checkpoint').dispatchEvent(new Event('input', { bubbles: true }))
-      go('playground/comfyui')
+          : busy
+            ? 'Keep the app open while your model downloads.'
+            : canInstall
+              ? r.name + ' fits this computer. Download once and use it offline.'
+              : r && status.diskGB == null
+                ? 'Open ComfyUI Desktop and restart the app to find your models.'
+                : automatic(status) || !status.recommendation
+                  ? status.reason || 'Choose a model or try a browser tool.'
+                  : 'Choose a model or get the latest app to use automatic setup.'
+    $('#tryLocal').onclick = () => ready && go(ready)
+    const chosen = manual && restricted.find((m) => m.id === selected?.id)
+    $('#installReview').hidden = !busy && !chosen
+    if (busy) {
+      const progress = document.createElement('progress')
+      progress.max = 100
+      progress.value = status?.progress || 0
+      progress.setAttribute('aria-label', 'Model download')
+      target.append(progress, ' Downloading · ' + Math.round(progress.value) + '%')
+      $('#installReview').open = true
+    } else if (chosen) {
+      const link = document.createElement('a')
+      link.href = chosen.url
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = 'Review ' + displayName(chosen.name) + ' · ' + chosen.license
+      const accept = document.createElement('input')
+      accept.type = 'checkbox'
+      const label = document.createElement('label')
+      label.append(accept, ' I accept the model license and the ' + chosen.gb + ' GB download.')
+      const download = pick('Download model', () => accept.checked && start(chosen, true))
+      download.className = 'primary'
+      download.disabled = true
+      accept.onchange = () => (download.disabled = !accept.checked)
+      target.append(link, label, download)
     }
-    if (status?.installing) $('#installReview').open = true
-    $('#installReview').hidden =
-      !status || (!status.installing && (ready || !r || !status.comfy || status.diskGB == null))
   }
   function select(choice) {
     manual = choice
+    if (!pending && !status?.installing) selected = null
     render()
   }
   options.forEach((el, i) => (el.onclick = () => select(!!i)))
-  $('#reviewModel').onclick = () => {
-    $('#installReview').open = true
-    $('#recommend').scrollIntoView({ block: 'nearest' })
-  }
   dialog.addEventListener('click', (event) => {
     if (event.target.closest('a[href^="#"]')) dialog.close()
   })
   dialog.addEventListener('close', () => {
+    try { sessionStorage.setItem('openfal:chosen', '1') } catch { /* Private tabs */ }
     if (/^#setup(\/|$)/.test(location.hash)) history.replaceState(null, '', '#home')
   })
   downloadLink($('#getApp a'))
@@ -122,6 +153,7 @@ export function setupChooser($) {
     select,
     update(value) {
       status = value
+      if (!status) selected = null
       render()
     },
   }

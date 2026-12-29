@@ -17,7 +17,7 @@ export async function request(token, path, body) {
     body: body && JSON.stringify(body),
   }).catch(() => {
     throw new Error(
-      'Cannot reach the local runner. Check the terminal and browser permissions before trying again. A submitted job may still finish.',
+      'Open the local app and allow this browser to connect, then try again. A previous job may still finish.',
     )
   })
   const result = await response.json()
@@ -28,7 +28,16 @@ export async function request(token, path, body) {
 
 export function setupRunner(onStatus) {
   const $ = (selector) => document.querySelector(selector)
-  const choice = setupChooser($)
+  const choice = setupChooser($, async (body) => {
+    const active = session
+    showError(null)
+    try {
+      await request(token, '/install', body)
+      if (active === session) await refresh()
+    } catch (error) {
+      if (active === session) showError(error)
+    }
+  })
   let token,
     status,
     timer,
@@ -51,12 +60,9 @@ export function setupRunner(onStatus) {
     if (local) $('#reconnect').hidden = !!next
     $('#connection').textContent = next ? 'Connected' : 'Choose model'
     $('#connect').classList.toggle('active', !!next)
-    choice.update(next)
     onStatus(next)
+    choice.update(next)
     if (!next) return
-    const r = next.recommendation
-    const target = $('#recommend')
-    target.replaceChildren()
     $('#machine').textContent = [
       next.gpu || 'CPU',
       next.memoryGB + ' GB memory',
@@ -67,58 +73,7 @@ export function setupRunner(onStatus) {
     ]
       .filter(Boolean)
       .join('  /  ')
-    const name = document.createElement('strong')
-    name.textContent = r
-      ? (r.id === 'sdxl' ? 'Stable Diffusion XL' : 'Stable Diffusion 1.5') + ' · ' + r.gb + ' GB'
-      : 'No model recommended'
-    const reason = document.createElement('p')
-    reason.textContent = next.reason
-    target.append(name, reason)
     if (next.error) showError(new Error(next.error))
-    if (next.installing) {
-      const progress = document.createElement('progress')
-      progress.max = 100
-      progress.value = next.progress || 0
-      target.append(progress, ' Downloading · ' + Math.round(progress.value) + '%')
-    } else if (r?.installed || (next.comfy && next.models.length)) {
-      if (r?.installed) target.append('Installed. ')
-      if (next.comfy && next.models.length)
-        target.append(
-          button('Open ComfyUI model', () => {
-            $('body > dialog').close()
-            location.hash = 'playground/comfyui'
-          }),
-        )
-      else target.append('Start or refresh ComfyUI and check again.')
-    }
-    if (!r || r.installed || next.installing || next.diskGB === null) return
-    const link = document.createElement('a')
-    if (!/^https:\/\//.test(r.url)) return
-    link.href = r.url
-    link.target = '_blank'
-    link.rel = 'noopener'
-    link.textContent = 'Review model · ' + r.license
-    const accept = document.createElement('input')
-    accept.type = 'checkbox'
-    const label = document.createElement('label')
-    label.append(accept, ' I accept the model license and download size.')
-    const install = button('Download model', async () => {
-      const active = session
-      install.disabled = true
-      showError(null)
-      try {
-        await request(token, '/install', { id: r.id, acceptLicense: true })
-        if (active === session) await refresh()
-      } catch (e) {
-        if (active === session) {
-          showError(e)
-          install.disabled = !accept.checked
-        }
-      }
-    })
-    install.disabled = true
-    accept.onchange = () => (install.disabled = !accept.checked)
-    target.append(link, label, install)
   }
   async function refresh(candidate = token) {
     clearTimeout(timer)
