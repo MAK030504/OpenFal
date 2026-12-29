@@ -245,17 +245,10 @@
   gap: 8px;
   align-items: center;
 }
-#workflows .wf-trace span {
-  font-size: 12px;
-  background: #f2f2f2;
-  padding: 3px 8px;
-  border-radius: 4px;
-  overflow-wrap: anywhere;
-}
-#workflows .wf-trace span[data-state='Done'] {
+#workflows .wf-trace button[data-state='Done'] {
   background: #e6f9ea;
 }
-#workflows .wf-trace span[data-state='Reused'] {
+#workflows .wf-trace button[data-state='Reused'] {
   background: #eee8ff;
 }
 #workflows .wf-canvas [data-edit] {
@@ -417,4 +410,97 @@
 }
 #workflows .wf-board:not(.wf-steps) .drawflow_content_node img {
   height: 110px;
+}
+
+#workflows .wf-feedback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 8px;
+  flex-wrap: wrap;
+}
+#workflows .wf-note {
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+#workflows .wf-meter:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+#workflows .wf-meter progress {
+  width: clamp(72px, 18vw, 180px);
+  height: 8px;
+  accent-color: #6835dd;
+}
+#workflows .wf-trace:not(:empty) {
+  padding: 12px 0;
+}
+#workflows .wf-trace button {
+  text-align: left;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+#workflows .wf-trace [data-state='Running'] {
+  background: #20183c;
+  color: #fff;
+}
+#workflows .wf-trace [data-state='Failed'] {
+  background: #fff0eb;
+  color: #9c2f17;
+}
+#workflows .drawflow-node[data-phase='Done'] {
+  border-color: #55a387;
+}
+#workflows .drawflow-node[data-phase='Running'] {
+  border-color: #733ee9;
+  box-shadow: 0 0 0 3px #733ee922;
+}
+#workflows .drawflow-node[data-phase='Failed'] {
+  border-color: #c94c2a;
+}
+#workflows .drawflow-node:focus-visible {
+  outline: 3px solid #733ee9;
+}
+@media (max-width: 650px) {
+  #workflows .wf-toolbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  #workflows .wf-toolbar h2,
+  #workflows .wf-toolbar select,
+  #workflows .wf-toolbar input,
+  #workflows .wf-toolbar [data-run],
+  #workflows .wf-toolbar [data-replay] {
+    grid-column: span 2;
+    width: 100%;
+    min-width: 0;
+  }
+  #workflows .wf-toolbar h2 {
+    grid-column: span 1;
+    font-size: 15px;
+    margin: 0;
+  }
+  #workflows .wf-toolbar input {
+    grid-column: span 3;
+  }
+  #workflows .wf-toolbar [data-stop] {
+    grid-column: 1 / -1;
+    color: #ad2119;
+  }
+  #workflows .wf-toolbar button {
+    min-height: 36px;
+    white-space: normal;
+  }
+  #workflows .wf-feedback {
+    gap: 0;
+    margin-top: 4px;
+  }
 }

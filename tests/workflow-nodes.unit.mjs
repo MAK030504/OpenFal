@@ -140,3 +140,30 @@ test('stopping during inference discards the unfinished output but keeps complet
     [true, false, false, false, false],
   )
 })
+
+test('an aborted step reports stopped and cannot become a failed billable retry', async () => {
+  const controller = new AbortController()
+  const reports = []
+  const steps = [{ node: { id: 1, type: 'prompt' } }, { node: { id: 2, type: 'browser' }, source: 1 }]
+  const modules = {
+    prompt: {
+      version: '1',
+      contract: 1,
+      run: async () => {
+        controller.abort()
+        controller.signal.throwIfAborted()
+      },
+    },
+  }
+  const cache = new Map()
+  const result = await execute(steps, cache, modules, {
+    signal: controller.signal,
+    report: (node, state) => reports.push([node.id, state]),
+  })
+  assert.deepEqual(reports, [
+    [1, 'Running'],
+    [1, 'Stopped'],
+  ])
+  assert.deepEqual(result, { results: [], errors: [] })
+  assert.equal(cache.size, 0)
+})

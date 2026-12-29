@@ -1,4 +1,6 @@
-import { readyName } from '../model-choice'
+import { boardControls } from './board.js'
+import { createRunView } from './run-view.js'
+import { displayName, readyName } from '../model-choice'
 import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
@@ -45,11 +47,14 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     <button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
     <button data-export title="Workflow settings only">Export</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
+  <div class="wf-feedback">
+  <div class="wf-meter" hidden><progress aria-label="Workflow progress"></progress><b></b></div>
+  <div class="wf-note" role="status"></div></div>
   <div class="wf-board"><div class="wf-canvas" aria-label="Workflow canvas"></div>
     <div class="wf-tools"><b>Add node</b><select aria-label="More node types"><option value="">More nodes ＋</option></select></div>
-    <div class="wf-scale"><button aria-label="Zoom out">−</button><button>Fit</button><button aria-label="Zoom in">+</button></div>
+    <div class="wf-scale"><button aria-label="Zoom out">−</button><button>Fit</button><button aria-label="Zoom in">+</button><button data-arrange title="Lay out the graph by dependency">Arrange</button><button data-undo-layout hidden>Undo layout</button></div>
   </div>
-  <div class="wf-note" role="status"></div><div class="wf-trace"></div>`
+  <div class="wf-trace" aria-label="Run steps"></div>`
   const $ = (s) => root.querySelector(s)
   const canvas = $('.wf-canvas'),
     editor = new Drawflow(canvas),
@@ -62,6 +67,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   editor.on('nodeRemoved', (id) => {
     release(Number(id))
     cache.delete(Number(id))
+    runView.clear()
   })
   editor.zoom_min = 0.3
   const getNodes = () => Object.values(editor.export().drawflow.Home.data)
@@ -140,8 +146,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       fields = selector('Local endpoint') + '<a href="#deployments">Deployments ↗</a>' + seedControl
     else if (type === 'comfyui' || type === 'localEdit')
       fields =
-        '<small>Local GPU · Paired runner</small>' +
-        selector('Checkpoint') +
+        '<small>On this computer</small>' +
+        selector('Local image model') +
         '<select data-size aria-label="Image size"></select>' +
         seedControl
     else if (kind.paid)
@@ -313,15 +319,18 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       const format = node.querySelector('[data-size]')
       for (const [value, [label]] of Object.entries(sizes)) format.add(new Option(label, value))
       format.value = size
-      const options = () => {
-        const current = select.value || model
+      const options = (current) => {
         const choices = runner.status?.models || []
-        select.replaceChildren(new Option('Select checkpoint', ''))
-        for (const m of new Set([...choices, ...(current ? [current] : [])])) select.add(new Option(m, m))
-        select.value = current || readyName(runner.status)
+        select.replaceChildren(new Option('Best for this computer', ''))
+        for (const m of new Set([...choices, ...(current ? [current] : [])])) {
+          const restricted = /^(sd_xl_base_1\.0|v1-5-pruned-emaonly)\.safetensors$/.test(m)
+          const label = displayName(m) + (restricted ? ' · Restricted' : '')
+          select.add(new Option(label, m))
+        }
+        select.value = current
       }
-      options()
-      select.onfocus = options
+      options(model || readyName(runner.status))
+      select.onfocus = () => options(select.value)
     }
     return id
   }
@@ -359,37 +368,42 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       ),
     })
   }
-  function fit() {
-    if (!canvas.clientWidth) return
-    const nodes = getNodes()
-    const x = Math.min(...nodes.map((n) => n.pos_x), 0),
-      y = Math.min(...nodes.map((n) => n.pos_y), 0)
-    const width = Math.max(300, ...nodes.map((n) => n.pos_x + 288)) - x
-    const height = Math.max(300, ...nodes.map((n) => n.pos_y + 300)) - y
-    const z = Math.max(0.3, Math.min(1, canvas.clientWidth / width, (canvas.clientHeight - 64) / height))
-    editor.zoom = z
-    editor.zoom_last_value = z
-    editor.canvas_x = (canvas.clientWidth - width * z) / 2 - x * z
-    editor.canvas_y = 52 - y * z
-    editor.precanvas.style.transform =
-      'translate(' + editor.canvas_x + 'px,' + editor.canvas_y + 'px) scale(' + z + ')'
-    for (const n of nodes) editor.updateConnectionNodes('node-' + n.id)
-  }
-  const inSteps = mountSteps({ root, editor, getNodes, element, fit })
+  const board = boardControls({
+    editor,
+    canvas,
+    element,
+    getNodes,
+    tools: $('.wf-tools'),
+    scale: $('.wf-scale'),
+  })
+  const { fit } = board
+  const stepHelp = 'Choose the source for each step, or switch to the graph to move nodes.'
+  const inSteps = mountSteps({
+    root,
+    editor,
+    getNodes,
+    element,
+    fit,
+    onMode: (active) => {
+      if ([stepHelp, help].includes($('.wf-note').textContent)) note(active ? stepHelp : help)
+    },
+  })
+  const runView = createRunView({ root, element, inSteps, focus: board.focus })
   function load(raw) {
     const graph = readGraph(raw)
     for (const id of previews.keys()) release(id)
     cache.clear()
     completed = undefined
     $('[data-replay]').textContent = 'Run changes'
-    $('.wf-trace').replaceChildren()
+    board.clear()
+    runView.clear()
     editor.clear()
     title.value = graph.name
     const ids = new Map(graph.nodes.map((n) => [n.id, add(n)]))
     for (const [a, b, port = 1] of graph.edges)
       editor.addConnection(ids.get(a), ids.get(b), 'output_1', 'input_' + port)
     fit()
-    note(inSteps() ? 'Choose the source for each step, or switch to the graph to move nodes.' : help)
+    note(inSteps() ? stepHelp : help)
   }
   const extra = $('.wf-tools select')
   const addToCanvas = (type) => {
@@ -400,6 +414,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       x: (canvas.clientWidth / 2 - editor.canvas_x) / editor.zoom - 120 + (count % 4) * 20,
       y: (canvas.clientHeight * 0.58 - editor.canvas_y) / editor.zoom,
     })
+    runView.clear()
     if (inSteps()) element(id).scrollIntoView({ block: 'center' })
   }
   for (const [type, kind] of Object.entries(kinds)) {
@@ -427,6 +442,10 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       note(e.message)
     }
   }
+  $('[data-arrange]').onclick = guard(() => {
+    board.arrange()
+    note('Arranged by connection. Undo layout restores the previous positions.')
+  })
   saved.onchange = guard(() => {
     const value = saved.value
     saved.value = ''
@@ -528,7 +547,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     for (const node of graph.nodes)
       if (['comfyui', 'localEdit'].includes(node.type) && !node.model && readyName(runner.status)) {
         node.model = readyName(runner.status)
-        const select = element(node.id).querySelector('[aria-label="Checkpoint"]')
+        const select = element(node.id).querySelector('[aria-label="Local image model"]')
         if (!Array.from(select.options).some((o) => o.value === node.model))
           select.add(new Option(node.model, node.model))
         select.value = node.model
@@ -546,17 +565,23 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         (kinds[node.type].paid && !runner.status?.providers.includes(provider))
       ) {
         runner.open()
-        return note('Connect your runner for ' + kinds[node.type].title + '.')
+        return note('Finish setup to run ' + kinds[node.type].title + ', then try again.')
       }
-      if (['comfyui', 'localEdit'].includes(node.type) && !runner.status.models.includes(node.model))
-        throw Error('Select an installed checkpoint.')
+      if (['comfyui', 'localEdit'].includes(node.type) && !runner.status.models.includes(node.model)) {
+        if (!node.model) runner.open()
+        return note(
+          node.model
+            ? 'This model is missing. Pick an installed model or choose Best for this computer.'
+            : 'Choose Best for this computer to finish image setup, then run the workflow again.',
+        )
+      }
       if ((['deployment', 'asset', 'fal'].includes(node.type) || provider === 'fal') && !node.model)
         throw Error('Choose ' + kinds[node.type].title + '.')
     }
     if (
       work.some(({ node }) => ['localEdit', 'ltx', 'wan'].includes(node.type)) &&
       !confirm(
-        'Send the connected prompts and frames to your local ComfyUI? Input frames can stay on that computer.',
+        'Use these prompts and pictures on your connected computer? It may keep copies of the pictures.',
       )
     )
       return note('Cancelled before sending to ComfyUI.')
@@ -590,14 +615,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       $('[data-export]').disabled =
         true
     $('.wf-board').inert = true
-    const trace = $('.wf-trace')
-    trace.replaceChildren()
-    const log = new Map()
+    runView.start(steps)
     for (const { node } of steps) {
-      const entry = document.createElement('span')
-      entry.textContent = kinds[node.type].title + ' · Waiting'
-      log.set(node.id, entry)
-      trace.append(entry)
       if (node.type === 'videoOutput' || node.type === 'audioOutput') {
         const row = element(node.id)
         const video = row.querySelector('video, audio')
@@ -623,9 +642,8 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       const { results, errors } = await execute(steps, cache, registry, {
         stopped: () => stopped,
         signal: controller.signal,
-        report: (node, state) => {
-          log.get(node.id).textContent = kinds[node.type].title + ' · ' + state
-          log.get(node.id).dataset.state = state
+        report: (node, state, phase) => {
+          runView.report(node, state, phase)
           note(kinds[node.type].title + ' · ' + state)
         },
       })
@@ -671,6 +689,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
           (errors.length ? ' · ' + errors.map((e) => e.error).join(' · ') : ''),
       )
     } finally {
+      runView.finish(steps, stopped)
       stop.hidden = true
       run.disabled =
         replay.disabled =

@@ -88,9 +88,13 @@ export async function execute(
       if (node.type === 'videoOutput') results.push({ node, video: cache.get(node.id).value })
       if (node.type === 'output') results.push({ node, image: cache.get(node.id).value })
     } catch (error) {
+      if (stopped() || signal?.aborted) {
+        report(node, 'Stopped')
+        break
+      }
       unavailable.add(node.id)
       errors.push({ node, error: error.message })
-      report(node, error.message)
+      report(node, error.message, 'Failed')
     }
   }
   return { results, errors }

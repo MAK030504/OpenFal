@@ -56,7 +56,7 @@ Choose **Stop** to cancel work. **Resume** or **Retry failed steps** keeps compl
 
 ## Build an image workflow
 
-Open `#workflows`. Start with **Campaign sizes** for a two-output browser example or **Photo treatment** to crop a saved image. Drag between compatible ports. Select a connection and press Delete to remove it. The board supports pan, fit, zoom, local save and typed JSON import and export.
+See [the workflow screen guide](workflow-board/README.md) for template screenshots, layout and run progress. Open `#workflows`. Start with **Campaign sizes** for a two-output browser example or **Photo treatment** to crop a saved image. Drag between compatible ports. Select a connection and press Delete to remove it. The board supports pan, fit, zoom, local save and typed JSON import and export.
 
 | Module group | Available nodes |
 |---|---|

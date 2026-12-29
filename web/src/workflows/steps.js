@@ -2,7 +2,7 @@ import { kinds, inputType } from './graph.js'
 
 // Both layouts operate on the same controls and Drawflow connections. Switching views
 // keeps the original node positions, render cache, unsaved inputs and download URLs.
-export function mountSteps({ root, editor, getNodes, element, fit }) {
+export function mountSteps({ root, editor, getNodes, element, fit, onMode }) {
   const toolbar = root.querySelector('.wf-toolbar')
   const board = root.querySelector('.wf-board')
   const toggle = document.createElement('button')
@@ -88,6 +88,7 @@ export function mountSteps({ root, editor, getNodes, element, fit }) {
   }
   function setMode(active) {
     board.classList.toggle('wf-steps', active)
+    onMode?.(active)
     toggle.textContent = active ? 'Show graph' : 'Edit steps'
     if (active) refresh()
     else {
