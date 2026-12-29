@@ -97,6 +97,8 @@ Open **Products → Free tools** to remove a portrait background, enlarge a pict
   <a href="https://imagine-art.github.io/OpenFal/#workflows/postcard"><img src="docs/examples/postcard-tall.jpg" width="20%" alt="Second caption in the portrait export"></a>
 </p>
 
+**Use your computer for a short AI video.** In [Text to Video](https://imagine-art.github.io/OpenFal/#tools/text-to-video), describe the scene and choose **Make video**. Add a picture or leave it blank. The app checks memory and space before offering the [Wan 2.1 VACE model](runtime/workflows/README.md) (Apache 2.0, up to 11.3 GB). You can also connect a picture and prompt in [Animate locally](https://imagine-art.github.io/OpenFal/#workflows/wan). Setup and cancellation have automated coverage. A complete render on the test Mac is still pending.
+
 **Turn a script into a clip on your device.** Open **Free tools → Text to Video**, write one line per scene, then choose **Make a caption video in your browser**. Add photos or use a graphic backdrop. Export a silent MP4 or WebM with no key or model download. For generated video, [choose local LTX, an interactive Google Colab notebook or a hosted model](docs/creator-workflows.md#make-a-video). The local path checks your ComfyUI installation before sending any frames.
 
 ## Local console
@@ -206,7 +208,7 @@ The [runner guide for developers](docs/runner-modules.md) covers adapter version
 
 ## Roadmap
 
-The hosted queue relies on fal. The local SQLite queue runs versioned CPU and ComfyUI configurations. Distributed deployment, full SDK compatibility, realtime inference, arbitrary hosted workflow chains, local training and general audio and 3D model support remain future work. The local video path supports three fixed LTX workflows and requires separately licensed weights. See the [screen and test report](docs/verification.md) for observed differences.
+The hosted queue relies on fal. The local SQLite queue runs versioned CPU and ComfyUI configurations. Distributed deployment, full SDK compatibility, realtime inference, arbitrary hosted workflow chains, local training and general audio and 3D model support remain future work. The additional manual LTX workflows require separately licensed weights. See the [screen and test report](docs/verification.md) for observed differences.
 
 - [Reuse plan](docs/reuse-research.md) maps the broader platform to candidate components and unresolved gaps.
 - [Source inventory](docs/reuse-sources.md) lists repositories and public reference material.

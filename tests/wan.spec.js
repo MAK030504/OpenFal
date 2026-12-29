@@ -1,0 +1,66 @@
+import { test, expect } from '@playwright/test'
+for (const width of [390, 1440])
+  test('Wan download choice, progress and controls at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route('https://**', (r) => r.abort())
+    const calls = []
+    let step = 0
+    await page.route('http://127.0.0.1:8789/**', (r) => {
+      if (r.request().url().endsWith('/status')) {
+        const downloading = step === 1
+        if (downloading) step = 2
+        return r.fulfill({
+          json: {
+            providers: ['comfyui'],
+            models: [],
+            comfy: true,
+            installing: downloading,
+            progress: 37,
+            installingModel: 'wan-t2v',
+          },
+        })
+      }
+      const data = r.request().postDataJSON()
+      calls.push(data)
+      expect(data.model).toBe('wan-t2v')
+      if (data.action === 'install') step = 1
+      return r.fulfill({
+        json: {
+          inspect: step === 2 ? { ready: true } : { canInstall: true, license: 'Apache-2.0', gb: 11.3 },
+          install: { installing: true },
+          submit: { id: 'ours' },
+          status: { state: 'pending' },
+          cancel: { state: 'cancelled' },
+        }[data.action],
+      })
+    })
+    await page.goto('/#tools/ai-video-generator')
+    const panel = page.locator('.ft-wan')
+    await page.getByLabel('Video prompt').fill('Gulls on the wind')
+    await panel.getByText('Make video').click()
+    if (!(await page.locator('#manual').evaluate((e) => e.open)))
+      await page.locator('#manual summary').click()
+    await page.locator('#token').fill('temporary-test-pairing-token')
+    await page.locator('#pair button').click()
+    await expect(page.locator('#hardware')).toBeVisible()
+    await page.locator('#close').click()
+    expect(calls).toEqual([])
+    page.once('dialog', (d) => d.dismiss())
+    await panel.getByText('Make video').click()
+    await expect(panel).toContainText('skipped')
+    expect(calls.map((c) => c.action)).toEqual(['inspect'])
+    await panel.getByLabel('Shape').selectOption('9:16')
+    page.once('dialog', (d) => d.accept())
+    await panel.getByText('Make video').click()
+    await expect(panel.getByRole('progressbar')).toHaveJSProperty('value', 37)
+    await expect(panel).toContainText('Making your clip')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await panel.getByText('Stop', { exact: true }).click()
+    await expect(panel).toContainText('Clip stopped')
+    expect(calls.at(-1)).toEqual({ model: 'wan-t2v', action: 'cancel', id: 'ours' })
+    expect(calls.find((c) => c.action === 'submit')).toMatchObject({
+      prompt: 'Gulls on the wind',
+      ratio: '9:16',
+      images: [],
+    })
+  })

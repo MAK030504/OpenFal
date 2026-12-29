@@ -53,6 +53,7 @@ export const kinds = {
     category: 'image-to-video',
     initial: 'minimax/h3-max/image-to-video',
   },
+  wan: { title: 'Wan 2.1', in: 'text', frames: 1, out: 'video', provider: 'comfyui' },
   ltx: { title: 'LTX 2.5', in: 'text', frames: 2, out: 'video', provider: 'comfyui' },
   clip: { title: 'Caption clip', in: 'text', frames: 1, out: 'video' },
   videoOutput: { title: 'Video output', in: 'video' },
@@ -73,6 +74,7 @@ export const mediaTemplates = {
   talk: ['Spoken message'],
   clip: ['Caption film', 'clip', 'A ridge in the morning light\nOne quiet moment'],
   movie: ['Image to video · fal', 'falAnimate', 'A slow move forward. Mist rises from the lake.'],
+  wan: ['Animate locally · Wan 2.1', 'wan', 'A flock of birds rises together above the lake.'],
   ltx: ['Animate locally · LTX', 'ltx', 'A slow move forward. Mist rises from the lake.'],
   remix: ['Edit with a model · fal', 'falEdit', 'Change the time of day to blue hour.'],
   localEdit: ['Edit locally · ComfyUI', 'localEdit', 'Warm light in a mountain valley, golden sky.'],
@@ -226,7 +228,7 @@ export function readGraph(raw) {
         !Number.isInteger(seconds) ||
         seconds < 2 ||
         seconds > 5 ||
-        (type === 'ltx' && seconds < 3) ||
+        (['ltx', 'wan'].includes(type) && seconds < 3) ||
         !['mp4', 'webm'].includes(format)
       )
         throw Error('Invalid video settings.')

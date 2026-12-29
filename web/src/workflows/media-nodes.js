@@ -1,3 +1,4 @@
+import { runWan } from '../tools/wan.js'
 import { kinds } from './graph.js'
 
 const boundedImage = (data, mb) => {
@@ -96,6 +97,17 @@ export function mediaNodes({ moduleFor, runner, engine, readRemote }) {
     falVideo: model,
     falAnimate: model,
     clip,
+    wan: moduleFor(async ({ node, input, frames, stopped, progress, signal }) => {
+      const result = await runWan(runner, {
+        images: frames.map((frame) => boundedImage(frame, 4)),
+        prompt: input, ratio: node.ratio, seconds: node.seconds, seed: node.seed,
+      }, {
+        stopped, progress,
+        allowInstall: ({ gb }) => confirm('Download Wan 2.1 (' + gb + ' GB, Apache 2.0) to run this step?'),
+      })
+      if (!result) throw Error('Clip stopped.')
+      return loadVideo(result, signal)
+    }),
     ltx,
     videoOutput: moduleFor(({ input }) => input),
   }

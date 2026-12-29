@@ -1,5 +1,6 @@
 import { mountClip } from './clip.js'
 import { html, render, nothing } from 'lit-html'
+import { mountWan } from './wan-panel.js'
 import { mountVideo } from './video.js'
 import { imageTool } from './image.js'
 import './tools.css'
@@ -134,6 +135,7 @@ function mount(root, slug, openModel, runner, signal) {
                   ><u>Prepare Google Colab notebook ↗</u></a
                 >
               </form>
+              <div class="ft-wan"></div>
               <div class="ft-clip"></div>
               <div class="ft-local-video"></div>`
           : t
@@ -151,6 +153,7 @@ function mount(root, slug, openModel, runner, signal) {
   if (t?.models) {
     mountClip(root, signal)
     mountVideo(root, runner)
+    mountWan(root, runner, signal)
   }
   if (t && !t.models) imageTool.mount(root.querySelector('.ft-surface'), t, runner)
 }

@@ -4,6 +4,7 @@ import { falOperations, falSchema } from '../models/fal.js'
 import { resultActions, validateUpload } from '../models/attachments.js'
 import { comparisonEngine, choicesFor, isPaid } from '../sandbox/engine.js'
 import { endpointFor, samples, quickDefaults } from './generator-catalog.js'
+import { mountWan } from './wan-panel.js'
 import { mountVideo } from './video.js'
 import { mountClip } from './clip.js'
 const read = (file) =>
@@ -32,7 +33,7 @@ export function generator(root, tool, runner, openModel, signal) {
     ops = falOperations(runner)
   const engine = comparisonEngine({ runner, schema, operations: ops })
   const aspects = video ? ['16:9', '9:16', '1:1'] : ['1:1', '4:3', '3:4']
-  let inputFile,
+  let startWan, explicit = false, inputFile,
     source,
     reading = 0,
     loading = false,
@@ -130,7 +131,7 @@ export function generator(root, tool, runner, openModel, signal) {
                           <option value="browser">Browser · procedural landscape</option>
                           <option value="replicate">Replicate · FLUX.1 Schnell · paid</option>
                           <option value="imagineart">ImagineArt 1.5 · paid</option>`
-                      : nothing
+                      : html`<option value="wan">This computer · Wan 2.1</option>`
                   }
                 </select></label
               >
@@ -163,7 +164,8 @@ export function generator(root, tool, runner, openModel, signal) {
       </div>
       ${
         video
-          ? html`<div class="ft-clip"></div>
+          ? html`<div class="ft-wan"></div>
+              <div class="ft-clip"></div>
               <div class="ft-local-video"></div>`
           : nothing
       }
@@ -204,6 +206,10 @@ export function generator(root, tool, runner, openModel, signal) {
     job = $('.fg-job')
   const notice = (s) => (status.textContent = s)
   function refresh() {
+    if (!explicit && !working && runner.status?.comfy) {
+      if (video) provider.value = 'wan'
+      else if (readyName(runner.status) && !source) provider.value = 'comfyui'
+    }
     if (video && tool.needsImage) $('.fg-ratios').hidden = true
     const selected = checkpoint.value
     const models = runner.status?.models || []
@@ -217,6 +223,7 @@ export function generator(root, tool, runner, openModel, signal) {
     $('[data-estimate]').hidden = $('[data-advanced]').hidden = provider.value !== 'fal'
     if ($('.fg-model a')) $('.fg-model a').href = '#detail/' + encodeURIComponent(endpoint())
     $('.fg-doc').href = '#detail/' + encodeURIComponent(endpoint()) + '/api'
+    if (provider.value === 'wan') return notice('Wan 2.1 · Local video · 3–5 seconds')
     if (!working)
       notice(
         provider.value === 'browser'
@@ -277,7 +284,7 @@ export function generator(root, tool, runner, openModel, signal) {
     change(e.dataTransfer.files[0])
   }
   remove.onclick = () => change()
-  provider.onchange = refresh
+  provider.onchange = () => { explicit = true; refresh() }
   form.oninput = () => {
     if (!working) notice('')
   }
@@ -285,6 +292,7 @@ export function generator(root, tool, runner, openModel, signal) {
   if (video) {
     mountClip(root, signal)
     mountVideo(root, runner)
+    startWan = mountWan(root, runner, signal)
     const extra = document.createElement('details')
     extra.className = 'fg-more'
     const heading = document.createElement('summary')
@@ -315,6 +323,10 @@ export function generator(root, tool, runner, openModel, signal) {
       dest = provider.value
     if (!text) return notice('Enter a prompt first.')
     if (!source && tool.needsImage) return notice('Choose a starting image for this model.')
+    if (dest === 'wan') {
+      $('.ft-wan').scrollIntoView({ block: 'center' })
+      return startWan({ image: source, ratio: form.elements.ratio.value })
+    }
     if (source && !['fal', 'comfyui'].includes(dest))
       return notice('This engine only accepts text. Remove the reference or switch engines.')
     if (action !== 'advanced' && dest !== 'browser' && !runner.status?.providers?.includes(dest)) {

@@ -92,7 +92,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     else if (type === 'videoOutput')
       fields =
         '<video controls playsinline hidden></video><a hidden download>Download video ↓</a><span>Run to preview</span>'
-    else if (type === 'clip' || type === 'ltx')
+    else if (['clip', 'ltx', 'wan'].includes(type))
       fields =
         type === 'clip'
           ? '<small>Browser · One caption per line</small>'
@@ -118,7 +118,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     if (kind.out === 'video') {
       fields +=
         '<label>Shape<select data-shape><option>16:9</option><option>9:16</option><option>1:1</option></select></label>'
-      if (type === 'ltx' || type === 'clip')
+      if (['clip', 'ltx', 'wan'].includes(type))
         fields +=
           '<label>Seconds<select data-seconds>' +
           (type === 'clip' ? '<option>2</option>' : '') +
@@ -165,7 +165,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       })
     }
     if (kind.out === 'video') node.querySelector('[data-shape]').value = ratio
-    if (type === 'clip' || type === 'ltx') node.querySelector('[data-seconds]').value = String(seconds)
+    if (['clip', 'ltx', 'wan'].includes(type)) node.querySelector('[data-seconds]').value = String(seconds)
     if (type === 'clip') node.querySelector('[data-format]').value = format
     if (kind.out) node.querySelector('.outputs .output').dataset.medium = kind.out
     node.querySelector('button').onclick = () => editor.removeNodeId('node-' + id)
@@ -409,7 +409,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         throw Error('Choose ' + kinds[node.type].title + '.')
     }
     if (
-      work.some(({ node }) => ['localEdit', 'ltx'].includes(node.type)) &&
+      work.some(({ node }) => ['localEdit', 'ltx', 'wan'].includes(node.type)) &&
       !confirm(
         'Send the connected prompts and frames to your local ComfyUI? Input frames can stay on that computer.',
       )

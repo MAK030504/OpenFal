@@ -379,24 +379,24 @@
     font-size: 12px;
   }
 }
-:is(.ft-local-video, .ft-clip) {
+:is(.ft-local-video, .ft-clip, .ft-wan) {
   border: 1px solid #ddd;
   padding: 18px;
   border-radius: 5px;
   overflow-wrap: anywhere;
   margin-bottom: 24px;
 }
-:is(.ft-local-video, .ft-clip) summary {
+:is(.ft-local-video, .ft-clip, .ft-wan) summary {
   font-size: 18px;
   font-weight: 550;
 }
-:is(.ft-local-video, .ft-clip) p {
+:is(.ft-local-video, .ft-clip, .ft-wan) p {
   max-width: 720px;
   line-height: 1.45;
   font-size: 14px;
   margin: 12px 0;
 }
-:is(.ft-local-video, .ft-clip) fieldset {
+:is(.ft-local-video, .ft-clip, .ft-wan) fieldset {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -405,31 +405,35 @@
   border: 0;
   padding: 0;
 }
-:is(.ft-local-video, .ft-clip) label {
+:is(.ft-local-video, .ft-clip, .ft-wan) label {
   font-size: 13px;
   min-width: 0;
   max-width: 100%;
 }
-:is(.ft-local-video, .ft-clip) :is(input, select) {
+:is(.ft-local-video, .ft-clip, .ft-wan) :is(input, select) {
   display: block;
   width: 100%;
   padding: 8px 4px;
 }
-:is(.ft-local-video, .ft-clip) li {
+:is(.ft-local-video, .ft-clip, .ft-wan) li {
   font-size: 13px;
   padding: 5px 0;
 }
-:is(.ft-local-video, .ft-clip) video {
+:is(.ft-local-video, .ft-clip, .ft-wan) video {
   display: block;
   max-width: 100%;
   max-height: 480px;
   margin: 16px auto;
 }
 
-:is(.ft-local-video, .ft-clip) summary {
+:is(.ft-local-video, .ft-clip, .ft-wan) summary {
   scroll-margin-top: 98px;
   cursor: pointer;
 }
 .ft-clip [hidden] {
   display: none !important;
 }
+.ft-wan { text-align:left; background: #fafafa; scroll-margin: 90px }
+.ft-wan [role=status]:not(:empty) { margin: 14px 0; font-size:14px }
+.ft-wan button { border-radius:6px; padding: 10px 14px }
+.ft-wan progress { width:100% }

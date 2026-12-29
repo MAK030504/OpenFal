@@ -122,7 +122,7 @@ export function mountVideo(root, runner) {
   function draw() {
     render(
       html`<details>
-        <summary>Run on my GPU · LTX 2.5</summary>
+        <summary>Advanced · LTX 2.5 · Manual setup and model terms</summary>
         <p>
           Use the prompt above with local ComfyUI. Add a first frame, or both a first and last frame. PNG,
           JPEG and WebP up to 4 MiB each.

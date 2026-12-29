@@ -121,6 +121,7 @@ export function createRecorder(client, landscape) {
         .catch(() => {})
       return result
     },
+    deviceStatus: client.deviceStatus,
     localVideo: client.localVideo,
     upscale: client.upscale,
     checkComfy: client.checkComfy,

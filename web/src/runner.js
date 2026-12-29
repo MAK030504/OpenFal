@@ -126,6 +126,7 @@ export function setupRunner(onStatus) {
     },
     media: (body) => request(token, '/media', body),
     agent: (body) => request(token, '/agent', body),
+    deviceStatus: () => request(token, '/status'),
     localVideo: (body) => request(token, '/local-video', body),
     upscale: (image) => request(token, '/upscale', { image }),
     checkComfy: () => request(token, '/check-comfy', {}),

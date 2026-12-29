@@ -1,0 +1,95 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { runWan, wanModel } from '../web/src/tools/wan.js'
+import { readGraph, template, plan } from '../web/src/workflows/graph.js'
+
+const params = { prompt: 'A gull turns', ratio: '16:9', seconds: 3, seed: 123, images: [] }
+const video = 'data:video/mp4;base64,AA=='
+const offer = { canInstall: true, gb: 11.3, license: 'Apache-2.0' }
+const pause = async () => {}
+function mock(replies) {
+  const history = []
+  return {
+    history,
+    localVideo: async (input) => {
+      assert.equal(input.model, wanModel)
+      history.push(input)
+      if (!replies.length) throw Error('Unexpected operation')
+      return replies.shift()
+    },
+  }
+}
+test('a download requires an explicit choice for a recognized model and a fresh readiness check', async () => {
+  const client = mock([
+    offer,
+    { ...offer, license: 'manual' },
+    offer,
+    {},
+    { ready: true },
+    { id: 'my-clip' },
+    { state: 'completed', video },
+  ])
+  await assert.rejects(runWan(client, params), /skipped/)
+  await assert.rejects(runWan(client, params, { allowInstall: () => true }), /latest local/)
+  let done = false
+  client.deviceStatus = async () => {
+    if (done) return { installing: false }
+    done = true
+    return { installing: true, installingModel: wanModel, progress: 77 }
+  }
+  const values = []
+  const result = await runWan(client, params, {
+    allowInstall: () => true,
+    pause,
+    progress: (_, v) => values.push(v),
+  })
+  assert.equal(result, video)
+  assert.ok(values.includes(77))
+  assert.deepEqual(
+    client.history.map((x) => x.action),
+    ['inspect', 'inspect', 'inspect', 'install', 'inspect', 'submit', 'status'],
+  )
+})
+test('cancel a single running clip, resume after disconnection without duplicate submission', async () => {
+  const client = mock([
+    { ready: true },
+    { id: 'x' },
+    { state: 'pending' },
+    { state: 'cancelled' },
+    { state: 'completed', video },
+  ])
+  let stop = false
+  await runWan(client, params, {
+    stopped: () => stop,
+    pause: async () => {
+      stop = true
+    },
+  })
+  assert.deepEqual(client.history.at(-1), { model: wanModel, action: 'cancel', id: 'x' })
+  assert.equal(await runWan(client, params, { resume: 'existing' }), video)
+  assert.deepEqual(client.history.at(-1), { model: wanModel, action: 'status', id: 'existing' })
+})
+test('a delayed setup or a missing file cannot submit a clip after Stop', async () => {
+  const client = mock([{ ready: true }, offer, {}])
+  await runWan(client, params, { stopped: () => true })
+  client.deviceStatus = async () => ({ installing: false, error: 'Free some space' })
+  await assert.rejects(runWan(client, params, { allowInstall: () => true }), /Free some space/)
+  await assert.rejects(runWan(client, { ...params, images: ['data:video/mp4;base64,AA=='] }), /reference/)
+  assert.equal(
+    client.history.some((x) => x.action === 'submit'),
+    false,
+  )
+})
+test('Wan graph accepts a reference or text alone and rejects two frames or invalid duration', () => {
+  const g = template('wan')
+  assert.deepEqual(plan(readGraph(g)).find((s) => s.node.type === 'wan').frames, [2])
+  g.edges.push([2, 4, 3])
+  assert.throws(() => plan(readGraph(g)), /Incompatible/)
+  g.edges.pop()
+  g.edges.splice(2, 1)
+  g.edges.shift()
+  g.nodes.splice(0, 2)
+  assert.deepEqual(plan(readGraph(g)).find((s) => s.node.type === 'wan').frames, [])
+  g.nodes.find((n) => n.type === 'wan').seconds = 2
+  assert.throws(() => readGraph(g), /video settings/)
+})
