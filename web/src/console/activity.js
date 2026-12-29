@@ -1,3 +1,4 @@
+import { unresolved } from '../history/submissions.js'
 import { liveQuery } from 'dexie'
 import { html } from 'lit-html'
 import { fleetRows, metrics } from './fleet-metrics.js'
@@ -188,7 +189,8 @@ export async function activity(ctx) {
                   ${focus.input ? html`<button @click=${() => ctx.prefill({ ...focus.input, provider: focus.provider })}>Open in Playground</button>` : ''}
                   ${focus.external ? html`<button @click=${() => ctx.recover(focus.endpoint, focus.external)}>Recover in Queue</button>` : ''}
                   ${focus.asset ? html`<a href=${'#assets/' + focus.asset}>View asset →</a>` : ''}
-                  ${fleet ? '' : html`<button
+                  ${fleet ? '' : html`<a href=${'#requests/' + focus.id}>View full request →</a>`}
+                  ${fleet || unresolved(focus) ? '' : html`<button
                     @click=${handle(async () => {
                       if (confirm('Delete this log? Saved images are separate.')) {
                         await db.runs.delete(focus.id)

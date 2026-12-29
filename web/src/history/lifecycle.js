@@ -7,7 +7,7 @@ export function validRequest(endpoint, id) {
 }
 
 const transition =
-  /^(?:queued|running|in_queue|in_progress|completed|failed|cancelled|canceled|cancel requested|expired|unavailable|ready)$/i
+  /^(?:queued|running|accepted|unconfirmed|not submitted|in_queue|in_progress|completed|failed|cancelled|canceled|cancel requested|expired|unavailable|ready)$/i
 export function addEvent(row, next, now = Date.now()) {
   if (typeof next !== 'string' || !transition.test(next)) return
   const state = next.toLowerCase()

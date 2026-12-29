@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
-import { addEvent } from '../history/lifecycle.js'
+import { addEvent, validRequest } from '../history/lifecycle.js'
+import { admit, recoveryState, submissionKey } from '../history/submissions.js'
 
 export const db = new Dexie('openfal-console-v1')
 db.version(1).stores({
@@ -35,8 +36,9 @@ export function usage(p, rows) {
 async function record(row) {
   return db.transaction('rw', db.runs, db.policies, async () => {
     const policies = (await db.policies.toArray()).filter((p) => row.provider === p.provider)
-    if (row.billable && policies.length) {
+    if (row.billable) {
       const all = await db.runs.where('provider').equals(row.provider).toArray()
+      admit(row, all)
       for (const p of policies) {
         if (p.lock && usage(p, all) + row.estimate > p.limit)
           throw Error('Local spending lock would be exceeded. Review Spending controls.')
@@ -45,6 +47,29 @@ async function record(row) {
     await db.runs.add(row)
   })
 }
+export async function reconcileSubmission(id, external) {
+  return db.transaction('rw', db.runs, async () => {
+    const row = await db.runs.get(id)
+    if (!row) throw Error('This request has been removed.')
+    const next = recoveryState(row, external)
+    if (external) {
+      if (row.provider !== 'fal' || !validRequest(row.endpoint, external)) throw Error('Check the request ID.')
+      const linked = await db.runs.where('provider').equals(row.provider).filter(
+        (item) => item.endpoint === row.endpoint && item.external === external,
+      ).first()
+      if (linked && !linked.recovered) throw Error('That ID is already linked to another request.')
+      if (linked) {
+        row.events.push(...linked.events || [])
+        await db.runs.delete(linked.id)
+      }
+      row.external = external
+    } else if (next === 'not submitted') row.billable = false
+    delete row.error
+    addEvent(row, next)
+    await db.runs.put(row)
+  })
+}
+
 export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
   if (!/^data:image\/(?:png|webp|jpeg);base64,/.test(data)) throw Error('Use a PNG, JPEG or WebP image.')
   const id = crypto.randomUUID()
@@ -68,6 +93,7 @@ export function createRecorder(client, landscape) {
       state: 'running',
       events: [{ at, state: 'running' }],
     }
+    if (billable) row.submission = await submissionKey(provider, endpoint, input)
     if (!billable || endpoint === provider)
       row.input = {
         prompt: input.prompt,
@@ -94,15 +120,18 @@ export function createRecorder(client, landscape) {
     let result
     try {
       result = await fn()
+      if (billable && !result?.image && !validRequest(endpoint, result?.request_id || ''))
+        throw Error('Missing provider request ID.')
     } catch (e) {
       await db.runs
         .where('id')
         .equals(id)
         .modify((r) => {
-          addEvent(r, 'failed')
-          r.error = e.message
+          addEvent(r, billable ? 'unconfirmed' : 'failed')
+          r.error = billable ? 'The provider did not confirm this request. Check its history before retrying.' : e.message
         })
         .catch(() => {})
+      if (billable) throw Error(e.message + ' Check Requests before trying again. The provider may still charge for this run.')
       throw e
     }
     const patch = {
@@ -138,7 +167,7 @@ export function createRecorder(client, landscape) {
       const endpoint = 'fal-ai/flux-lora-fast-training'
       const call = () => client.media({ ...body, kind: 'train' })
       if (body.action === 'submit')
-        return job('fal', endpoint, {}, async () => {
+        return job('fal', endpoint, body, async () => {
           const { requestId } = await call()
           return { request_id: requestId }
         })

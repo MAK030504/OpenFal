@@ -1,8 +1,9 @@
 import { liveQuery } from 'dexie'
 import { html, nothing } from 'lit-html'
+import { safeLog, unresolved } from '../history/submissions.js'
 import { validRequest } from '../history/lifecycle.js'
 import { tile } from './activity.js'
-import { db, list, when, periodStart, day, usd, exportJSON } from './store.js'
+import { db, reconcileSubmission, list, when, periodStart, day, usd, exportJSON } from './store.js'
 import './requests.css'
 
 const active = ['queued', 'in_queue', 'in_progress', 'running', 'cancel requested']
@@ -76,6 +77,8 @@ export function requests(ctx) {
       <dl>
         <dt>Request ID</dt>
         <dd>${row.external || row.id}</dd>
+        <dt>Attempt</dt>
+        <dd>${row.attempt || '—'}</dd>
         <dt>Provider</dt>
         <dd>${row.provider}</dd>
         <dt>Started</dt>
@@ -92,6 +95,28 @@ export function requests(ctx) {
           : nothing
       }
       ${row.input?.usedReference ? html`<p>Attach the original reference again before running.</p>` : nothing}
+      ${unresolved(row) ? html`<div class="or-alert">
+          <strong>Check before sending again</strong>
+          <p>Look for this model and start time in your provider history. The same inputs are on hold in this browser until you check. Closing this page leaves the hold in place.</p>
+          ${row.provider === 'fal' && validRequest(row.endpoint, 'test') ? html`<form class="oc-form" @submit=${handle(async (e) => {
+            const id = e.target.elements.requestId.value.trim()
+            if (!validRequest(row.endpoint, id)) throw Error('Enter the ID from your provider history.')
+            await reconcileSubmission(row.id, id)
+            if (row.endpoint === 'fal-ai/flux-lora-fast-training') location.hash = 'training'
+            else ctx.recover(row.endpoint, id)
+          })}>
+            <label>Provider request ID<input required name="requestId" maxlength="128" /></label>
+            <button>Link existing request</button>
+          </form>` : nothing}
+          <button @click=${handle(async () => {
+            if (confirm('Did your provider accept the request without a recoverable ID? This keeps the spending reserve.'))
+              await reconcileSubmission(row.id, null)
+          })}>Accepted without a recoverable ID</button>
+          <button @click=${handle(async () => {
+            if (confirm('Did you verify the provider did not accept this request? This releases the hold without submitting anything.'))
+              await reconcileSubmission(row.id, '')
+          })}>I verified it was never accepted</button>
+        </div>` : nothing}
       ${row.state === 'failed' ? html`<p class="or-alert">This run failed. ${row.error || 'Check the model and inputs before trying again.'}</p>` : nothing}
       ${row.error && row.state !== 'failed' ? html`<p>${row.error}</p>` : nothing}
       ${expired.includes(row.state) ? html`<p class="or-alert">The result is unavailable or has expired. Look in <a href="#assets">Assets</a> for a saved copy.</p>` : nothing}
@@ -112,7 +137,9 @@ export function requests(ctx) {
       </details>
       <div class="oc-actions">
         <button @click=${() => exportJSON(row, 'openfal-request')}>Download log</button>
+        <button @click=${() => exportJSON(safeLog(row), 'openfal-request-redacted')}>Download without inputs</button>
         <button
+          ?disabled=${unresolved(row)}
           @click=${handle(async () => {
             if (
               !confirm(

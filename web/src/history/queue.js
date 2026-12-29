@@ -1,6 +1,7 @@
 import { html, render, nothing } from 'lit-html'
 import { liveQuery } from 'dexie'
 import { db, list, when, exportJSON } from '../console/store.js'
+import { unresolved } from './submissions.js'
 import { addEvent, validRequest, requestPage, queueError } from './lifecycle.js'
 import './queue.css'
 
@@ -47,6 +48,15 @@ export function mountQueue(root, { operations, output, showModel }) {
     page = 0,
     subscription,
     pending
+  const resumeKey = 'openfal.queue.auto'
+  let automatic = false
+  try { automatic = localStorage.getItem(resumeKey) === '1' } catch {}
+  const resumeWaiting = () => {
+    if (root.hidden || !automatic || pending) return
+    const waiting = requestPage(rows, active, { state: 'pending' })
+    for (const { endpoint, external } of waiting.items)
+      if (operations.ready(endpoint)) track(endpoint, external)
+  }
   const connect = (endpoint, id) => {
     if (!validRequest(endpoint, id)) {
       note.textContent = 'Check the model name and request ID.'
@@ -81,8 +91,25 @@ export function mountQueue(root, { operations, output, showModel }) {
       page,
     })
     page = current
+    const uncertain = rows.filter(unresolved)
     render(
-      html`<div class="q-heading">
+      html`${uncertain.length ? html`<section class="job">
+            <h2>Check with your provider</h2>
+            <p>These requests have no reply yet. Verify them before paying again.</p>
+            ${uncertain.map((row) => html`<p><a href=${'#requests/' + row.id}>${row.endpoint} · ${when(row.at)} →</a></p>`)}
+          </section>` : nothing}
+        <label>
+          <input type="checkbox" .checked=${automatic} @change=${(e) => {
+            automatic = e.target.checked
+            try { localStorage.setItem(resumeKey, automatic ? '1' : '0') } catch {
+              note.textContent = 'Your preference only applies to this tab.'
+            }
+            resumeWaiting()
+            show()
+          }} />
+          Resume waiting requests (up to 12 at a time) on this device when I open Queue and connect
+        </label>
+        <div class="q-heading">
           <h2>Recent requests</h2>
           <span>${count} saved</span>
         </div>
@@ -343,6 +370,10 @@ export function mountQueue(root, { operations, output, showModel }) {
     },
     connected() {
       if (!root.hidden && pending && operations.ready(pending.endpoint)) connect(pending.endpoint, pending.id)
+      if (!root.hidden && automatic) {
+        resumeWaiting()
+        show()
+      }
     },
     view(open) {
       subscription?.unsubscribe()
@@ -350,9 +381,12 @@ export function mountQueue(root, { operations, output, showModel }) {
         pending = undefined
         return
       }
+      let opening = true
       subscription = liveQuery(() => list('runs')).subscribe({
         next(value) {
           rows = value
+          if (opening) resumeWaiting()
+          opening = false
           show()
         },
         error() {
