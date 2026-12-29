@@ -1,6 +1,7 @@
 import { openModel } from '../gallery.js'
 import { take, readResult, handOff } from './bridge.js'
-import { voices, speechEngine } from './speech.js'
+import { speechEngine } from './speech.js'
+import { recordingText, speechInput } from './speech-input.js'
 import { projectPicker } from './projects.js'
 import { download } from '../console/store.js'
 import './media.css'
@@ -144,7 +145,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   }
   const loadFile = () => controls.querySelector('[type=file]').click()
   const handoff = () => {
-    if (tts) openModel(model, readSpeech())
+    if (tts) openModel(model, script.read())
     else if (getSelection) {
       let selection
       try {
@@ -164,57 +165,70 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   }
   $('[data-hosted]').onclick = (e) => {
     e.preventDefault()
-    handoff()
-  }
-  function readSpeech() {
-    return {
-      prompt: $('textarea').value,
-      voice: $('[aria-label=Voice]').value,
-      speed: $('[type=range]').valueAsNumber,
+    try {
+      handoff()
+    } catch (e) {
+      error(e)
     }
   }
+  let script
   if (tts) {
-    const accent = $('[aria-label=Accent]')
-    accent.value = lang
-    accent.onchange = () => handOff(accent.value === 'british' ? 'speech/british' : 'speech', readSpeech())
-    controls.innerHTML = `<label>Prompt<textarea rows="5" maxlength="350"></textarea></label><details><summary>Additional Settings<span></span></summary>
-  <label>Voice<select aria-label="Voice"></select></label><label>Speed <output></output><input type="range" min=".5" max="2" step=".05" value="1"></label></details>`
-    const voice = $('[aria-label=Voice]'),
-      slider = $('[type=range]')
-    for (const v of voices[lang]) voice.add(new Option(v[3].toUpperCase() + v.slice(4), v))
-    slider.oninput = () => {
-      $('output').textContent = slider.value + '×'
-    }
-    $('[data-info]').textContent = 'Kokoro 82M · First run downloads about 97 MB'
-    const reset = (data = {}) => {
-      $('textarea').value =
-        data.prompt ??
-        'The last train follows the river home. Through the window, the mountains turn from gold to blue.'
-      voice.value = voices[lang].includes(data.voice) ? data.voice : voices[lang][0]
-      slider.value = data.speed ?? 1
-      slider.oninput()
+    script = speechInput({ $, controls, accent: lang, error })
+    $('[data-info]').textContent = 'Kokoro · About 97 MB on first use. Your text stays on this device.'
+    const example = () => {
       asset?.abort()
-      getSelection = null
+      getSelection = args = null
       out.innerHTML =
-        '<audio controls preload="metadata" aria-label="Speech example" src="./examples/openfal-voice.wav"></audio><small>Example · Heart · “The kettle is singing. Let us take a break and make some tea.”</small>'
-      describe(readSpeech())
-      status('Ready')
-      $('[role=alert]').textContent = ''
+        '<audio controls preload="metadata" aria-label="Speech example" src="./examples/openfal-voice.wav"></audio><small>Recorded example · American English · Heart · “' + recordingText + '”</small>'
+      describe({ example: true, prompt: recordingText, voice: 'af_heart', speed: 1 })
     }
-    reset(input)
-    $('[data-reset]').onclick = () => reset()
+    async function recording(blob, params, signal, saved) {
+      await showAudio(blob, signal, { params, saved })
+      if (signal.aborted) return
+      const caption = document.createElement('p')
+      caption.textContent = 'Recording · ' + params.voice.slice(3) + ' · ' + params.speed + '× · “' + params.prompt + '”'
+      const save = document.createElement('button')
+      save.textContent = 'Download full speech'
+      save.onclick = () => download(blob, 'openfal-speech.wav')
+      const edit = document.createElement('button')
+      edit.textContent = 'Open selection in Audio'
+      edit.onclick = () => {
+        try {
+          handOff('audio', { blob: getSelection() })
+        } catch (e) {
+          error(e)
+        }
+      }
+      out.prepend(caption)
+      out.append(save, edit)
+    }
+    newProject = projectPicker({
+      root: controls,
+      tool: 'speech/' + lang,
+      action,
+      status,
+      snapshot: () => ({ ...script.snapshot(), params: args, recording: getSelection?.snapshot() }),
+      restore: async (saved, signal) => {
+        if (saved.recording) await recording(saved.recording.blob, saved.params, signal, saved.recording)
+        else example()
+        if (!signal.aborted) script.restore(saved)
+      },
+    })
+    example()
+    script.show(input)
+    $('[data-reset]').onclick = () => {
+      newProject()
+      example()
+      script.restore({ draft: {}, format: 'form', expanded: false })
+      preview(true)
+      status('Ready')
+    }
     run.onclick = () =>
       action(async (signal) => {
-        const params = readSpeech()
-        status('Starting the browser engine…')
+        const params = script.read()
+        status('Preparing the voice…')
         const blob = await engine.run(params, signal, status)
-        if (signal.aborted) return
-        await showAudio(blob, signal, { params })
-        if (signal.aborted) return
-        const save = document.createElement('button')
-        save.textContent = 'Download full speech'
-        save.onclick = () => download(blob, 'openfal-speech.wav')
-        out.append(save)
+        if (!signal.aborted) await recording(blob, params, signal)
       })
   } else if (!mesh) {
     controls.innerHTML =

@@ -90,3 +90,47 @@ for (const width of [390, 1440]) {
     await expect(el.getByLabel('Saved projects').locator('option')).toHaveCount(1)
   })
 }
+
+for (const width of [390, 1440]) {
+  for (const [route, voice, language] of [
+    ['speech', 'af_bella', 'american'],
+    ['speech/british', 'bm_daniel', 'british'],
+  ]) {
+    test(language + ' speech editor preserves the script, voice, view and hosted handoff at ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/#' + route)
+      const el = page.locator('.mf')
+      await expect(el.locator('textarea')).toBeVisible()
+      await checkLayout(page, width)
+      await expect(el.locator('audio')).toHaveAttribute('aria-label', 'Speech example')
+      const endpoint = '#detail/' + encodeURIComponent('fal-ai/kokoro/' + language + '-english')
+      await expect(el.locator('.mf-api')).toHaveAttribute('href', endpoint + '/api')
+      await expect(el.getByRole('link', { name: 'MCP' })).toHaveAttribute('href', endpoint + '/mcp')
+      const script = el.locator('textarea')
+      const mode = el.getByLabel('Input format')
+      await mode.selectOption('json')
+      await script.fill('{bad input}')
+      await el.locator('[data-run]').click()
+      await expect(el.locator('[role=alert]')).toContainText('JSON')
+      const draft = { prompt: 'The rain has stopped.', voice, speed: 1.12 }
+      await script.fill(JSON.stringify(draft))
+      await mode.selectOption('form')
+      await expect(script).toHaveValue(draft.prompt)
+      await el.locator('summary').click()
+      await expect(el.getByLabel('Voice')).toHaveValue(voice)
+      await expect(el.locator('[type=range]')).toHaveValue('1.12')
+      await el.getByLabel('Project name').fill('Narrator')
+      await el.locator('[data-save]').click()
+      await expect(el.locator('.mf-note')).toContainText('Saved')
+      await page.reload()
+      await el.getByLabel('Saved projects').selectOption('Narrator')
+      await el.locator('[data-open]').click()
+      await expect(el.getByLabel('Voice')).toBeVisible()
+      await expect(el.getByLabel('Voice')).toHaveValue(voice)
+      await expect(script).toHaveValue(draft.prompt)
+      await el.locator('[data-hosted]').click()
+      await page.locator('#mode').selectOption('JSON')
+      expect(JSON.parse(await page.getByLabel('Model input JSON').inputValue())).toMatchObject(draft)
+    })
+  }
+}
