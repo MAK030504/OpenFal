@@ -47,13 +47,11 @@ test('expanded frame sends only after Apply and preserves the source even on a f
     return [make('#00ff00'), make('#ff0000')]
   })
   replacement = output
-  await work
-    .getByLabel('Upload image')
-    .setInputFiles({
-      name: 'green.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(input.split(',')[1], 'base64'),
-    })
+  await work.getByLabel('Upload image').setInputFiles({
+    name: 'green.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(input.split(',')[1], 'base64'),
+  })
   await expect(work.getByRole('status')).toContainText('green.png')
   await work.getByLabel('Fill').selectOption('Generate')
   const prompt = options.getByLabel('Describe the new surroundings')
@@ -92,6 +90,43 @@ test('expanded frame sends only after Apply and preserves the source even on a f
     [700, 400, red, green, red],
     [512, 288, white, [0, 0, 0, 255], white],
   ])
+  // The painted sides must meet the photo at its original color, then fade
+  // out to the model result. Exercise both orientations and an offset photo.
+  const checkEdges = async (vertical, first) => {
+    const pixels = await work.locator('img[alt="Processed"]').evaluate(
+      async (img, { vertical, first }) => {
+        await img.decode()
+        const ctx = Object.assign(document.createElement('canvas'), {
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+        }).getContext('2d')
+        ctx.drawImage(img, 0, 0)
+        return [0, first - 25, first - 1, first, first + 399, first + 400, first + 424, 699].map(
+          (position) => [
+            ...ctx.getImageData(vertical ? 200 : position, vertical ? position : 200, 1, 1).data,
+          ],
+        )
+      },
+      { vertical, first },
+    )
+    for (const index of [0, 7]) expect(pixels[index]).toEqual(red)
+    for (const index of [3, 4]) expect(pixels[index]).toEqual(green)
+    for (const index of [2, 5]) expect(pixels[index][1]).toBeGreaterThan(250)
+    for (const index of [1, 6])
+      for (const channel of pixels[index].slice(0, 2)) {
+        expect(channel).toBeGreaterThan(110)
+        expect(channel).toBeLessThan(145)
+      }
+  }
+  await checkEdges(false, 150)
+  await work.locator('.ft-again').click()
+  await work.locator('[name=width]').fill('400')
+  await work.locator('[name=height]').fill('700')
+  await work.locator('[name=y]').fill('25')
+  await apply.click()
+  await expect(work.getByRole('status')).toContainText('Ready')
+  expect(calls).toHaveLength(2)
+  await checkEdges(true, 75)
   await work.locator('button[type=reset]').click()
   await expect(prompt).toBeHidden()
 })

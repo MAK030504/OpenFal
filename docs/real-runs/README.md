@@ -15,6 +15,16 @@ An M4 Pro with 24 GB of shared memory ran [Z-Image Turbo](https://huggingface.co
 
 Verify the saved picture with `node scripts/check-generation.mjs zimage`. With the [verified pack](../../runtime/workflows/z-image.files.json) already installed, an idle ComfyUI and Chrome, `node scripts/prove-local.mjs zimage` starts a new generation from the app and replaces this record.
 
+## Extending the teapot
+
+[Open Image Extender](https://imagine-art.github.io/OpenFal/#tools/image-extender) and upload the [square original](zimage.png). Set the output to 1152 × 768, select **Generate on my computer** under **Fill**, describe the background and press **Apply**.
+
+[![Extended teapot and the edit controls](extended.jpg)](extended.png)
+
+The [downloaded PNG](extended.png) took **51.75 seconds** from Apply to Download on the same Mac. [Prompt, sizes and hashes](extended.json) accompany the result. Z-Image Turbo filled the margins using a 512 × 336 reference and mask. OpenFal then blended the new edges at output size. The 768 × 768 center matches the original, down to each of its 589,824 pixels. Details in the extension can look softer, and straight lines such as the window frame can change direction.
+
+Run `node scripts/prove-extension.mjs` to check the hashes, dimensions, source pixels, joins and filled margins. With the local runner dependencies, built app, Chrome and a running ComfyUI with Z-Image installed, add `--capture` to generate another version from the editor and replace the saved result.
+
 ## Small browser models
 
 The sprite uses [AnticPan's sampler](https://github.com/AnticPan/mini-pixel-art/tree/b0ba29f8994082ab1af89351bcce9f2d86919269) with [MIT weights](https://huggingface.co/AnticPan/mini-pixel-art), [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) and a loader adapted from [massless](https://github.com/ChuckGPTX/massless). The browser enlarges only the preview. The PNG is the direct output of the 16-step model and palette decoder.

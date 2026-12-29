@@ -1,0 +1,14 @@
+{
+  "model": "Z-Image Turbo",
+  "license": "Apache-2.0",
+  "seconds": 51.75,
+  "prompt": "A mustard yellow teapot on a linen tablecloth, pale wall, window on the left, soft morning light.",
+  "source": "a2a6527bb53bcad564d461d7d17b20f7158bc206102da168801abe4c385081f1",
+  "sha256": "095094f05b7a40330cf3b72477da75c1568050bce99615692d4ac980630c615c",
+  "width": 1152,
+  "height": 768,
+  "modelSize": [
+    512,
+    336
+  ]
+}

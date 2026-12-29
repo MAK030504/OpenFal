@@ -77,4 +77,67 @@ export async function fillOutside(canvas, rect, options) {
   mask.fillRect(0, 0, width, height)
   mask.clearRect(...rect)
   await drawRegion(canvas, mask.canvas, options)
+  blendMargins(canvas, rect)
+}
+
+// The VAE can return a different exposure or shift objects near the mask.
+// Fade the nearest edge pixel into the generated side only. Keep the original
+// pixel grid and the far end of the newly painted margin untouched.
+function blendMargins(canvas, [x, y, w, h]) {
+  const ctx = canvas.getContext('2d')
+  const horizontal = w < canvas.width
+  const inside = horizontal ? w : h
+  const start = horizontal ? x : y
+  const outside = (horizontal ? canvas.width : canvas.height) - start - inside
+  const span = horizontal ? h : w
+  for (const [gap, direction] of [
+    [start, -1],
+    [outside, 1],
+  ]) {
+    const depth = Math.min(96, Math.floor(inside / 8), Math.floor(gap * 0.75))
+    if (depth < 2) continue
+    const edge = direction === 1 ? start + inside : start
+    const from = direction === 1 ? edge - 1 : edge
+    const to = direction === 1 ? edge : edge - depth
+    const strip = horizontal ? plane(depth, span) : plane(span, depth)
+    const { width, height } = strip.canvas
+    // Soften detail as distance grows. Stretching the edge by itself would
+    // turn texture into streaks. Mirroring it would duplicate nearby objects.
+    const edgePixels = ctx.getImageData(
+      horizontal ? from : 0,
+      horizontal ? 0 : from,
+      horizontal ? 1 : span,
+      horizontal ? span : 1,
+    ).data
+    const sums = new Uint32Array(edgePixels.length + 4)
+    // Prefix sums give each widening blur window constant cost. Weight by
+    // alpha so transparent input pixels cannot create a dark halo.
+    for (let k = 0; k < edgePixels.length; k += 4) {
+      const alpha = edgePixels[k + 3]
+      for (let c = 0; c < 3; c++) sums[k + 4 + c] = sums[k + c] + alpha * edgePixels[k + c]
+      sums[k + 7] = sums[k + 3] + alpha
+    }
+    const result = strip.createImageData(width, height)
+    for (let d = 0; d < depth; d++) {
+      const at = direction > 0 ? d : depth - 1 - d
+      const radius = Math.floor(d * 0.4)
+      for (let i = 0; i < span; i++) {
+        const a = Math.max(0, i - radius)
+        const b = Math.min(span, i + radius + 1)
+        const offset = 4 * (horizontal ? i * width + at : at * width + i)
+        const alpha = sums[b * 4 + 3] - sums[a * 4 + 3]
+        if (!alpha) continue
+        for (let c = 0; c < 3; c++) result.data[offset + c] = (sums[b * 4 + c] - sums[a * 4 + c]) / alpha
+        result.data[offset + 3] = alpha / (b - a)
+      }
+    }
+    strip.putImageData(result, 0, 0)
+    const fade = strip.createLinearGradient(0, 0, horizontal ? depth : 0, horizontal ? 0 : depth)
+    fade.addColorStop(0, direction === 1 ? 'black' : 'transparent')
+    fade.addColorStop(1, direction === 1 ? 'transparent' : 'black')
+    strip.globalCompositeOperation = 'destination-in'
+    strip.fillStyle = fade
+    strip.fillRect(0, 0, width, height)
+    ctx.drawImage(strip.canvas, horizontal ? to : 0, horizontal ? 0 : to)
+  }
 }
