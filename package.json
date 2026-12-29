@@ -12,6 +12,7 @@
     "@cfworker/json-schema": "4.2.0",
     "@dagrejs/dagre": "3.1.5",
     "@fontsource-variable/inter": "6.0.1",
+    "@google/model-viewer": "4.4.0",
     "@json-editor/json-editor": "2.17.4",
     "@mediapipe/tasks-vision": "1.5.0",
     "chart.js": "4.6.4",
@@ -29,7 +30,7 @@
     "pica": "10.0.3",
     "simple-statistics": "8.0.1",
     "simplex-noise": "4.0.3",
-    "three": "0.188.0",
+    "three": "0.183.2",
     "undo-manager": "1.1.1",
     "wavesurfer.js": "8.1.7",
     "webm-muxer": "5.1.4"
