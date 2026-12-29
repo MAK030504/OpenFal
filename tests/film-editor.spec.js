@@ -197,7 +197,11 @@ for (const action of ['Stop tracking', 'Cancel request']) {
     await page.addInitScript(origin => { window.__OPEN_STUDIO__ = { origin, token: 'test-local' } }, origin)
     await page.route('https://**', route => route.abort())
     await page.route('https://api.fal.ai/v1/models?**', route => {
-      const schema = { type: 'object', properties: { prompt: { type: 'string' } } }
+      const schema = { type: 'object', properties: {
+        prompt: { type: 'string' },
+        duration: { type: 'integer' },
+        resolution: { type: 'string' },
+      } }
       const post = { requestBody: { content: { 'application/json': { schema } } } }
       const openapi = { paths: { ['/' + endpoint]: { post } } }
       return route.fulfill({ json: { models: [{ endpoint_id: endpoint, metadata: {}, openapi }] } })

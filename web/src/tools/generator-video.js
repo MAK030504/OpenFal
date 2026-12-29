@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit-html'
 import { falCatalog } from '../models/fal.js'
 import { publicArtwork } from '../models/api-examples.js'
-import { exampleCode, brief } from './generator-guide.js'
+import { exampleCode, brief, quickStarts } from './generator-guide.js'
 import { relatedTools } from './photo-page.js'
 import { generators } from './generator-catalog.js'
 
@@ -59,58 +59,61 @@ const prompts = [
   ],
 ]
 
-const faq = [
+const videoTasks = [
   [
-    'Where should I start?',
-    'Write a description above. Start with the subject, movement and camera position. Use a supplied example if you want a draft to edit.',
+    'Direct a short camera move',
+    'Start with a subject and one action. Use the example to describe the camera movement. If the model needs a picture, attach a matching first frame.',
+    'Follow a cyclist along the river from the side. Keep the rider centered as a stone bridge passes in the background.',
   ],
   [
-    'Which option can work offline?',
-    'Open the caption editor to create a clip from lines of text and pictures. Once installed, Wan can create video on compatible hardware. A provider workflow needs a connection.',
+    'Make a clip in this browser',
+    'Open the caption editor and choose Try two captions. Add one photo per scene, set the time for each line and choose Create clip. Download the finished video.',
   ],
   [
-    'Can I animate an existing picture?',
-    'Choose a PNG, WebP or JPEG up to 4 MiB in the local panel. Check your computer to see whether the model supports a starting frame or a visual guide.',
+    'Animate a photo on this computer',
+    'Choose Check this computer in the Wan panel. If pictures are supported, attach a PNG, JPEG or WebP up to 4 MiB. Describe what should move and keep the rest still.',
+    'Keep the camera still. Let the leaves sway gently in the breeze and the shadows shift across the path.',
   ],
   [
-    'Will the output have sound?',
-    'Model and account settings determine whether a provider returns an audio track. The local Wan option makes a silent MP4. You can replace the soundtrack in the browser.',
+    'Add your own narration',
+    'Download the silent clip from Wan. In the caption editor, choose Replace a video’s soundtrack. Add the video and a WAV recording, each up to one minute, and create a new clip.',
   ],
   [
-    'How can I keep a video?',
-    'Download a copy beside the result. In the caption editor, choose Save project to keep the source files and edits together in this browser.',
+    'Keep a clip and its source files',
+    'Download the result beside the player. In the caption editor, give the project a name and choose Save project. To continue here later, select the saved name and choose Open project.',
   ],
   [
-    'Which charges apply?',
-    'A provider can charge your account for submitted work. Review the operation, size, duration and current rate before confirming a request.',
+    'Review the cost of a take',
+    html`Check the model, size and duration before confirming a paid request. Review <a href="#spending">spending controls</a> before ordering more takes.`,
   ],
   [
-    'Can I use a notebook?',
-    'Choose the Colab link to prepare a notebook with the prompt. You choose whether to open it with Google and start a session.',
+    'Move your draft into Colab',
+    'Write the shot description and use the Colab link beside the model settings. Review the notebook before starting a Google session. Check availability and any charges first.',
   ],
   [
-    'What does stopping do?',
-    'Stopping provider tracking stops updates here. Check Queue for remote work still in progress. A local cancellation is handled by the computer running the job.',
+    'Check a job after stopping updates',
+    html`Open <a href="#jobs">Queue</a> and find the request number. Stop tracking leaves the provider job running. To ask the provider to stop it, choose Cancel request and check the final status.`,
   ],
   [
-    'Can I make a vertical version?',
-    'Select a tall frame before running a supported model. Check the provider’s framing rules for image inputs. Vertical caption clips can also be exported in the browser.',
+    'Export a vertical clip',
+    'In the caption editor, choose 9:16 for the frame shape. Preview each scene to check the crop, then create and download the clip.',
   ],
   [
-    'How do I prepare motion from a still?',
-    'Use a clear, well-lit subject. Explain how it should move and which edges of the composition should stay in view.',
+    'Hold the subject in view',
+    'Choose a picture with clear space around the subject. Describe how close the camera should get, then check the edges of the final frame.',
+    'Move slowly toward the vase. Keep the top of every flower and the base of the vase in view throughout the shot.',
   ],
   [
-    'What happens to a private reference?',
-    'The destination depends on the engine. Review your files before confirming a provider request. Local processing can leave a copy on the paired computer.',
+    'Protect a private reference',
+    'Remove sensitive details before attaching a picture. Check where the job will run. A provider receives your inputs, and a local app may keep a copy on your computer.',
   ],
   [
-    'Can I compare two models?',
-    'Open Sandbox to compare compatible engines against the same brief. Check the price and reference support for each.',
+    'Compare two video models',
+    html`Open <a href="#sandbox">Sandbox</a> and give both models the same shot description. Check picture support and cost for each, then compare motion and framing.`,
   ],
   [
-    'Can I use a result in a public project?',
-    'Review the terms of your chosen model and the rights to all inputs, especially recorded voices and recognizable people.',
+    'Check a clip before sharing',
+    'Play the downloaded video with sound. Check the model terms and confirm you have permission to use the pictures, voices and recordings in the clip.',
   ],
 ]
 
@@ -329,24 +332,24 @@ function budget(tool, monthly = false) {
     ${
       monthly
         ? html` <details>
-              <summary>What should a quote include?</summary>
+              <summary>Check the quote for one clip</summary>
               <p>
-                Request a separate quote for each duration, camera setup and output size. Compare
-                like-for-like settings before planning alternatives.
+                Use Estimate cost for the selected duration and output size. Enter that quote above.
+                Get another estimate if you change the settings.
               </p>
             </details>
             <details>
-              <summary>How should I allow for retries?</summary>
+              <summary>Include extra takes in your total</summary>
               <p>
                 Include every take you expect to request. A provider may bill a completed job even when you
                 stop tracking it in this tab.
               </p>
             </details>
             <details>
-              <summary>Can I make a local draft first?</summary>
+              <summary>Preview the sequence on this computer</summary>
               <p>
-                Prepare a captioned preview in the browser or use the local Wan option above. These are
-                separate from provider billing.
+                Open the caption editor, write one line per scene and choose Create clip. Check the timing
+                in the preview before sending a paid request.
               </p>
             </details>`
         : nothing
@@ -548,18 +551,8 @@ function api(tool) {
   return exampleCode({ ...tool, endpoint: ops[0][1] }, ops)
 }
 
-export function videoAnswers(tool, count) {
-  return html`<section class="ft-faq">
-    <span>FAQ</span>
-    <h2>Questions about ${tool.name}</h2>
-    ${faq.slice(0, count).map(
-      ([q, a]) =>
-        html`<details>
-          <summary>${q}</summary>
-          <p>${a}</p>
-        </details>`,
-    )}
-  </section>`
+export function videoAnswers(tool, count, usePrompt) {
+  return quickStarts('Video projects with ' + tool.name, videoTasks.slice(0, count), usePrompt)
 }
 function moreModels() {
   return html`<section class="fg-other">
@@ -571,7 +564,7 @@ function moreModels() {
 }
 export function bottomHelp() {
   return html`<section class="fv-end">
-    <h2>Make your next video in OpenFal</h2>
+    <h2>Connect your video steps</h2>
     <a href="#workflows">Open Workflows ↗</a>
   </section>`
 }
@@ -615,9 +608,9 @@ export function videoGuide(tool, tools, usePrompt) {
           ${techniques(tool, usePrompt)}${endpoints(tool)}
           ${flux ? html`${budget(tool)}${tips('Prompting', 'Give your shot a direction', prompts)}` : nothing}
           ${exampleGrid(tool, usePrompt)}
-          ${flux ? html`${evaluateVideos(tool)}${tips('Production', 'From a picture to a finished clip', workflow)}${videoAnswers(tool, count)}` : nothing}`
+          ${flux ? html`${evaluateVideos(tool)}${tips('Production', 'From a picture to a finished clip', workflow)}${videoAnswers(tool, count, usePrompt)}` : nothing}`
     }
-    ${api(tool)} ${seed ? budget(tool, true) : nothing} ${flux ? nothing : videoAnswers(tool, count)}
+    ${api(tool)} ${seed ? budget(tool, true) : nothing} ${flux ? nothing : videoAnswers(tool, count, usePrompt)}
     ${moreModels()} ${general ? relatedTools(tool.slug, tools) : nothing} ${flux ? bottomHelp() : brief(tool)}
   </div>`
 }

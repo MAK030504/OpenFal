@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 for (const width of [390, 1440])
-  test('only start the separate program after a click at ' + width, async ({ page }) => {
+  test('only start the separate program after a click at ' + width, async ({ page, baseURL }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.route('https://**', (r) => r.abort())
     const origin = 'http://127.0.0.1:59100'
@@ -12,7 +12,7 @@ for (const width of [390, 1440])
     const calls = []
     await page.route(origin + '/**', (route) => {
       const req = route.request()
-      const headers = { 'access-control-allow-origin': 'http://127.0.0.1:4279' }
+      const headers = { 'access-control-allow-origin': new URL(baseURL).origin }
       if (req.url().endsWith('/start-comfy')) {
         calls.push(req.postDataJSON())
         authorized = req.headers().authorization === 'Bearer launch-test'

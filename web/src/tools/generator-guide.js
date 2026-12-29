@@ -3,7 +3,7 @@ import EmblaCarousel from 'embla-carousel'
 import { download } from '../console/store.js'
 import { falCatalog, falReference } from '../models/fal.js'
 import { publicArtwork } from '../models/api-examples.js'
-import { copyText } from '../models/reference-copy.js'
+import { copy, copyText } from '../models/reference-copy.js'
 import { relatedTools } from './photo-page.js'
 import { generators } from './generator-catalog.js'
 import { launchFilm, modelIdeas, promptTips, imageSpecifications } from './generator-tour.js'
@@ -225,64 +225,83 @@ const useCases = [
     'Save the image in Assets or download it for a mockup. Check the model terms before publication.',
   ],
 ]
-const faq = [
+const imageTasks = [
   [
-    'How do I make my first picture?',
-    'Try an example, choose your frame and review the selected engine. Generate opens setup if the required connection is missing.',
+    'Frame a product photo',
+    'Try the example in a square frame. Swap the cup for your product and describe its surface. Review the selected engine before you generate.',
+    'A speckled clay cup on a linen cloth. Show the curved handle in profile, with a soft shadow to the right.',
   ],
   [
-    'What changes when I add a photo?',
-    'The model link and API reference switch to the edit operation. Remove the photo to start again from text.',
+    'Change the light in a photo',
+    'Attach one photo and describe what to keep. Check the model link above the prompt to see the edit operation. Remove the image to return to text alone.',
+    'Keep the subject and camera angle. Change the light to late afternoon and add a soft golden reflection on the left.',
   ],
   [
-    'Can I try this without a key?',
-    'The browser landscape is a procedural preview. To generate with AI without a provider key, connect a compatible local model or prepare a Colab notebook.',
+    'Make a landscape without a key',
+    'Remove any reference image. Select Browser under Run with, choose a wide frame and generate. This draws a landscape in your browser using shapes and colors.',
   ],
   [
-    'Which model will run?',
-    'Check the engine below the prompt. The named model runs through fal. Local checkpoints, Replicate and ImagineArt have separate choices.',
+    'Run a model on this computer',
+    html`<a href="#compute">Check your computer</a> and connect a local image model. Return here, choose My ComfyUI checkpoint and select the installed model before generating.`,
   ],
   [
-    'Where will my picture go?',
-    'An edit can send your image to the selected service. A local job can leave a copy in the input folder on your computer. Check the prompt and the destination before confirming.',
+    'Check where your photo goes',
+    'Read the destination in Run with before confirming. A provider receives your attached image. A local edit may leave a copy in the input folder on your computer.',
   ],
   [
-    'Which references can I use?',
-    'Choose one PNG, JPEG or WebP file up to 8 MiB and 24 megapixels. Pick a model that accepts images.',
+    'Prepare a reference image',
+    'Choose a PNG, JPEG or WebP up to 8 MiB and 24 megapixels. Crop out private details and leave room around the area you want to change.',
   ],
   [
-    'Can I change the aspect ratio?',
-    'Square is 1 to 1. Wide and tall are 4 to 3 and 3 to 4. Available sizes depend on the endpoint and the selected engine.',
+    'Leave space for a title',
+    'Choose the tall 3:4 frame for a cover. Check the output size supported by your model before running the example.',
+    'A small white fishing boat sits near the bottom of the frame. Leave the upper half clear, with a pale sky above the horizon.',
   ],
   [
-    'How do I check a provider price?',
-    'With fal selected, choose Estimate cost. Asking for an estimate shares the inputs after confirmation. Generating requires a separate confirmation.',
+    'Get an estimate before a run',
+    'Select fal and choose Estimate cost. Confirm only if you want to send the inputs for a quote. Generating the picture requires a separate confirmation.',
   ],
   [
-    'Where do I find advanced settings?',
-    'Choose Review in Playground to transfer your draft and check the fields the selected provider operation supports.',
+    'Adjust model settings',
+    'Select fal, then choose Review in Playground. Check the available controls for that model and change one setting before running your draft.',
   ],
   [
-    'How can I compare models?',
-    'Open Sandbox to compare engines using the same brief and compatible inputs. Check each provider and price separately.',
+    'Compare two image models',
+    html`Take the same description and reference into <a href="#sandbox">Sandbox</a>. Choose compatible models and check each cost before comparing the results.`,
   ],
   [
-    'What if generation is interrupted?',
-    'If the provider already returned a request ID, check Queue before submitting again. Stopping tracking can leave a remote job running.',
+    'Recover an interrupted image',
+    html`Find the request number in <a href="#jobs">Queue</a> before trying again. Stopping updates in this tab can leave the provider job running.`,
   ],
   [
-    'How can I keep my result?',
-    'Save to Assets in this browser or download the file before navigating away. Keep a separate copy of anything important.',
+    'Keep the original and an edit',
+    'Choose Download to keep the first picture on your device. Use Edit to adjust a copy, or Save to Assets to keep the picture in this browser.',
   ],
   [
-    'Can I reuse a picture in a video?',
-    'Download it, then choose a video tool that accepts a starting image. Add a short description of the camera movement.',
+    'Use a picture as a first frame',
+    html`Download the picture and open the <a href="#tools/ai-video-generator">video tool</a>. Choose a model that accepts a starting image and describe one movement.`,
   ],
   [
-    'Can I publish my output?',
-    'Review the terms of the model you actually used and check the rights to your reference material before sharing your work.',
+    'Prepare a picture for sharing',
+    'Review the image at full size. Check the terms for the model you used and confirm you have permission to share the reference material.',
   ],
 ]
+
+export function quickStarts(title, tasks, usePrompt) {
+  return html`<section class="ft-faq">
+    <span>Quick starts</span>
+    <h2>${title}</h2>
+    ${tasks.map(([task, steps, draft]) => html`<details>
+      <summary>${task}</summary>
+      <p>${steps}</p>
+      ${draft ? html`<blockquote>${draft}</blockquote>
+        ${usePrompt ? html`<button type="button" @click=${e => {
+          const note = e.currentTarget.nextElementSibling
+          note.textContent = usePrompt(draft) === false ? 'Finish your current request before loading this draft.' : ''
+        }}>Load this draft ↑</button><small role="status"></small>` : copy(draft, 'Copy this draft')}` : nothing}
+    </details>`)}
+  </section>`
+}
 
 const models = falCatalog()
   .initial.filter(({ category }) => category === 'text-to-image')
@@ -545,7 +564,7 @@ export function brief(tool) {
 export function imageGuide(tool, tools, usePrompt) {
   const main = tool.slug === 'ai-image-generator'
   const mini = tool.slug === 'minimax-h3-image'
-  const questions = main ? faq : faq.slice(0, tool.slug === 'mai-image-2.7' ? 11 : 13)
+  const tasks = main ? imageTasks : imageTasks.slice(0, tool.slug === 'mai-image-2.7' ? 11 : 13)
   return html`${main ? nothing : launchFilm(tool)}
     <div class="ft-directory ft-photo-guide fg-guide">
       ${
@@ -594,17 +613,7 @@ export function imageGuide(tool, tools, usePrompt) {
           : nothing
       }
       ${mini ? promptTips(tool) : nothing} ${exampleCode(tool)} ${mini ? nothing : endpoints(tool)}
-      <section class="ft-faq">
-        <span>FAQ</span>
-        <h2>${main ? 'Image questions' : 'A quick guide to ' + tool.name}</h2>
-        ${questions.map(
-          ([label, body]) =>
-            html`<details>
-              <summary>${label}</summary>
-              <p>${body}</p>
-            </details>`,
-        )}
-      </section>
+      ${quickStarts(main ? 'Image projects' : 'A quick guide to ' + tool.name, tasks, usePrompt)}
       <section class="fg-other">
         <h2>Try another model</h2>
         <div>

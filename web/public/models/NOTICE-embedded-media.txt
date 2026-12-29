@@ -1,0 +1,45 @@
+OpenFal browser speech, subtitles, depth and video export
+
+The speech worker adapts ImagineArt's OpenHiggsfield English pronunciation,
+phoneme mapping and waveform code (Apache-2.0). OpenFal uses a shared loader,
+checks file digests, splits slow phrases, retries silent lines and levels WAVs.
+https://github.com/imagine-art/OpenHiggsfield/tree/e1de9131d6116acb90815b95b4df6691a3997e11/browser-studio/packages/on-device/src/voice
+The adapted massless loader is by Chuck Crawley (MIT).
+https://github.com/ChuckGPTX/massless
+
+The English token table comes from tokenizer.json for Kokoro-82M v1.0 by
+hexgrad and ONNX Community (Apache-2.0). The 28 English voice files and
+quantized ONNX model use the same revision.
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+OpenFal's example recording examples/openfal-voice.wav was synthesized with
+Kokoro's af_heart voice. The English word list is CMUdict by Carnegie Mellon
+University, used under its BSD-style licence.
+https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690
+
+The photo relief tool uses Depth Anything V2 Small (Apache-2.0), converted
+by ONNX Community. OpenFal adapted the image preprocessing for a web worker.
+https://huggingface.co/onnx-community/depth-anything-v2-small/tree/4472b7362082ad9968fee890ca0f1e5aca36b93d
+
+See ../third-party-notices.txt for the Apache-2.0, massless and CMUdict terms.
+The speech, dictionary and depth files are retrieved on use. The small bundled
+Super Resolution 10 model from ONNX is unchanged (Apache-2.0, LICENSE-ONNX.txt).
+https://github.com/onnx/models/tree/4c46cd00fbdb7cd30b6c1c17ab54f2e1f4f7b177/validated/vision/super_resolution/sub_pixel_cnn_2016
+
+ONNX Runtime Web 1.31.1, Microsoft (MIT, LICENSE-ONNX-Runtime.txt)
+The browser workers use ort-wasm-simd-threaded.mjs and ort-wasm-simd-threaded.wasm.
+See NOTICE-ONNX-Runtime.txt for upstream third-party notices, including Eigen
+under the Mozilla Public License 2.0. The following links provide the source
+for the runtime, its pinned Eigen headers and Microsoft's build patches.
+https://github.com/microsoft/onnxruntime/tree/6af1a932e2286d5c58166085d24c68783033edee
+https://github.com/eigen-mirror/eigen/tree/1d8b82b0740839c0de7f1242a3585e3390ff5f33
+https://github.com/microsoft/onnxruntime/tree/6af1a932e2286d5c58166085d24c68783033edee/cmake/patches/eigen
+
+The subtitle compiler adapts node-webvtt by OZ Inc. to ES modules and rounds
+millisecond timestamps (MIT, ../LICENSE-node-webvtt.txt).
+https://github.com/osk/node-webvtt/tree/af2dbb541ae29f9ccada05db9b9250111cb4848c
+
+The browser encoder and frame reader adapt ImagineArt's OpenKrea tools
+(Apache-2.0) for OpenFal's selected audio and caption tracks.
+https://github.com/imagine-art/OpenKrea/tree/61b41a0685b972140d1086556b270733b86c2d08/src/tools
+MP4 and WebM output use Vanilagy's muxers (MIT).
+See ../LICENSE-mp4-muxer.txt and ../LICENSE-webm-muxer.txt.

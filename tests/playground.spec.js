@@ -5,9 +5,10 @@ const fakeImage =
 const host = 'http://127.0.0.1:8789'
 const fakeToken = 'temporary-test-pairing-token'
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, baseURL }) => {
+  const origin = new URL(baseURL).origin
   await page.route('**/*', (route) => {
-    if (route.request().url().startsWith('http://127.0.0.1:4279/')) return route.continue()
+    if (route.request().url().startsWith(origin + '/')) return route.continue()
     return route.abort()
   })
 })

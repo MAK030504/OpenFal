@@ -123,8 +123,8 @@ export const samples = {
     'Portrait of a ceramic artist by a bright workshop window, natural texture, soft reflected light.',
   Interior: 'Quiet reading room with an oak shelf, linen curtains, a low blue chair and afternoon light.',
 }
-export function endpointFor(tool, reference) {
-  return reference || tool.needsImage ? tool.reference : tool.endpoint
+export function endpointFor(tool, reference, textOnly = false) {
+  return reference || (tool.needsImage && !textOnly) ? tool.reference : tool.endpoint
 }
 // Restrict the quick controls to fields the live operation declares. Keep custom options in Playground.
 export function quickDefaults(tool, schema, ratio) {
