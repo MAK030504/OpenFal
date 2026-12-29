@@ -9,6 +9,7 @@ import { shortcuts, collections } from './models/collections.js'
 import { attachField, resultActions, validateUpload } from './models/attachments.js'
 import { mountQueue } from './history/queue.js'
 import { createDirectory, favorite } from './models/directory.js'
+import { usageKind, usageNote } from './models/listing.js'
 import { createModelModules } from './models/index.js'
 import { fieldSpec, parseField, compatibleFields, validateInput } from './models/schema.js'
 import { copyText } from './models/reference-copy.js'
@@ -201,7 +202,7 @@ export function renderCatalog(query, reset = false, entries) {
       cover.alt = ''
       if (isArtwork(img)) cover.src = img
       cover.onerror = () => (cover.style.visibility = 'hidden')
-      tile.append(cover, text('small', type + ' · ' + (kind === 'unspecified' ? 'Unclassified' : kind || catalog.name)), text('strong', title), text('span', id))
+      tile.append(cover, text('small', type + ' · ' + (kind ? usageKind({ kind }) : catalog.name)), text('strong', title), text('span', id))
       $('#public').append(tile)
     }
   $('#catalogMsg').textContent = $('#public').childElementCount + ' hosted endpoints shown'
@@ -266,6 +267,8 @@ export async function detail(encoded, tab) {
     const info = reference.describe(id)
     const indexed = allModels.find((r) => r.id === id)
     const kind = model.kind || indexed?.kind
+    const usage = usageKind({ kind })
+    const note = usageNote({ kind })
     const variants = catalog.variants(id, allModels.length ? allModels : Array.from(models.values()))
     const draft = retained?.id === id ? compatibleFields(schema, retained.data) : drafts.get(id) || {}
     if (retained?.id === id) rememberDraft(id, draft)
@@ -295,11 +298,10 @@ export async function detail(encoded, tab) {
     $('#schema').after(save)
     $('#detail p').textContent = model.description || ''
     $('#detail small').textContent =
-      (kind === 'training' ? 'Training' : kind === 'inference' ? 'Inference' : 'Unclassified') +
-      ' · ' +
-      (model.license || indexed?.license || 'License unspecified')
+      usage + ' · ' + (model.license || indexed?.license || 'License unspecified')
     const meta = $('#detail > small')
     meta.className = 'pg-license'
+    meta.title = note
     $('#schema').before(meta)
     const tabs = $('#detail .tabs')
     for (const name of ['Playground', 'API', 'Examples', 'MCP']) {
@@ -327,7 +329,7 @@ export async function detail(encoded, tab) {
       }
     }
     tabs.append(queueLink)
-    if ((!kind || kind === 'inference') && Object.hasOwn(modes, model.category)) tabs.append(sandbox)
+    if (kind === 'inference' && Object.hasOwn(modes, model.category)) tabs.append(sandbox)
     let localTool
     const addMedia = (control) => {
       localTool = control
@@ -351,7 +353,7 @@ export async function detail(encoded, tab) {
       )
     }
     const body = $('#remoteBody')
-    if (kind === 'unspecified') {
+    if (usage === 'Unclassified') {
       body.before(text('div', 'Unclassified model. Check the provider’s supported operations and fees before sending any files. Sandbox comparison is unavailable.', 'field-status'))
     }
     if (model.bundled) {
@@ -402,7 +404,7 @@ export async function detail(encoded, tab) {
       '<div class="line"><h2>Input</h2><select id="mode"><option>Form</option><option>JSON</option></select></div><div id="fields"><details><summary>Additional Settings <span>More ⌄</span></summary></details></div><textarea hidden rows="15" aria-label="Model input JSON"></textarea><div class="actions"><button type="reset">Reset</button><button class="primary">Run</button></div><small></small><p role="alert" hidden></p>'
     form.querySelector('.primary').textContent = runLabel(id)
     form.querySelector('small').textContent =
-      'Runs on ' + operations.name + ' using your provider key. Provider fees apply.'
+      [note, 'Runs on ' + operations.name + ' using your provider key. Provider fees apply.'].filter(Boolean).join(' ')
     for (const language of reference.languages)
       form.querySelector('#mode').add(new Option(language, language))
     const right = text('div', '', 'remoteResult')
@@ -670,6 +672,7 @@ export async function detail(encoded, tab) {
         const direct = delivery.value === 'direct'
         if (
           !confirm(
+            (note ? note + '\n\n' : '') +
             (direct ? 'Direct requests cannot be resumed. ' : '') +
             'Upload any attached files and send this request to ' +
               id +

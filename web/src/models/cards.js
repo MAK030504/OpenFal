@@ -1,3 +1,4 @@
+import { usageKind, usageNote } from './listing.js'
 import { html, nothing } from 'lit-html'
 import { createElement, Copy, Check, Image, Volume2, Box, Video, Text, Flame, ChevronRight } from 'lucide'
 import { directoryFooter } from '../directory-footer.js'
@@ -75,12 +76,11 @@ export function copyButton(id) {
 export function modelCard(row, buttons = nothing) {
   const [provider, ...path] = row.id.split('/')
   const archive = row.kind === 'archive'
+  const kind = usageKind(row)
   const desc = archive
     ? 'Check the provider listing before you plan to use it.'
-    : row.kind === 'unspecified'
-      ? 'Unclassified. Check support with the provider before running.'
-      : captions[row.category] || 'Review the inputs, output and examples for this model.'
-  return html`<article class="catalog-card">
+    : captions[row.category] || 'Review the inputs, output and examples for this model.'
+  return html`<article class="catalog-card" data-type=${row.kind || 'unspecified'}>
     <a
       class="modelcard"
       href=${archive ? 'https://fal.ai/models/' + row.id : route(row.id)}
@@ -92,7 +92,11 @@ export function modelCard(row, buttons = nothing) {
       <strong
         ><em>${provider}/</em>${path.join('/')}</strong
       >
-      <span class="card-description">${row.kind === 'unspecified' ? desc : row.title + '. ' + desc}</span>
+      <span class="card-description"
+        >${row.kind !== 'inference'
+          ? html`<b class="listing-kind" title=${usageNote(row)}>${kind}</b> `
+          : nothing}${kind === 'Unclassified' ? 'Check support with the provider before running.' : row.title + '. ' + desc}</span
+      >
       <span class="card-tags">${(row.tags || []).slice(0, 3).map((t) => html`<span>${t}</span>`)}</span>
       <small class="card-task" data-task=${row.category}
         >${symbol(taskIcon(row.category))}${row.category}${symbol(ChevronRight)}</small

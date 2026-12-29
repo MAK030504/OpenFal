@@ -585,3 +585,18 @@
     grid-column: 1 / -1;
   }
 }
+.listing-kind {
+  color: #624103;
+  background: #fff1c8;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 550;
+}
+[data-type="archive"] .listing-kind {
+  color: #45444b;
+  background: #efedf4;
+}
+.listing-note {
+  line-height: 1.45;
+  font-size: 13px;
+}

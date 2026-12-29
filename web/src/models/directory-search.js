@@ -1,20 +1,5 @@
-const aliases = {
-  fal: 'fal-ai',
-  ltx: 'ltx',
-  'topaz-labs': 'topaz',
-  'black-forest-labs': 'blackforestlabs',
-  'bria-ai': 'bria',
-  'luma-ai': 'luma',
-}
-export function byLab(id, slug) {
-  const name = Object.hasOwn(aliases, slug) ? aliases[slug] : slug
-  return (
-    id.startsWith(name + '/') ||
-    id.startsWith('fal-ai/' + name + '/') ||
-    id.startsWith('fal-ai/' + name + '-') ||
-    (slug === 'ltx' && id.startsWith('lightricks/ltx'))
-  )
-}
+import { byLab } from './catalog-rows.js'
+export { byLab }
 // Shelves lead to editable searches in the main directory.
 export const searches = {
   'new-and-noteworthy': 'sort=Newest',

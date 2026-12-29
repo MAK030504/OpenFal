@@ -1,4 +1,5 @@
 import { queryRows, searches } from './directory-search.js'
+import { usageKind, usageNote } from './listing.js'
 import { modes } from '../sandbox/engine.js'
 import { labs, sections, shortcuts, archivedRows, collectionRows } from './collections.js'
 import { html, render, nothing } from 'lit-html'
@@ -211,7 +212,7 @@ export function createDirectory(catalog, schema) {
           <summary>More filters</summary>
           ${filter('All categories', 'category', ['', ...filters.category])}
           ${filter('All licenses', 'license', ['', ...filters.license])}
-          ${filter('All types', 'kind', ['', ...filters.kind], (kind) => kind === 'unspecified' ? 'Unclassified' : kind)}
+          ${filter('All types', 'kind', ['', ...filters.kind], (kind) => usageKind({ kind }))}
         </details>
         <div class="filter-actions">
           <button @click=${resetFilters}>Reset</button
@@ -311,7 +312,7 @@ export function createDirectory(catalog, schema) {
       const activeFilters = Object.keys(filters).concat('saved', 'archived').filter((k) => state[k])
       const labels = {
         saved: 'Favorites only', archived: 'Include archived', team: providers.get(state.team),
-        shelf: group?.label, kind: state.kind === 'unspecified' ? 'Unclassified' : state.kind,
+        shelf: group?.label, kind: usageKind(state),
       }
       const results = html`
         ${activeFilters.length ? html`<div class="directory-context">
@@ -377,7 +378,8 @@ export function createDirectory(catalog, schema) {
               html`<section>
                 <h3>${r.title}</h3>
                 <code>${r.id}</code>
-                <p>${r.category} · ${r.kind === 'unspecified' ? 'Unclassified' : r.kind} · ${r.license}</p>
+                <p>${r.category} · ${usageKind(r)} · ${r.license}</p>
+                ${usageNote(r) ? html`<p class="listing-note">${usageNote(r)}</p>` : nothing}
                 <div class="compare-schema" role="status"></div>
                 <a class="button black" @click=${() => dialog.close()} href=${route(r.id)}>Playground ↗</a>
               </section>`,
