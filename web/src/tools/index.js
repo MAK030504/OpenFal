@@ -1,4 +1,5 @@
 import { photoPage } from './photo-page.js'
+import { handOff } from '../media/bridge.js'
 import { html, render, nothing } from 'lit-html'
 import { imageTool } from './image.js'
 import './tools.css'
@@ -125,5 +126,27 @@ function mount(root, slug, openModel, runner, signal) {
     </div>`,
     root,
   )
-  if (photo) editor = imageTool.mount(root.querySelector('.ft-surface'), t, runner, signal)
+  if (photo) {
+    const host = root.querySelector('.ft-surface')
+    editor = imageTool.mount(host, t, runner, signal)
+    const form = host.querySelector('.ft-work form')
+    const actions = document.createElement('small')
+    const enhance = slug === 'image-upscaler'
+    const route = enhance ? 'imagineart/enhance' : 'imagineart/edit'
+    render(html`<a href=${'#' + route} @click=${event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      if (form.querySelector('.ft-go').disabled) {
+        form.querySelector('[role=status]').textContent = 'Wait for your picture to finish loading or processing first.'
+        return
+      }
+      const result = form.querySelector('a[download]')
+      const image = result.hidden ? host.querySelector('.ft-photo img').src : result.href
+      handOff(route, {
+        image: image.startsWith('data:image/') ? image : undefined,
+        prompt: form.elements.fill?.value === 'Generate' ? form.elements.prompt.value : undefined,
+      })
+    }}>ImagineArt · ${enhance ? 'Enhance' : 'Edit'} with a key ↗</a> · <a href="#rates">Compare rates</a>`, actions)
+    form.append(actions)
+  }
 }

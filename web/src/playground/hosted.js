@@ -174,6 +174,8 @@ export function hostedControls(root, runner, resume, update) {
     },
     reset(image) { if (provider) replaceImage(image) },
     async run({ provider: chosen, prompt, image }, recovery, show) {
+      if (chosen === 'imagineart')
+        throw Error('Open ImagineArt to review the model and price or check a previous request.')
       const base = { provider: chosen, edit: recovery ? !!recovery.edit : !!image }
       const connection = runner.status
       let requestId = recovery?.id, stop = false, cancel = false, cancelling = false
@@ -182,13 +184,11 @@ export function hostedControls(root, runner, resume, update) {
         progress.hidden = false
         render(html`<small>${chosen} · ${requestId}</small>
           <button type="button" @click=${() => { stop = true }}>Stop checks</button>
-          ${chosen !== 'imagineart'
-            ? html`<button type="button" ?disabled=${cancelling} @click=${() => {
+          <button type="button" ?disabled=${cancelling} @click=${() => {
               if (!confirm('Ask the provider to cancel? Work already started may still incur charges.')) return
               cancel = cancelling = true
               controls()
-            }}>${cancelling ? 'Cancellation requested' : 'Cancel request'}</button>`
-            : html`<small>Stopping checks leaves generation running on ImagineArt.</small>`}`, progress)
+            }}>${cancelling ? 'Cancellation requested' : 'Cancel request'}</button>`, progress)
       }
       try {
         if (!requestId) {
@@ -203,7 +203,6 @@ export function hostedControls(root, runner, resume, update) {
             ' for ' + price.model + '?\n' + price.rate +
             (price.listed ? ' · published rate, Dec 2026' : '') +
             '. The connected provider account will be billed.' +
-            (chosen === 'imagineart' ? '\nYou can stop checks, but ImagineArt keeps running the job.' : '') +
             (image ? '\nAnyone with the uploaded image link may be able to view it.' : '')))
             throw new DOMException('Cancelled', 'AbortError')
           show(image ? 'Uploading and submitting…' : 'Submitting…')

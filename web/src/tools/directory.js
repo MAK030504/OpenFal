@@ -86,6 +86,7 @@ export function directory(root, tools) {
             keys in the paired runner.
           </p>
           <div class="ft-links">
+            <a href="#imagineart/image">ImagineArt · Official</a><a href="#rates">Compare rates</a>
             <a href="#models">View the catalog</a><a href="#keys">Manage API keys</a>
           </div>
         </div>

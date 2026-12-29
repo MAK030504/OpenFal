@@ -6,7 +6,13 @@ import { html, render, nothing } from 'lit-html'
 import { sections, labs, collectionRows } from './catalog-rows.js'
 export { sections, labs, collectionRows, byLab, archivedRows } from './catalog-rows.js'
 export const shortcuts = () =>
-  html`Try
+  html`<a href="#imagineart/image">ImagineArt · Official</a>
+    <a href="#rates">Compare rates</a>
+    <a href="#imagineart/edit">Edit an image</a>
+    <a href="#imagineart/video">Make a video</a>
+    <a href="#imagineart/avatar">Talking avatar</a>
+    <a href="#imagineart/enhance">Enhance an image</a>
+    <a href="#imagineart/upscale">Upscale a video</a>
     <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Animate a photo</a>
     <a href="#detail/minimax%2Fh3-max%2Ftext-to-video">${symbol(Video)}H3 Max</a>
     <a href="#models/capability=3D">${symbol(Box)}Make a 3D object</a>

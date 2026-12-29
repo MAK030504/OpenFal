@@ -2,6 +2,7 @@ import { rate } from './rate.js'
 import { isArtwork } from './art.js'
 import { html, render, nothing } from 'lit-html'
 import { validPrice } from '../sandbox/engine.js'
+import { handOff } from '../media/bridge.js'
 import './playground.css'
 
 const route = (id) => '#detail/' + encodeURIComponent(id)
@@ -28,6 +29,27 @@ function fieldsOf(schema) {
 }
 export function addOverview({ endpoint, model, all, right, fields, draft, open }) {
   const same = all.find((m) => m.id === endpoint)
+  const task = model.category || same?.category
+  const official = /avatar|talking-head|lip-sync/i.test(endpoint) ? 'avatar'
+    : /upscal|enhanc/i.test(endpoint) ? (/video/i.test(task || endpoint) ? 'upscale' : 'enhance')
+    : { 'text-to-image': 'image', 'image-to-image': 'edit', 'text-to-video': 'video',
+        'image-to-video': 'video', 'video-to-video': 'video' }[task]
+  if (official) {
+    const link = document.createElement('a')
+    link.href = '#imagineart/' + official
+    link.textContent = 'ImagineArt · Official ↗'
+    link.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+      const input = draft()
+      const picture = input?.image_url || input?.image_urls?.[0] || input?.reference_image_urls?.[0]
+      event.preventDefault()
+      handOff('imagineart/' + official, {
+        prompt: input?.prompt, aspect_ratio: input?.aspect_ratio,
+        image: /^data:image\/(png|webp|jpeg);base64,/.test(picture) ? picture : undefined,
+      })
+    }
+    right.parentElement.querySelector('.pg-price')?.before(link)
+  }
   const similar = all
     .filter((m) => m.category === model.category && m.id !== endpoint && m.kind !== 'training')
     .slice(0, 6)
@@ -92,7 +114,8 @@ export function addEstimate({ runner, endpoint, form, getInput }) {
     version = 0
   const update = () =>
     render(
-      html`<span aria-live="polite">${message || rate(endpoint) || 'Provider fees apply.'}</span>
+      html`<a href="#rates">Compare rates</a>
+        <span aria-live="polite">${message || rate(endpoint) || 'Provider fees apply.'}</span>
         <button type="button" ?disabled=${pending} @click=${quote}>
           ${pending ? 'Checking…' : 'Estimate cost'}
         </button>`,
