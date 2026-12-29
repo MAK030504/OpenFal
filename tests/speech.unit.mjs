@@ -61,3 +61,16 @@ test('invalid or silent waveforms cannot pass and phrase retry is bounded', asyn
   assert.equal(parts.length, 2)
   assert.equal(parts[0].length, 2)
 })
+
+test('English speech validates every voice at both speed boundaries and keeps slow phrases short', async () => {
+  const { validateSpeech } = await import('../web/src/media/speech.js')
+  for (const voice of Object.values(voices).flat()) {
+    const input = { voice, prompt: 'Hello.' }
+    for (const speed of [0.1, 1, 5]) validateSpeech({ ...input, speed })
+    for (const speed of [0, 0.099, 5.1, '1', NaN]) assert.throws(() => validateSpeech({ ...input, speed }))
+  }
+  const words = readDictionary('hello HH AH0 L OW1')
+  const phrases = sentences('hello '.repeat(40), words, 0.1)
+  assert(phrases.every((phrase) => phrase.length <= 40))
+  assert.equal(phrases.join(' '), sentences('hello '.repeat(40), words, 1).join(' '))
+})

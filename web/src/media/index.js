@@ -1,14 +1,16 @@
 import { openModel } from '../gallery.js'
 import { take, readResult, handOff } from './bridge.js'
-import { voices, speechEngine } from './speech.js'
+import { voices, speechEngine, speechLimits } from './speech.js'
 import { download } from '../console/store.js'
+import { projectShelf } from './projects.js'
+import { editHistory } from './history.js'
 import './media.css'
 export function mountMedia(host, route, id, runner, overrides = {}) {
   const lang = id === 'british' ? 'british' : 'american'
   const input = take(id ? route + '/' + id : route)
   const tts = route === 'speech',
     mesh = route === 'mesh'
-  const model = tts ? 'fal-ai/kokoro/' + lang + '-english' : mesh ? 'fal-ai/trellis' : 'fal-ai/whisper'
+  const model = tts ? 'fal-ai/kokoro/' + lang + '-english' : mesh ? 'fal-ai/trellis' : 'fal-ai/wizper'
   const modelLink = '#detail/' + encodeURIComponent(model)
   const engine = overrides.speech || speechEngine()
   if (engine.contract !== 1 || !engine.version) throw Error('Incompatible speech engine')
@@ -31,7 +33,8 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   host.innerHTML = `<div class="mf"><div class="mf-title"><a href="#models">Models</a><span>/</span><b>${tts ? 'kokoro' : mesh ? '3D' : 'Audio'}</b><span>/</span>
  ${tts ? '<select aria-label="Accent"><option value="american">american-english</option><option value="british">british-english</option></select>' : '<b>' + (mesh ? 'viewer' : 'editor') + '</b>'}
  <small>Browser</small><a class="mf-api" href="${modelLink}/api">Schema ↗</a></div>
- <nav aria-label="Media playground"><a href="#speech" ${tts ? 'aria-current="page"' : ''}>Speech</a><a href="#audio" ${!mesh && !tts ? 'aria-current="page"' : ''}>Audio</a><a href="#mesh" ${mesh ? 'aria-current="page"' : ''}>3D</a><a href="${modelLink}" data-hosted>Hosted Playground ↗</a></nav>
+ <nav aria-label="Media playground"><a href="#speech" ${tts ? 'aria-current="page"' : ''}>Speech</a><a href="#audio" ${!mesh && !tts ? 'aria-current="page"' : ''}>Audio</a><a href="#mesh" ${mesh ? 'aria-current="page"' : ''}>3D</a><a href="${modelLink}" data-hosted>Hosted Playground · paid key ↗</a></nav>
+ <p class="mf-intro">${tts ? 'Make a voice recording from English text.' : mesh ? 'Inspect a 3D object or give a flat picture depth.' : 'Trim a recording and export your selection.'}</p>
  <div class="mf-grid"><section class="mf-input"><header><strong>Input</strong><span>On device</span></header>
  <div data-form></div>
  <footer><small data-info></small><div class="mf-bars"><button data-reset>Reset</button><button class="mf-primary" data-run>${tts ? 'Run' : mesh ? 'Open file' : 'Open audio'}</button><button data-stop hidden>Stop</button></div><p role="alert"></p></footer></section>
@@ -93,7 +96,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     busy(false)
     status('Stopped.')
   }
-  async function showAudio(blob, signal) {
+  async function showAudio(blob, signal, state) {
     if (signal.aborted) return
     if (!blob.size || blob.size > 64 * 1024 * 1024) throw Error('Choose a nonempty file up to 64 MiB.')
     const mod = overrides.audio || (await import('./audio.js')).audioEditor
@@ -111,7 +114,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     )
     out.append(stage)
     try {
-      const selection = await mod.mount(stage, blob, next.signal)
+      const selection = await mod.mount(stage, blob, next.signal, state)
       if (next.signal.aborted) return
       asset?.abort()
       asset = next
@@ -141,6 +144,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       reader.onload = () => {
         if (!closed) openModel(model, { audio_url: reader.result })
       }
+      reader.onerror = () => error(Error('Cannot read this recording. Choose a shorter clip.'))
       reader.readAsDataURL(selection)
     } else openModel(model, {})
   }
@@ -159,22 +163,47 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     const accent = $('[aria-label=Accent]')
     accent.value = lang
     accent.onchange = () => handOff(accent.value === 'british' ? 'speech/british' : 'speech', readSpeech())
-    controls.innerHTML = `<label>Prompt<textarea rows="5" maxlength="350"></textarea></label><details><summary>Additional Settings<span></span></summary>
-  <label>Voice<select aria-label="Voice"></select></label><label>Speed <output></output><input type="range" min=".5" max="2" step=".05" value="1"></label></details>`
+    const { minSpeed, maxSpeed, characters } = speechLimits
+    controls.innerHTML = `<label>Prompt<textarea rows="5" aria-describedby="speech-count"></textarea></label>
+  <small id="speech-count"></small><details><summary>Additional Settings<span></span></summary>
+  <label>Voice<select aria-label="Voice"></select></label>
+  <label>Speed <output></output><input type="range" aria-label="Speed" min="${minSpeed}" max="${maxSpeed}" step="any" value="1"></label>
+  <div class="mf-bars">${[0.75, 1, 1.25, 1.5, 2].map((n) => `<button data-speed="${n}">${n}×</button>`).join('')}</div>
+  <small>English · ${voices[lang].length} voices · ${minSpeed}–${maxSpeed}× · 24 kHz WAV</small></details>
+  <div class="mf-bars"><button data-undo>Undo script</button><button data-redo>Redo script</button></div>`
     const voice = $('[aria-label=Voice]'),
       slider = $('[type=range]')
     for (const v of voices[lang]) voice.add(new Option(v[3].toUpperCase() + v.slice(4), v))
+    const presets = controls.querySelectorAll('[data-speed]')
     slider.oninput = () => {
-      $('output').textContent = slider.value + '×'
+      $('output').textContent = Number(slider.valueAsNumber.toFixed(2)) + '×'
+      for (const b of presets) b.setAttribute('aria-pressed', b.dataset.speed === slider.value)
+    }
+    for (const b of presets) b.onclick = () => {
+      slider.value = b.dataset.speed
+      slider.oninput()
+      scriptHistory.capture()
+    }
+    const script = $('textarea')
+    script.oninput = () => {
+      $('#speech-count').textContent = script.value.length + ' / ' + characters + ' characters on this device'
+      script.setAttribute('aria-invalid', script.value.length > characters)
     }
     $('[data-info]').textContent = 'Kokoro 82M · First run downloads about 97 MB'
-    const reset = (data = {}) => {
+    const setDraft = (data = {}) => {
       $('textarea').value =
         data.prompt ??
         'The last train follows the river home. Through the window, the mountains turn from gold to blue.'
+      script.oninput()
       voice.value = voices[lang].includes(data.voice) ? data.voice : voices[lang][0]
       slider.value = data.speed ?? 1
       slider.oninput()
+    }
+    const scriptHistory = editHistory(controls, readSpeech, setDraft)
+    script.onchange = voice.onchange = slider.onchange = scriptHistory.capture
+    const reset = (data = {}) => {
+      setDraft(data)
+      scriptHistory.reset()
       asset?.abort()
       getSelection = null
       out.innerHTML =
@@ -184,21 +213,50 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       $('[role=alert]').textContent = ''
     }
     reset(input)
-    $('[data-reset]').onclick = () => reset()
+    $('[data-reset]').onclick = () => {
+      setDraft()
+      scriptHistory.capture()
+      describe(readSpeech())
+      if (getSelection) status('Script reset. Run again to replace the current recording.')
+    }
+    const renderTake = async (blob, signal, state, params) => {
+      args = params
+      await showAudio(blob, signal, state)
+      if (signal.aborted) return
+      const save = document.createElement('button')
+      save.textContent = 'Download full speech'
+      save.onclick = () => download(blob, 'openfal-speech.wav')
+      const edit = document.createElement('button')
+      edit.textContent = 'Edit selection in Audio'
+      edit.onclick = () => {
+        try {
+          handOff('audio', { blob: getSelection() })
+        } catch (e) {
+          error(e)
+        }
+      }
+      out.append(save, edit)
+    }
     run.onclick = () =>
       action(async (signal) => {
         const params = readSpeech()
         status('Starting the browser engine…')
         const blob = await engine.run(params, signal, status)
-        if (signal.aborted) return
-        args = params
-        await showAudio(blob, signal)
-        if (signal.aborted) return
-        const save = document.createElement('button')
-        save.textContent = 'Download full speech'
-        save.onclick = () => download(blob, 'openfal-speech.wav')
-        out.append(save)
+        if (!signal.aborted) await renderTake(blob, signal, undefined, params)
       })
+    projectShelf(controls, lang + ' speech', {
+      action, status,
+      snapshot: () => ({ draft: readSpeech(), args, take: getSelection?.snapshot(), expanded: $('details').open }),
+      restore: async ({ draft, args, take, expanded }, signal) => {
+        if (take) {
+          await renderTake(take.blob, signal, take.state, args)
+          if (signal.aborted) return
+          setDraft(draft)
+          scriptHistory.reset()
+        } else reset(draft)
+        $('details').open = expanded
+      },
+    })
   } else if (!mesh) {
     controls.innerHTML =
       '<label>Audio file<input type="file" accept="audio/*"></label><p>MP3, WAV, Ogg or another browser-supported recording. Up to 64 MiB, 15 minutes, mono or stereo.</p><button data-example>Open voice sample</button><p><a href="#speech">Generate speech →</a></p>'
@@ -207,9 +265,9 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         const result = await fetch('./examples/openfal-voice.wav', { signal })
         if (!result.ok) throw Error('The sample could not load.')
         await showAudio(await result.blob(), signal)
-        status('Voice sample · Synthesized with Kokoro · 2.45 seconds')
+        if (!signal.aborted) status('Voice sample · Synthesized with Kokoro')
       })
-    $('[data-hosted]').textContent = 'Selection to Whisper ↗'
+    $('[data-hosted]').textContent = 'Selection to Whisper · paid key ↗'
     const file = $('[type=file]')
     run.onclick = loadFile
     file.onchange = () => {
@@ -227,6 +285,14 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       status('Ready')
       $('[role=alert]').textContent = ''
     }
+    projectShelf(controls, 'Audio', {
+      action, status,
+      snapshot: () => {
+        if (!getSelection) throw Error('Open a recording before saving.')
+        return getSelection.snapshot()
+      },
+      restore: ({ blob, state }, signal) => showAudio(blob, signal, state),
+    })
     $('[data-reset]').onclick = reset
     reset()
     if (input?.url)

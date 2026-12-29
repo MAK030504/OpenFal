@@ -257,7 +257,9 @@ function pronounce(raw: string, words: Map<string, string>): string {
 }
 
 /** Bound inference memory even for long sentences. Reserve a place for the final stop. */
-export function sentences(text: string, words: Map<string, string>): string[] {
+export function sentences(text: string, words: Map<string, string>, speed = 1): string[] {
+  // Slow voices expand the waveform within the model. Keep each inference bounded.
+  const limit = speed < 0.5 ? Math.max(40, Math.floor(400 * speed)) : 200
   const parts: string[] = []
   let line = ''
   function finish(stop = '') {
@@ -274,10 +276,10 @@ export function sentences(text: string, words: Map<string, string>): string[] {
       continue
     }
     let sound = pronounce(raw, words)
-    if (line.length + sound.length + 1 > 200) finish()
-    while (sound.length > 200) {
-      parts.push(sound.slice(0, 200))
-      sound = sound.slice(200)
+    if (line.length + sound.length + 1 > limit) finish()
+    while (sound.length > limit) {
+      parts.push(sound.slice(0, limit))
+      sound = sound.slice(limit)
     }
     line += (line ? ' ' : '') + sound
   }

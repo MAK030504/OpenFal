@@ -38,3 +38,24 @@ test('hosted previews use typed media or file paths and ignore query strings', (
   assert.equal(resultKind('https://example.org/open?url=.mp4'), '')
   assert.equal(resultKind('javascript:foo.wav'), '')
 })
+
+test('media edits restore the original, branch after undo, and drop history on a fresh source', async () => {
+  const { editHistory } = await import('../web/src/media/history.js')
+  const undo = {}, redo = {}
+  const host = { querySelector: (q) => q === '[data-undo]' ? undo : redo, addEventListener() {} }
+  let state = { start: 0, end: 2 }
+  const history = editHistory(host, () => state, (next) => { state = next })
+  assert.equal(undo.disabled, true)
+  state = { start: 0.25, end: 2 }
+  history.capture()
+  undo.onclick()
+  assert.deepEqual(state, { start: 0, end: 2 })
+  redo.onclick()
+  assert.equal(state.start, 0.25)
+  undo.onclick()
+  state = { start: 0, end: 1 }
+  history.capture()
+  assert.equal(redo.disabled, true)
+  history.reset()
+  assert(undo.disabled && redo.disabled)
+})

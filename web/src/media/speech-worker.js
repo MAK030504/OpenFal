@@ -18,7 +18,7 @@ self.onmessage = async ({ data }) => {
     words ??= readDictionary(
       new TextDecoder().decode(await fetchVerified(dictionary, 'pronunciations', progress)),
     )
-    const lines = sentences(data.prompt, words)
+    const lines = sentences(data.prompt, words, data.speed)
     const voice = new Float32Array(await fetchVerified(style, 'voice', progress))
     const parts = []
     for (const [i, line] of lines.entries()) {
