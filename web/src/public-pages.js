@@ -212,7 +212,7 @@ export function mountPublic(host, route, id, runner) {
   if (announcement) announcement.querySelector('button').onclick = () => announcement.remove()
   if (route === 'tools') {
     host.querySelector('.fp-end').replaceWith(directoryFooter())
-    if (!id) {
+    if (!id || ['image-upscaler','background-remover','image-extender','resize-image'].includes(id)) {
       host.querySelector('.fp-block')?.remove()
       host.querySelector('.fp-bottom')?.remove()
     }

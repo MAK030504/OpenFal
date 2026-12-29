@@ -1,3 +1,4 @@
+import { framing, encoded, fileInfo } from './framing.js'
 import { layout, fillOutside } from './fill.js'
 import { processImage } from '../console/edit.js'
 import { saveAsset } from '../console/store.js'
@@ -59,36 +60,39 @@ export async function transform(src, op, options) {
     ctx.fillStyle = options.color
     ctx.fillRect(0, 0, w, h)
   }
-  const rect = layout(w, h, iw, ih, options.x, options.y, extend)
+  const rect = layout(w, h, iw, ih, options.x, options.y, extend, options.zoom)
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(image, ...rect)
   if (extend && options.fill === 'Generate') await fillOutside(canvas, rect, options)
-  return canvas.toDataURL('image/png')
+  return encoded(canvas, options)
 }
-function mount(host, tool, runner) {
+function mount(host, tool, runner, signal) {
   const op = tool.slug
+  const trial = op === 'image-upscaler' ? 'Resize sample 2×' : 'Try the sample'
   const size = op === 'image-extender' || op === 'resize-image'
   host.innerHTML = `<div class="ft-work">
     <div class="ft-photo"><img src="./portrait.jpg" alt="Original"><img hidden alt="Processed"><span>Original</span><span hidden class="ft-right">Upscaled</span><i hidden aria-hidden="true">◂　▸</i>
-    <input hidden type="range" min="0" max="100" value="50" aria-label="Compare with original"></div>
+    <input hidden type="range" min="0" max="100" value="50" aria-label="Compare with original"><button hidden type="button" class="ft-pause">Pause demo</button></div>
     <form>
       <input hidden type="file" accept="image/png,image/webp,image/jpeg" aria-label="Upload image">
       <button type="button" class="ft-pick"><b>↑</b><strong>${op === 'image-upscaler' ? 'Drop an image to upscale it' : 'Drop an image or click to browse'}</strong><small>Or click to browse · JPEG · PNG · WebP</small><small>☑　Free to use　　 ☑　No card required</small></button>
-      <div class="ft-settings">
+      <div class="ft-settings" hidden>
       ${
         size
-          ? `<label>Preset<select name="preset"><option>1080×1080</option><option>1080×1350</option><option>1920×1080</option><option>1080×1920</option><option>Custom</option></select></label>
+          ? `<label>Preset<select name="preset"><option>1080×1080</option><option>1080×1350</option><option>1920×1080</option><option>1080×1920</option><option value="1280×720">Video thumbnail · 1280×720</option><option value="1500×500">Wide header · 1500×500</option><option value="1000×1500">Pin · 1000×1500</option><option value="1200×630">Link preview · 1200×630</option><option>Custom</option></select></label>
       <label>Width<input type="number" min="16" max="8192" name="width" required value="1080"></label>
       <label>Height<input type="number" min="16" max="8192" name="height" required value="1080"></label>
       <label>Horizontal position<input name="x" type="range" value="50"></label><label>Vertical position<input name="y" type="range" value="50"></label>`
           : ''
       }
+      ${op === 'resize-image' ? '<label>Zoom<input type="range" min="100" max="400" name="zoom" value="100"></label>' : ''}
+      ${size ? '<label>File type<select name="format"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></label><label hidden>Quality<input type="range" name="quality" min="1" max="100" value="92"></label><span class="ft-readout"></span>' : ''}
       ${op === 'background-remover' ? '<label>Subject<select name="subject"><option value="auto">People &amp; objects · 4.6 MB</option><option value="portrait">Portrait · MediaPipe</option></select></label><label>Edge trim<input type="range" name="trim" min="-40" max="40" value="0"></label>' : ''}
       ${op === 'image-extender' ? '<label>Fill<select name="fill"><option>Blur</option><option>Color</option><option>Transparent</option><option value="Generate">Generate on my computer</option></select></label><label hidden>Background<input name="color" type="color" value="#155aed"></label><label hidden class="ft-expansion">Describe the new surroundings<input type="text" name="prompt" maxlength="2000" placeholder="Distant hills in hazy afternoon light"></label>' : ''}
       ${op === 'image-upscaler' ? '<label>Scale and engine<select name="factor"><option value="2">2× · Browser resize</option><option value="AI 3×">3× · Browser AI</option><option value="GPU 2×">2× · Real-ESRGAN on local GPU</option><option value="3">3× · Browser resize</option><option value="4">4× · Browser resize</option></select></label>' : ''}
       </div>
-      <div class="ft-options"><button class="ft-go">Apply</button><button type="reset">Reset</button>
-      <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button></div>
+      <div class="ft-options"><button class="ft-go">${trial}</button><button type="button" class="ft-adjust">Adjust</button><button type="reset" hidden>Reset</button>
+      <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button><button type="button" class="ft-again" hidden>Back to editing</button></div>
       <p role="status">Use the sample or choose an image. Processing stays in your browser.</p>
     </form></div>`
   const $ = (s) => host.querySelector(s)
@@ -103,10 +107,55 @@ function mount(host, tool, runner) {
     wipe = $('.ft-photo input'),
     save = $('.ft-save'),
     download = $('a[download]'),
+    settings = $('.ft-settings'),
+    adjust = $('.ft-adjust'),
+    reset = $('button[type=reset]'),
+    play = $('.ft-pause'),
     label = $('.ft-photo span')
+  const frame = op === 'resize-image' ? framing(photo, form.elements, signal) : null
+  const again = $('.ft-again')
+  const displayFrame = () => {
+    if (!size || settings.hidden) return
+    const { width, height, quality, format, zoom } = form.elements
+    const readout = $('span.ft-readout')
+    quality.parentElement.hidden = format.value === 'png'
+    readout.textContent =
+      width.value +
+      ' × ' +
+      height.value +
+      ' px' +
+      (zoom ? ' · ' + zoom.value + '% zoom' : '') +
+      (format.value === 'png' ? '' : ' · Quality ' + quality.value)
+    frame?.show(source).catch(() => {
+      if (!signal?.aborted) note.textContent = 'Choose an image the browser can open.'
+    })
+  }
+  again.onclick = () => {
+    clear()
+    displayFrame()
+  }
   let source = before.src,
     version = 0
+  function controls(enabled) {
+    settings.hidden = reset.hidden = !enabled
+    adjust.hidden = enabled
+    $('.ft-go').textContent = enabled ? 'Apply' : trial
+  }
+  adjust.onclick = () => {
+    controls(true)
+    displayFrame()
+    settings.querySelector('input,select')?.focus()
+  }
+  function animate(running) {
+    photo.classList.toggle('ft-animating', running)
+    play.textContent = running ? 'Pause demo' : 'Play demo'
+  }
+  play.onclick = () => animate(!photo.classList.contains('ft-animating'))
   function clear() {
+    frame?.hide()
+    again.hidden = true
+    play.hidden = true
+    animate(false)
     version++
     $('.ft-go').disabled = false
     after.hidden = save.hidden = download.hidden = wipe.hidden = right.hidden = handle.hidden = true
@@ -135,8 +184,10 @@ function mount(host, tool, runner) {
       await image.decode()
       if (ticket !== version) return
       if (image.width * image.height > 24000000) throw Error('Choose an image under 24 megapixels.')
+      controls(true)
       source = data
       before.src = source
+      displayFrame()
       note.textContent = f.name + ' · ' + image.width + ' × ' + image.height
     } catch (e) {
       if (ticket === version) note.textContent = e.message
@@ -159,6 +210,7 @@ function mount(host, tool, runner) {
   }
   form.onreset = () => {
     clear()
+    controls(false)
     if (form.elements.trim) form.elements.trim.disabled = false
     if (form.elements.fill) {
       form.elements.prompt.parentElement.hidden = true
@@ -190,8 +242,10 @@ function mount(host, tool, runner) {
     if (['width', 'height'].includes(e.target.name)) preset.value = 'Custom'
     if (e.target === preset && preset.value !== 'Custom')
       [width.value, height.value] = preset.value.split('×')
+    displayFrame()
   }
   wipe.oninput = () => {
+    animate(false)
     after.style.clipPath = 'inset(0 0 0 ' + wipe.value + '%)'
     handle.style.left = wipe.value + '%'
     wipe.setAttribute('aria-valuetext', wipe.value + '% original')
@@ -206,12 +260,25 @@ function mount(host, tool, runner) {
   // A single local ONNX tile shows a real comparison without submitting a job.
   // Keep the full bundled portrait as the source for Apply.
   async function preview() {
-    if (op !== 'image-upscaler' || navigator.connection?.saveData) return
+    if (navigator.connection?.saveData) return
     const ticket = version
     const cancelled = () => version !== ticket || !host.isConnected
     try {
       await before.decode()
       if (cancelled()) return
+      if (op === 'background-remover') {
+        compare('./example-cuts/portrait.png', 'Cutout')
+        photo.classList.add('ft-sample')
+        play.hidden = false
+        animate(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return
+      }
+      if (size) {
+        const result = await transform(source, op, { width: 720, height: 720, x: 50, y: 50, fill: 'Blur' })
+        if (cancelled()) return
+        compare(result, op === 'resize-image' ? 'Square crop' : 'Expanded', op === 'resize-image' ? 0 : 50)
+        return
+      }
       const canvas = document.createElement('canvas')
       canvas.width = 160
       canvas.height = 200
@@ -224,8 +291,7 @@ function mount(host, tool, runner) {
       photo.classList.add('ft-sample')
       before.src = small
       compare(result, 'Upscaled · 3×')
-      note.textContent =
-        'Sample · 160 × 200 to 480 × 600 with Browser AI. Apply your settings to the full portrait or upload a photo.'
+      note.textContent = 'Preview · 3× Browser AI. Adjust to choose another scale.'
     } catch {
       if (!cancelled()) note.textContent = 'Choose an image or press Apply to use the full portrait.'
     }
@@ -233,6 +299,7 @@ function mount(host, tool, runner) {
   preview()
   form.onsubmit = async (e) => {
     e.preventDefault()
+    controls(true)
     clear()
     const ticket = version
     $('.ft-go').disabled = true
@@ -254,6 +321,18 @@ function mount(host, tool, runner) {
       })
       if (!host.isConnected) return
       if (ticket !== version) return
+      const { ext, bytes } = fileInfo(out)
+      download.download = 'openfal.' + ext
+      download.textContent = 'Download ' + ext.toUpperCase()
+      if (size)
+        $('.ft-readout').textContent =
+          form.elements.width.value +
+          ' × ' +
+          form.elements.height.value +
+          ' px · ' +
+          bytes.toLocaleString('en-US') +
+          ' bytes'
+      again.hidden = false
       download.href = out
       save.hidden = download.hidden = false
       compare(out, op === 'image-upscaler' ? 'Upscaled' : 'Edited', size ? 0 : 50)
@@ -271,5 +350,18 @@ function mount(host, tool, runner) {
     } catch (e) {
       note.textContent = e.message
     }
+  }
+  return {
+    async load(path) {
+      try {
+        const photo = await fetch(path, { signal })
+        if (!photo.ok) throw Error('Picture unavailable.')
+        const blob = await photo.blob()
+        await upload(new File([blob], path.split('/').pop(), { type: blob.type }))
+      } catch {
+        if (!signal?.aborted)
+          note.textContent = 'This example is unavailable. Choose a picture from your device.'
+      }
+    },
   }
 }

@@ -9,8 +9,8 @@ export function plane(width, height) {
   canvas.height = height
   return canvas.getContext('2d')
 }
-export function layout(w, h, iw, ih, x, y, extend) {
-  const scale = extend ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)
+export function layout(w, h, iw, ih, x, y, extend, zoom = 100) {
+  const scale = extend ? Math.min(w / iw, h / ih) : (Math.max(w / iw, h / ih) * Number(zoom)) / 100
   const width = Math.round(iw * scale),
     height = Math.round(ih * scale)
   return [

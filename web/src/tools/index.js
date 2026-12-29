@@ -1,3 +1,4 @@
+import { photoPage } from './photo-page.js'
 import { mountClip } from './clip.js'
 import { html, render, nothing } from 'lit-html'
 import { mountWan } from './wan-panel.js'
@@ -5,6 +6,7 @@ import { mountVideo } from './video.js'
 import { imageTool } from './image.js'
 import './tools.css'
 import './generator.css'
+import './photo-page.css'
 import { generators } from './generator-catalog.js'
 import { directory } from './directory.js'
 import { generator } from './generator.js'
@@ -20,22 +22,22 @@ const images = [
   [
     'image-upscaler',
     'Image Upscaler',
-    'Upscale any image to high resolution',
+    'Turn a small image into a large one',
     'Enhance fine details with a neural network in your browser or use Real-ESRGAN on your GPU. Compare the result and download a full-size PNG without a watermark.',
     'fal-ai/clarity-upscaler',
   ],
   [
     'image-extender',
     'Image Extender',
-    'Expand your image to a new frame',
-    'Fit the full picture on a wider or taller canvas. Blur the edges, fill with a color or leave the border transparent.',
+    'Expand the edges to fit a wider picture',
+    'Keep the entire picture in a new frame. Choose a blur, a solid color or transparency in this tab, or generate a new background on your own computer.',
     'fal-ai/flux-2-pro/outpaint',
   ],
   [
     'resize-image',
     'Image Resizer',
     'Crop and resize any image',
-    'Choose a social preset or enter exact pixel dimensions. Move the crop using the position controls.',
+    'Fit your photo into a square, a story or a custom frame. Choose exact pixel dimensions, move the crop to keep your subject in view and save the result as PNG, JPEG or WebP. The edit stays in this browser.',
   ],
 ].map(([slug, name, title, description, model]) => ({ slug, name, title, description, model }))
 
@@ -87,6 +89,14 @@ function mount(root, slug, openModel, runner, signal) {
   const gen = generators.find((t) => t.slug === slug)
   if (gen) return generator(root, gen, runner, openModel, signal)
   const t = [...images, ...videos].find((t) => t.slug === slug)
+  const photo = t && !t.models
+  let editor
+  const openSample = async (src) => {
+    const file = root.querySelector('.ft-surface')
+    file.scrollIntoView({ block: 'center' })
+    if (!editor || signal.aborted) return
+    await editor.load(src)
+  }
   const start = (e) => {
     e.preventDefault()
     const data = new FormData(e.target)
@@ -94,7 +104,7 @@ function mount(root, slug, openModel, runner, signal) {
   }
   document.title = (t?.name || 'Tools') + ' · OpenFal'
   render(
-    html`<div class="ft-wrap" data-tool=${slug || 'all'}>
+    html`<div class=${photo ? 'ft-wrap ft-picture' : 'ft-wrap'} data-tool=${slug || 'all'}>
       <div class="ft-crumb">
         <a href="#home">Home</a>　/　<a href="#tools">Tools</a>${t ? '　/　' + t.name : ''}
       </div>
@@ -142,11 +152,14 @@ function mount(root, slug, openModel, runner, signal) {
             ? html`<div class="ft-surface"></div>`
             : nothing
       }
-      ${t?.model ? html`<aside>Need generative editing? <a class="button" href=${'#detail/' + encodeURIComponent(t.model)}>Open paid model ↗</a></aside>` : nothing}
-      <h2>Free in your browser</h2>
-      ${cards(images)}
-      <h2>Video generators</h2>
-      ${cards(videos)}
+      ${
+        photo
+          ? photoPage(t, [...images, ...videos], openSample)
+          : html` <h2>Free in your browser</h2>
+              ${cards(images)}
+              <h2>Video generators</h2>
+              ${cards(videos)}`
+      }
     </div>`,
     root,
   )
@@ -155,5 +168,5 @@ function mount(root, slug, openModel, runner, signal) {
     mountVideo(root, runner)
     mountWan(root, runner, signal)
   }
-  if (t && !t.models) imageTool.mount(root.querySelector('.ft-surface'), t, runner)
+  if (photo) editor = imageTool.mount(root.querySelector('.ft-surface'), t, runner, signal)
 }

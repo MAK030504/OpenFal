@@ -44,24 +44,28 @@ const questions = [
     'Resize to fit a layout, upscale to increase detail, extend to add margins or remove a portrait background. Use a generator when you need a new subject or scene.',
   ],
 ]
+export const orderedTools = (tools) =>
+  toolOrder.map((slug) => [...tools, ...generators].find((t) => t.slug === slug))
+export const block = (title, hint, list) =>
+  html`<section class="ft-set">
+    <h3>${title}</h3>
+    <p>${hint}</p>
+    <div class="ft-cards">
+      ${list.map(
+        (t) =>
+          html` <a href=${'#tools/' + t.slug}>
+            <small>${t.endpoint || t.models ? 'GPU · Colab · Paid API' : 'Free'}</small>
+            <h3>${t.title}</h3>
+            <p>
+              ${t.slug === 'resize-image' ? 'Drag to frame a crop, pick a preset or choose an exact size. Save PNG, JPEG or WebP.' : t.slug === 'image-extender' ? 'Add space at the sides with a soft blur, transparency or a background generated on your computer.' : t.description}
+            </p>
+            <strong>Open ${t.name} →</strong>
+          </a>`,
+      )}
+    </div>
+  </section>`
 export function directory(root, tools) {
-  const items = toolOrder.map((slug) => [...tools, ...generators].find((t) => t.slug === slug))
-  const block = (title, hint, list) =>
-    html`<section class="ft-set">
-      <h3>${title}</h3>
-      <p>${hint}</p>
-      <div class="ft-cards">
-        ${list.map(
-          (t) =>
-            html` <a href=${'#tools/' + t.slug}>
-              <small>${t.endpoint || t.models ? 'GPU · Colab · Paid API' : 'Free'}</small>
-              <h3>${t.title}</h3>
-              <p>${t.description}</p>
-              <strong>Open ${t.name} →</strong>
-            </a>`,
-        )}
-      </div>
-    </section>`
+  const items = orderedTools(tools)
   document.title = 'Image tools and video generators · OpenFal'
   render(
     html`<div class="ft-directory">
@@ -92,13 +96,15 @@ export function directory(root, tools) {
       </section>
       <section class="ft-development">
         <div>
-        <span>For Developers</span>
-        <h2>Process a whole collection of pictures or clips</h2>
-        <p>
-          Inspect the schema for a model, copy a sample request, and track its result in your queue. Keep keys
-          in the paired runner.
-        </p>
-        <div class="ft-links"><a href="#models">Browse the models</a><a href="#keys">Manage API keys</a></div>
+          <span>For Developers</span>
+          <h2>Process a whole collection of pictures or clips</h2>
+          <p>
+            Inspect the schema for a model, copy a sample request, and track its result in your queue. Keep
+            keys in the paired runner.
+          </p>
+          <div class="ft-links">
+            <a href="#models">Browse the models</a><a href="#keys">Manage API keys</a>
+          </div>
         </div>
       </section>
       <section class="ft-faq">
