@@ -40,9 +40,7 @@ async function downloadLink(link) {
   document.querySelector('#providerApp').href = link.href
   link.textContent = 'Download for ' + (mac ? 'Mac' : win ? 'Windows' : 'Linux')
   document.querySelector('#openHint').textContent =
-    'Unzip, then open Start OpenFal.' +
-    (mac ? 'command' : win ? 'cmd' : 'sh') +
-    '. Your models connect automatically.'
+    'Unzip the download, then open Start OpenFal. Your models connect automatically.'
 }
 
 export function setupChooser($, install) {

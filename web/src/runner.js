@@ -18,6 +18,7 @@ export async function request(token, path, body, signal) {
     cache: 'no-store',
     body: body && JSON.stringify(body),
   }).catch(() => {
+    signal?.throwIfAborted()
     throw new Error(
       'Open the local app and allow this browser to connect, then try again. A previous job may still finish.',
     )

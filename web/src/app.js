@@ -246,6 +246,7 @@ function showResult(item) {
   $('#empty').textContent = 'Your result will appear here'
   $('#status').textContent = item ? item.info : 'Ready for input'
   if (item) {
+    $('#output').alt = item.info?.startsWith('Example') ? 'Example landscape' : 'Current picture'
     $('#output').src = $('#download').href = item.image
     $('#download').download = 'openfal.' + item.image.split(';')[0].split('/')[1]
   } else {
@@ -351,7 +352,7 @@ function navigate() {
   const [route, id, tab] = location.hash.slice(1).split('/')
   // Send old bookmarks straight to the corresponding interactive tool.
   const shortcuts = new Map([
-    ['rates', 'spending'], ['infrastructure', 'serverless'],
+    ['rates', 'spending'], ['pricing', 'estimate'], ['infrastructure', 'serverless'],
     ['enterprise-hub', 'dashboard'], ['catalog-guide', 'release-notes'],
   ])
   if (shortcuts.has(route)) {
@@ -361,6 +362,7 @@ function navigate() {
   if (route === 'setup') runner.open(id === 'manual')
   else if (lastRoute === 'setup') $('body > dialog').close()
   const source = lastRoute
+  if (source === 'playground' && route !== source) postcard.leave()
   if (source === 'workflows' && route !== source) openWorkflow()
   lastRoute = route
   const view = [
@@ -452,8 +454,9 @@ async function run(e) {
   const start = performance.now()
   busy = true
   postcard.cancelPreview()
-  $('#pg-fields').inert = provider === 'browser'
-  $('#reset').disabled = provider === 'browser'
+  $('#pg-fields').inert = $('#reset').disabled = true
+  const previous = !$('#download').hidden
+  $('#download').hidden = $('#pg-edit').hidden = true
   $('#error').hidden = true
   playground.revealProgress()
   $('#status').textContent = 'Making your picture…'
@@ -461,17 +464,17 @@ async function run(e) {
   update()
   try {
     let options
-    if (sprite()) {
+    if (sprite() || comfy()) {
       drawing = new AbortController()
       $('#stopDrawing').hidden = false
       options = {
         signal: drawing.signal,
         onProgress(percent, label) {
-          $('#status').textContent = label + ' · ' + percent + '%'
+          $('#status').textContent = Number.isFinite(percent) ? label + ' · ' + percent + '%' : label
         },
       }
     }
-    const image = browser() ? await runner.render(body, options) : (await runner.generate(body)).image
+    const image = browser() ? await runner.render(body, options) : (await runner.generate(body, options?.signal)).image
     if (!/^data:image\/(png|webp|jpeg);base64,/.test(image))
       throw new Error('Unexpected output format from runner.')
     const result = new window.Image()
@@ -500,8 +503,10 @@ async function run(e) {
       }
     }
   } catch (e) {
+    if (provider !== body.provider) return
+    if (previous && !$('#output').hidden) $('#download').hidden = $('#pg-edit').hidden = false
     if (e.name === 'AbortError') {
-      $('#status').textContent = 'Stopped'
+      $('#status').textContent = comfy() ? 'Stop requested. Check the local queue.' : 'Stopped'
       return
     }
     error(models[body.provider][0] + ' · ' + e.message)
@@ -570,6 +575,7 @@ $('#change').onclick = () => {
 }
 $('#search').oninput = catalog
 $('#clear').onclick = () => {
+  postcard.cancelPreview()
   history = []
   historyList()
   showResult(null)

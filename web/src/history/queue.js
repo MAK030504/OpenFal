@@ -50,7 +50,11 @@ export function mountQueue(root, { operations, output, showModel }) {
     pending
   const resumeKey = 'openfal.queue.auto'
   let automatic = false
-  try { automatic = localStorage.getItem(resumeKey) === '1' } catch {}
+  try {
+    automatic = localStorage.getItem(resumeKey) === '1'
+  } catch {
+    note.textContent = 'Automatic checks are off. Allow site storage to remember your preference.'
+  }
   const resumeWaiting = () => {
     if (root.hidden || !automatic || pending) return
     const waiting = requestPage(rows, active, { state: 'pending' })

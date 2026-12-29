@@ -25,6 +25,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
   const scene = $('#postcard-scene')
   const active = () => $('#playground').dataset.engine === 'browser'
   let photo = null, history, events, ticket = 0, pending, timer, guided = false
+  let suspended = false, interrupted = false
   const note = (text) => { message.textContent = text }
   const state = () => ({
     prompt: $('#prompt').value, seed: $('#seed').value, ratio: form.elements.ratio.value,
@@ -32,7 +33,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
   })
   const step = (made = false) => {
     $('#postcard-guide').textContent = made
-      ? 'Your postcard is ready. Choose Download to keep it or Edit image to add a message.'
+      ? 'Your postcard is ready. Choose Download to keep it or Edit image to crop it.'
       : 'Pick a scene, then choose Make postcard. You can also add your own photo.'
   }
   function sync() {
@@ -48,6 +49,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     clearTimeout(timer)
     sync()
     step()
+    $('#error').hidden = true
     update()
     $('#download').hidden = $('#pg-edit').hidden = true
     $('#status').textContent = 'Updating preview…'
@@ -94,7 +96,7 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     ++ticket
   }
   function controls(busy) {
-    panel.inert = toolbar.inert = busy
+    $('#pg-fields').inert = $('#reset').disabled = busy || isBusy()
     $('#run').disabled = busy || isBusy()
   }
   async function action(fn) {
@@ -118,9 +120,16 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     snapshot() {
       if (!form.reportValidity() || !$('#prompt').value.trim())
         throw Error('Enter a description and a whole number for the seed, then save again.')
+      history.commit(state())
       return history.snapshot()
     },
     restore: (data) => initialize(data),
+  })
+  panel.querySelector('input[type=text]').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    panel.querySelector('[data-save]').click()
   })
   overlay.onchange = () => {
     const file = overlay.files[0]
@@ -149,19 +158,33 @@ export function postcardEditor({ examples, params, update, showResult, error, is
     if (target === opacity) refresh()
   })
   opacity.onchange = changed
+  function leave() {
+    if (pending) {
+      pending.abort()
+      pending = null
+      controls(false)
+      note('Reopen the project to check the last save.')
+    }
+    cancelPreview()
+    interrupted = $('#status').textContent === 'Updating preview…'
+  }
   initialize()
   return {
-    changed, cancelPreview, step,
+    changed, cancelPreview, step, leave,
     get guided() { return guided },
     get pending() { return !!pending },
     get layer() { return photo ? { photo: photo.data, opacity: Number(opacity.value) } : {} },
     select(first) {
       if (!active()) {
-        pending?.abort()
-        pending = null
-        controls(false)
-        cancelPreview()
+        leave()
+        suspended = true
+      } else if (suspended) {
+        suspended = false
+        apply(history.snapshot().value)
+      } else if (interrupted) {
+        refresh()
       }
+      interrupted = false
       guided = first && active()
       toolbar.hidden = panel.hidden = !active()
       $('#postcard-guide').hidden = !guided
@@ -172,6 +195,8 @@ export function postcardEditor({ examples, params, update, showResult, error, is
       if (active()) sync()
     },
     reopen(body) {
+      note('')
+      interrupted = false
       photo = body.photo ? { data: body.photo } : null
       opacity.value = body.opacity ?? 40
       cancelPreview()
