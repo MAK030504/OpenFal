@@ -37,7 +37,7 @@ export function workersPanel(data, action) {
       <p>Check health, then select ready peers in Deployments. Each selected computer must have
         the chosen engine and checkpoint. The prompt and settings go to the worker that runs the task.</p>
     </details>
-    <a href="#usage">Usage and fleet analytics →</a>
+    <div class="oc-actions"><a href="#runners">Runner logs →</a><a href="#usage">Usage and fleet analytics →</a></div>
   </section>`
 }
 

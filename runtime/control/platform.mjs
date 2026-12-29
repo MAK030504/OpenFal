@@ -1,4 +1,5 @@
 import { releaseInput } from './release-check.mjs'
+import { logDrain } from './log-drain.mjs'
 import { webhooks } from './webhooks.mjs'
 import { EventEmitter } from 'node:events'
 import { teamService } from './teams.mjs'
@@ -50,9 +51,11 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     closed = false,
     wake
   const detail = (name, rev) => one('SELECT * FROM releases WHERE name=? AND rev=?', name, rev)
+  const logs = logDrain(hookOptions)
   const hooks = webhooks(db, { ...hookOptions, notify })
   const event = (id, kind) => {
     hooks.event(id, kind)
+    logs?.push?.(id, kind)
     if (id.length === 36) updates.emit('job:' + id)
   }
   const receipts = workerReceipts(db)
@@ -178,6 +181,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
            FROM jobs j LEFT JOIN recovery_checks c USING(id) ORDER BY submitted DESC,j.rowid DESC LIMIT 200`,
         ),
         events: hooks.recent(),
+        logDrain: logs?.status,
         webhook: hooks.enabled,
         keys: Array.from(keys.values(), (k) => ({ ...k })),
         inputSchema,
@@ -359,6 +363,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       trial?.controller.abort()
       clearTimeout(wake)
       receipts.close()
+      logs?.close?.()
       hooks.close()
       pool.close()
       db.close()

@@ -43,6 +43,7 @@ const groups = [
     ['serverless', 'Serverless', Server, operator],
     ['deployments', 'Deployments', Box, operator],
     ['local', 'Local queue', Workflow, operator],
+    ['runners', 'Runner logs', Server, async ctx => (await import('./runner-log.js')).runnerLog(ctx)],
     ['compute', 'Compute', HardDrive, operator],
     ['cluster', 'Cluster workloads', Server, async ctx => (await import('./cluster.js')).clusterPanel(ctx)],
   ],
