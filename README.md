@@ -123,17 +123,17 @@ Open **Products → Free tools** to remove a portrait background, enlarge a pict
 
 **Turn a script into a clip on your device.** Open **Free tools → Text to Video**, write one line per scene, then choose **Make a caption video in your browser**. Add photos or use a graphic backdrop. Export a silent MP4 or WebM, add a WAV recording, or replace an existing video’s soundtrack. Try [Narrated picture](https://imagine-art.github.io/OpenFal/#workflows/story) to create artwork and speech from a single line on your computer. [Watch the actual result](docs/real-runs/story.mp4) or [see the connected steps](docs/real-runs/story.jpg). For generated video, [choose local LTX, an interactive Google Colab notebook or a hosted model](docs/creator-workflows.md#make-a-video). The local path checks your ComfyUI installation before sending any frames.
 
+**Explore a panorama.** Use **Products → Worlds** to upload a panorama, rotate the camera and save a view in Assets.
+
 ## Local console
 
-Open **Products → Dashboard** or append `#dashboard` to your studio URL. Deploy a local CPU or ComfyUI endpoint, roll back revisions, queue a job and save its output to Assets. The [operator guide](docs/operator.md) maps all 16 console screens, dependencies, storage and optional MCP and webhook settings. The dashboard, assets and project history persist in this browser until deleted. Spending locks use local estimates only. Use the [local queue API](docs/operator.md#queue-http-interface) from Node.js to submit, poll, retrieve or cancel work on this computer.
+Open **Products → Dashboard** or append `#dashboard` to your studio URL. In **Deployments**, create a CPU or ComfyUI endpoint. Try it in **Local queue → Live requests** and save the result to Assets. Use **Serverless** to check workers, **Usage & analytics** to export filtered requests and **Teams & access** to limit who can run local apps.
 
-## Public tools
-
-Use **Products → Worlds** to upload a panorama, rotate the camera and save a view in Assets. The public serverless overview opens the deployment console. Pricing has a GPU-hour calculator and a separate per-output estimate. See the [public page review](docs/verification.md#public-pages-and-lower-homepage) for the scope and data sources.
+The [operator guide](docs/operator.md) covers the [local queue API](docs/operator.md#queue-http-interface), live updates, worker setup, webhooks and scoped access for JavaScript, Python, the command line and MCP. **Hosted API** uses the paired runner to search models and manage hosted resources. **Estimate a request** uses your fal key. Browser spending controls depend on local records and estimates. Check the provider account for billed amounts.
 
 ## Explore and run hosted models
 
-**Explore** has 32 collections and 22 model labs. **View all models** searches 1,502 active entries from the [public fal catalog](https://api.fal.ai/v1/models?limit=100) captured on 28 December 2026. Filter by capability, category, tag, license or type. Save favorites locally and compare up to four published schemas. The bundled index supports local search. Online search sends your query to fal. Both use [local illustrations](docs/studio-art.md). [Refresh or replace the index](docs/model-modules.md#search-and-collections).
+**View all models** searches 1,502 active entries from the [public fal catalog](https://api.fal.ai/v1/models?limit=100) captured on 28 December 2026. Filter by capability, category, tag, license or type. Save favorites locally and compare up to four published schemas. The bundled index supports local search. Online search sends your query to fal. Both use [local illustrations](docs/studio-art.md). [Refresh or replace the index](docs/model-modules.md#search-and-collections).
 
 - **Playground** requests the live OpenAPI schema for the selected endpoint. Three endpoints also have [saved field definitions](web/src/models/bundled-fields.json) for temporary outages. Focus the result, inspect inputs and outputs, transfer compatible fields to a related model or choose **Estimate cost** before submission. The first image is a labeled catalog preview. Enter required fields, attach files or use JSON for nested objects. Supported URL fields accept up to 10 MiB of files combined. Files are uploaded on confirmed submission. Start the runner with `FAL_KEY` to submit paid work. Review endpoint pricing and each request before submitting.
 - **API** shows first requests, queue steps and nested schema types in JavaScript, Python and cURL. Download the input and output definitions as JSON or use **llms.txt** to share a public endpoint summary without your draft. **Examples** shows sample inputs where available. **MCP** links to hosted setup instructions.
@@ -186,9 +186,9 @@ Open **Products → Google Colab** or follow the link from Sandbox. Keep **Z-Ima
 
 ## Provider keys
 
-If your desktop download includes **Start with provider**, open it and choose fal, Replicate or ImagineArt with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Generation starts when you choose Run. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
+If your desktop download includes **Start with provider**, open it and choose fal, Replicate or ImagineArt with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Choose Run to review the rate and approve a paid request. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
 
-To open the same prompt from a checkout of `main`, run these commands at the repository root.
+To open the same prompt from a source checkout, run these commands at the repository root.
 
 ```sh
 npm ci
@@ -199,13 +199,13 @@ node runtime/launch.mjs --with-provider
 
 Cloud text-to-image works without ComfyUI. For manual setup set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
 
-| Provider | Runner environment variable | Image model |
-|---|---|---|
-| fal.ai | `FAL_KEY` | FLUX.1 Schnell |
-| Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell |
-| ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 |
+| Provider | Runner environment variable | Text to image | Image edit |
+|---|---|---|---|
+| fal.ai | `FAL_KEY` | FLUX.1 Schnell | FLUX.1 Kontext Pro |
+| Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell | FLUX.1 Kontext Pro |
+| ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 | ImagineArt 2.0 Edit |
 
-**Run with provider key** sends your prompt to the selected provider. Its fees and data policies apply. OpenFal adds no markup. Check provider history before retrying a timed-out request.
+In Playground, add an optional PNG, JPEG or WebP up to 8 MiB. Review the model, rate and files before approving a request. Replicate uses December 2026 published rates. The other two providers supply rates at request time. Provider fees and data policies apply. **Recover a provider request** checks an existing job by ID. **Stop checks** leaves the job running. Only fal and Replicate offer cancellation here. Check the provider history before retrying a timed-out job.
 
 ### Local API
 
@@ -215,7 +215,7 @@ The [runner guide](runtime/README.md) covers setup and troubleshooting. The loca
 curl -H "Authorization: Bearer $STUDIO_TOKEN" http://127.0.0.1:8789/status
 ```
 
-For generation, inspect **Request** and POST the JSON to `http://127.0.0.1:8789/generate` using the same authorization header and `Content-Type: application/json`. Replace any image placeholder with a data URL. Success returns an `image` data URL. The image runner processes one generation at a time. Hosted catalog requests use a separate authenticated `POST /inference` route with `endpoint`, `action` and either `input` for submission or `requestId` for status, result or cancellation. It uses the [official fal JS client](https://github.com/fal-ai/fal-js).
+For generation, inspect **Request** and POST the JSON to `http://127.0.0.1:8789/generate` using the same authorization header and `Content-Type: application/json`. Replace any image placeholder with a data URL. Success returns an `image` data URL. The image runner processes one generation at a time. The Playground uses `POST /hosted-image` to review prices, submit images and check existing jobs. The catalog uses `POST /inference` for direct runs, queue submission, status, logs, results and cancellation with the [official fal JS client](https://github.com/fal-ai/fal-js). See [runner modules and credits](docs/runner-modules.md) for the separate provider connections.
 
 ## GitHub Pages and tests
 
@@ -231,9 +231,13 @@ npm test --prefix runtime
 
 Browser tests cover local rendering and real runner pairing. They simulate checkpoint downloads, GPU results and paid provider calls.
 
+For release checks, use Node 22.23 or later in the 22.x series, Python 3.11+ with venv, and Chrome or the Playwright Chromium installation. Run `node scripts/verify-deployment.mjs --local` from the commit to test. It creates a temporary checkout, installs locked dependencies, runs the unit, SDK and browser tests with one browser worker, and checks the screen guide. Live credentials stay out of the test environment.
+
+After the same commit reaches `main` and Pages, run `node scripts/verify-deployment.mjs`. This also compares the built files with the published site and checks the revision before and after. Neither command publishes anything.
+
 ## Replacing modules and checking screens
 
-[Desktop and mobile captures](docs/local-screen-check.md) show the static build loaded under a project path. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
+[Desktop and mobile captures](docs/local-screen-check.md) show revision `28fec9e` loaded under a project path. See the [console guide](docs/operator.md) for newer controls. Compare them with the [screen map](docs/screen-map.md) and [GitHub source inventory](docs/reuse-sources.md).
 
 The [model catalog, schemas, request operations and API reference](docs/model-modules.md) use separate contracts. The [homepage](web/src/landing.js) accepts an injected carousel, model list and runner callback. [Embla](https://github.com/davidjerleke/embla-carousel) handles horizontal browsing.
 
@@ -243,9 +247,9 @@ See [desktop and mobile verification](docs/verification.md).
 
 The [runner guide for developers](docs/runner-modules.md) covers adapter versions, tests and rollback. The [public screen inventory](docs/public-screen-inventory.md) records measured layouts, visible controls and unverified destinations.
 
-## Roadmap
+## Scope and limits
 
-The hosted queue relies on fal. The local SQLite queue runs versioned CPU and ComfyUI configurations. Distributed deployment, full SDK compatibility, realtime inference, arbitrary hosted workflow chains, local training and general audio and 3D model support remain future work. The additional manual LTX workflows require separately licensed weights. See the [screen and test report](docs/verification.md) for observed differences.
+The hosted queue relies on fal. The SQLite queue runs versioned CPU and ComfyUI configurations on this computer or configured workers. The [local protocol](docs/operator.md#queue-http-interface) covers queued jobs, live status and image transfer. Hosted endpoints can have different inputs, cancellation rules and billing. Real GPU jobs, paid provider runs and external cluster changes need separate checks with the appropriate accounts and hardware. Additional manual LTX workflows require separately licensed weights.
 
 - [Reuse plan](docs/reuse-research.md) maps the broader platform to candidate components and unresolved gaps.
 - [Source inventory](docs/reuse-sources.md) lists repositories and public reference material.

@@ -33,6 +33,26 @@ test('the runner guide identifies each registered adapter and its current contra
   }
 })
 
+test('the operator table covers every console destination and serving notices ship with the source', async () => {
+  const operator = await text('docs/operator.md')
+  const table = operator.split('## Screen map')[1].split('\n## ')[0]
+  const listed = [...table.matchAll(/^\| \[?#([a-z-]+)/gm)].map(m => m[1])
+  const router = await text('web/src/console/index.js')
+  const mounted = [...router.matchAll(/^\s*\['([a-z-]+)', '/gm)].map(m => m[1])
+  assert(mounted.includes('platform') && mounted.includes('teams'))
+  assert.deepEqual(listed.sort(), mounted.sort())
+  const guide = await text('docs/runner-modules.md')
+  const notices = new Set()
+  for (const [, file] of guide.matchAll(/\]\(\.\.\/((?:runtime|web)\/[^)]+)\)/g)) {
+    assert((await stat(new URL('../' + file, import.meta.url))).size > 0, file)
+    if (file.includes('/LICENSE-')) notices.add(file)
+  }
+  for (const file of ['control/LICENSE-platform.txt', 'control/LICENSE-lambda.txt', 'control/LICENSE-teams.txt',
+    'control/hooks/LICENSE-standardwebhooks.txt', 'sdk/LICENSE-fal.txt', 'sdk/LICENSE-mcp.txt',
+    'adapters/LICENSE-replicate.txt', 'adapters/LICENSE-imagine-js.txt'])
+    assert(notices.has('runtime/' + file), 'Missing serving credit for ' + file)
+})
+
 test('the route table, offline guide and published screen counts agree', async () => {
   const table = await text('docs/local-screen-check.md')
   const routes = Array.from(table.matchAll(/^\| `(#[^`]+)` \|/gm), m => m[1])
