@@ -1,9 +1,35 @@
 import { modes } from '../sandbox/engine.js'
-import { sections, labs, byLab, shortcuts, labLinks, collectionRows, cover } from './collections.js'
+import {
+  sections,
+  labs,
+  byLab,
+  shortcuts,
+  labLinks,
+  collectionRows,
+  captions,
+  archivedRows,
+} from './collections.js'
 import { html, render, nothing } from 'lit-html'
 import './directory.css'
 
-const route = (id) => '#detail/' + encodeURIComponent(id)
+import { catalogFooter, modelCard, route, symbol } from './cards.js'
+import { collectionHeader, pageOf, paging } from './pages.js'
+import {
+  Search,
+  List,
+  LayoutGrid,
+  SlidersHorizontal,
+  Image,
+  Video,
+  Volume2,
+  Box,
+  Text as TextIcon,
+  Braces,
+  Globe,
+  Layers,
+  Workflow,
+  ChevronRight,
+} from 'lucide'
 const key = 'openfal.favorites.v1'
 function readFavorites() {
   try {
@@ -67,6 +93,8 @@ export function createDirectory(catalog, schema) {
       collection: '',
       view: 'grid',
       size: '24',
+      page: '1',
+      archived: '',
     }
     const state = {
       ...defaults,
@@ -74,24 +102,59 @@ export function createDirectory(catalog, schema) {
     }
     const group = sections.find((s) => s.slug === state.collection)
     const lab = labs.find(([, slug]) => slug === state.lab)
-    const data = group ? collectionRows(group, rows) : lab ? rows.filter((r) => byLab(r.id, state.lab)) : rows
+    const footer = catalogFooter()
+    if (state.lab === 'all') {
+      render(
+        html`<div class="labs-index">
+            ${collectionHeader('Model labs', 'Meet the teams behind the catalog.')} ${labLinks()}
+          </div>
+          ${footer}`,
+        root,
+      )
+      return
+    }
+    const archives = archivedRows(rows)
+    const data = group
+      ? collectionRows(group, rows)
+      : lab
+        ? rows.filter((r) => byLab(r.id, state.lab))
+        : [...rows, ...archives]
     const options = ['12', '24', '48', '96']
     if (!options.includes(state.size)) state.size = '24'
-    let max = Number(state.size)
-    const change = (k, v) => {
-      state[k] = v
-      max = Number(state.size)
+    if (!['list', 'grid'].includes(state.view)) state.view = 'grid'
+    const href = () => {
       const query = new URLSearchParams(
         Object.entries(state).filter(([key, value]) => value && value !== defaults[key]),
       )
-      history.replaceState(null, '', '#models' + (query.size ? '/' + query : ''))
+      return '#models' + (query.size ? '/' + query : '')
+    }
+    const change = (k, v) => {
+      if (!['page', 'view'].includes(k)) state.page = '1'
+      state[k] = v
+      history.replaceState(null, '', href())
       draw()
+    }
+    const toPage = (page) => {
+      change('page', String(page))
+      const first = root.querySelector('.result-grid a')
+      first?.focus({ preventScroll: true })
+      root.scrollIntoView({ block: 'start' })
     }
     const filter = (label, k, items, prefix = '') =>
       html`<select aria-label=${label} @change=${(e) => change(k, e.target.value)}>
         ${items.map((v) => html`<option value=${v} ?selected=${state[k] === v}>${v ? prefix + v : label}</option>`)}
       </select>`
-    const capabilities = ['Image', 'Video', 'Audio', '3D', 'Text', 'JSON', 'Worlds', 'Training', 'Workflows']
+    const capabilities = {
+      Image,
+      Video,
+      Audio: Volume2,
+      '3D': Box,
+      Text: TextIcon,
+      JSON: Braces,
+      Worlds: Globe,
+      Training: Layers,
+      Workflows: Workflow,
+    }
     function isCap(r, name) {
       const type = r.category.toLowerCase()
       if (name === 'Audio') return /audio|speech/.test(type.split('-to-').at(-1))
@@ -101,20 +164,105 @@ export function createDirectory(catalog, schema) {
       return type.endsWith(name.toLowerCase())
     }
     const tags = [...new Set(data.flatMap((r) => r.tags || []))].sort()
-    const controls = html`<h2>Capability</h2>
-      ${capabilities.map(
-        (name) =>
-          html`<button
-            data-cap=${name}
-            @click=${() => change('capability', state.capability === name ? '' : name)}
+    const filters = {
+      category: choices(data, 'category'),
+      license: choices(data, 'license'),
+      kind: choices(data, 'kind'),
+    }
+    let expanded = false
+    const sidebar = () =>
+      html`<aside class="directory-search" id="directory-search" data-open=${expanded}>
+        <button
+          class="favorite-switch"
+          aria-pressed=${!!state.saved}
+          @click=${() => change('saved', state.saved ? '' : '1')}
+        >
+          <i></i>Favorites only
+        </button>
+        <div class="directory-caps">
+          <h2>Capability</h2>
+          ${Object.entries(capabilities).map(
+            ([name, icon]) =>
+              html`<button
+                data-cap=${name}
+                aria-pressed=${name === state.capability}
+                @click=${() => change('capability', state.capability === name ? '' : name)}
+              >
+                ${symbol(icon)}
+                ${name}<small>${data.filter((r) => isCap(r, name)).length}</small>${symbol(ChevronRight)}
+              </button>`,
+          )}
+        </div>
+        <div class="directory-tags"><strong>Tags</strong>${filter('All tags', 'tag', ['', ...tags])}</div>
+        ${!lab ? html`<button class="archive-switch" aria-pressed=${!!state.archived} @click=${() => change('archived', state.archived ? '' : '1')}><i></i>Include archived listings</button>` : nothing}
+        <details ?open=${!!(state.kind || state.category || state.license)}>
+          <summary>More filters</summary>
+          ${filter('All categories', 'category', ['', ...filters.category])}
+          ${filter('All licenses', 'license', ['', ...filters.license])}
+          ${filter('All types', 'kind', ['', ...filters.kind])}
+        </details>
+        <div class="filter-actions">
+          <button
+            @click=${() => {
+              history.replaceState(null, '', '#models')
+              show(root)
+            }}
           >
-            <span>${name}</span><small>${data.filter((r) => isCap(r, name)).length}　›</small>
-          </button>`,
-      )}`
+            Reset</button
+          ><a href="#explore">Explore</a>
+        </div>
+        <button
+          class="close-filters"
+          @click=${() => {
+            expanded = false
+            draw()
+            root.querySelector('.filter-trigger')?.focus()
+          }}
+        >
+          Show results
+        </button>
+      </aside>`
+    const finder = () =>
+      html`<div class="finder">
+        ${symbol(Search)}<input
+          aria-label="Search all models"
+          placeholder="Search by model or task"
+          type="search"
+          .value=${state.q}
+          @input=${(e) => change('q', e.target.value)}
+        />
+      </div>`
+    const compareButton = () =>
+      selected.size
+        ? html`<button
+            class="black directory-compare"
+            ?disabled=${selected.size < 2}
+            @click=${() => compare(root, rows)}
+          >
+            Compare (${selected.size}/4)
+          </button>`
+        : nothing
+    const actions = (r) =>
+      r.kind === 'archive'
+        ? nothing
+        : html`<div class="catalog-actions">
+            <button class="model-save" data-id=${r.id}></button>
+            <button
+              aria-pressed=${selected.has(r.id)}
+              ?disabled=${selected.size >= 4 && !selected.has(r.id)}
+              @click=${() => {
+                selected.has(r.id) ? selected.delete(r.id) : selected.add(r.id)
+                draw()
+              }}
+            >
+              ${selected.has(r.id) ? '✓ Selected' : '+ Compare'}
+            </button>
+          </div>`
     const draw = () => {
       const terms = state.q.toLowerCase().trim().split(/\s+/)
       const matches = data.filter(
         (r) =>
+          (group || state.archived || r.kind !== 'archive') &&
           (!state.saved || saved.has(r.id)) &&
           (!state.capability || isCap(r, state.capability)) &&
           (!state.tag || r.tags?.includes(state.tag)) &&
@@ -125,116 +273,70 @@ export function createDirectory(catalog, schema) {
       )
       if (state.sort === 'Newest') matches.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
       if (state.sort === 'Name') matches.sort((a, b) => a.title.localeCompare(b.title))
-      const shown = matches.slice(0, max)
-      render(
-        html` <div class="finder">
-            <span aria-hidden="true">⚲</span
-            ><input
-              aria-label="Search all models"
-              placeholder="Search by model, task, category and more"
-              type="search"
-              .value=${state.q}
-              @input=${(e) => change('q', e.target.value)}
-            />
-          </div>
-          <div class="model-shortcuts">${shortcuts}</div>
-          ${
-            state.lab === 'all'
-              ? html`<h1>Model Labs</h1>
-                  ${labLinks()}`
-              : nothing
-          }
-          ${group || lab ? html`<h1>${group?.label || lab[0]}</h1>` : nothing}
-          <div class="directory-grid">
-            <aside class="directory-search">
-              <button aria-pressed=${!!state.saved} @click=${() => change('saved', state.saved ? '' : '1')}>
-                ★ Favorites only
-              </button>
-              ${controls} ${filter('All tags', 'tag', ['', ...tags])}
-              ${filter('All categories', 'category', ['', ...choices(data, 'category')])}
-              ${filter('All licenses', 'license', ['', ...choices(data, 'license')])}
-              ${filter('All types', 'kind', ['', ...choices(data, 'kind')])}
-              <button
-                @click=${() => {
-                  history.replaceState(null, '', '#models')
-                  show(root)
-                }}
-              >
-                Reset
-              </button>
-              <a href="#explore">← Explore</a>
-            </aside>
-            <div>
-              <div class="directory-tools">
-                <button
-                  aria-label="List"
-                  aria-pressed=${state.view === 'list'}
-                  @click=${() => change('view', 'list')}
-                >
-                  ☷
-                </button>
-                <button
-                  aria-label="Grid"
-                  aria-pressed=${state.view !== 'list'}
-                  @click=${() => change('view', 'grid')}
-                >
-                  ⊞
-                </button>
-                ${selected.size ? html`<button class="black" ?disabled=${selected.size < 2} @click=${() => compare(root, rows)}>Compare (${selected.size}/4)</button>` : nothing}
-                <span role="status"
-                  >Showing ${shown.length} of ${matches.length.toLocaleString('en-US')} results</span
-                >
-                ${filter('Per page', 'size', options, 'Per page　')}
-                ${filter('Sort by', 'sort', ['Trending', 'Newest', 'Name'], 'Sort　')}
-              </div>
-              <div class="result-grid" data-view=${state.view}>
-                ${shown.map(
-                  (r) =>
-                    html`<article>
-                      <a class="modelcard" href=${route(r.id)}>
-                        ${cover(r)}
-                        <strong>${r.id}</strong><span>${r.title}</span>
-                        <small>${(r.tags || []).slice(0, 3).join(' · ')}</small>
-                        <small>${r.category} · ${r.kind}</small></a
-                      >
-                      <div>
-                        <button class="model-save" data-id=${r.id}></button>
-                        <button
-                          aria-pressed=${selected.has(r.id)}
-                          ?disabled=${selected.size >= 4 && !selected.has(r.id)}
-                          @click=${() => {
-                            selected.has(r.id) ? selected.delete(r.id) : selected.add(r.id)
-                            draw()
-                          }}
-                        >
-                          ${selected.has(r.id) ? '✓ Selected' : '+ Compare'}
-                        </button>
-                      </div>
-                    </article>`,
-                )}
-              </div>
-              ${!matches.length ? html`<p>No results. Try a different search or reset your filters.</p>` : nothing}
-              ${
-                matches.length > max
-                  ? html`<button
-                      class="directory-more"
-                      @click=${() => {
-                        max += Number(state.size)
-                        draw()
-                      }}
-                    >
-                      Show more
-                    </button>`
-                  : nothing
-              }
+      const page = pageOf(matches, state.page, Number(state.size))
+      const size = filter('Per page', 'size', options, 'Per page　')
+      const controls = html`<div class="directory-tools">
+        <div class="view-mode">
+          <button
+            aria-label="List"
+            aria-pressed=${state.view === 'list'}
+            @click=${() => change('view', 'list')}
+          >
+            ${symbol(List)}
+          </button>
+          <button
+            aria-label="Grid"
+            aria-pressed=${state.view !== 'list'}
+            @click=${() => change('view', 'grid')}
+          >
+            ${symbol(LayoutGrid)}
+          </button>
+        </div>
+        ${compareButton()}
+        <span role="status"
+          >Showing ${page.shown.length} of ${matches.length.toLocaleString('en-US')} results</span
+        >
+        ${size}${filter('Sort by', 'sort', ['Trending', 'Newest', 'Name'], 'Sort　')}
+        <button
+          class="filter-trigger"
+          aria-label="Filters"
+          aria-controls="directory-search"
+          aria-expanded=${expanded}
+          @click=${() => {
+            expanded = !expanded
+            draw()
+            if (expanded) root.querySelector('[data-cap]')?.focus()
+          }}
+        >
+          ${symbol(SlidersHorizontal)}
+        </button>
+      </div>`
+      const results = html`<div class="result-grid" data-view=${group ? 'grid' : state.view}>
+          ${page.shown.map((r) => modelCard(r, actions(r)))}
+        </div>
+        ${matches.length ? nothing : html`<p>No matches. Change the search or <a href=${group ? '#models/collection=' + group.slug : '#models'}>clear filters</a>.</p>`}
+        ${paging(page, toPage)}`
+      const content = group
+        ? html`<div class="collection-page" data-group=${group.slug}>
+            ${collectionHeader(group.label, captions[group.slug], html`<div class="group-tools">${compareButton()}${data.length > 12 ? size : nothing}</div>`)}
+            ${results}
+          </div>`
+        : html`<div class="model-search">
+            ${finder()}
+            <div class="model-shortcuts">${shortcuts()}</div>
+            ${lab ? html`<h1>${lab[0]}</h1>` : nothing}
+            <div class="directory-grid">
+              ${sidebar()}
+              <div>${controls}${results}</div>
             </div>
-          </div>
-          <dialog aria-label="Compare models" class="schema-compare"></dialog>`,
+          </div>`
+      render(
+        html`${content}
+          <dialog aria-label="Compare models" class="schema-compare"></dialog>
+          ${footer}`,
         root,
       )
       for (const b of root.querySelectorAll('.model-save')) favorite(b.dataset.id, b, draw)
-      for (const b of root.querySelectorAll('[data-cap]'))
-        b.setAttribute('aria-pressed', String(b.dataset.cap === state.capability))
     }
     draw()
   }

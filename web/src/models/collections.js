@@ -23,15 +23,16 @@ export function byLab(id, slug) {
     (slug === 'ltx' && id.startsWith('lightricks/ltx'))
   )
 }
-export const shortcuts = html`Try:
-  <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Newest image to video models</a>
-  <a href="#detail/minimax%2Fh3-max%2Ftext-to-video">${symbol(Video)}H3 Max</a>
-  <a href="#models/capability=3D">${symbol(Box)}Generate 3D model</a>
-  <a href="#models/collection=text-to-music-apis">${symbol(Music)}Create music</a>
-  <a href="#models/collection=background-remover-apis">${symbol(Scan)}Remove background</a>
-  <a href="#models/q=upscale">${symbol(Scaling)}Upscale</a>
-  <a href="#models/kind=training">${symbol(Layers)}Training</a>
-  <a href="#models/collection=virtual-try-on-apis">${symbol(Shirt)}Try on clothing</a>`
+export const shortcuts = () =>
+  html`Try:
+    <a href="#models/category=image-to-video&sort=Newest">${symbol(Video)}Newest image to video models</a>
+    <a href="#detail/minimax%2Fh3-max%2Ftext-to-video">${symbol(Video)}H3 Max</a>
+    <a href="#models/capability=3D">${symbol(Box)}Generate 3D model</a>
+    <a href="#models/collection=text-to-music-apis">${symbol(Music)}Create music</a>
+    <a href="#models/collection=background-remover-apis">${symbol(Scan)}Remove background</a>
+    <a href="#models/q=upscale">${symbol(Scaling)}Upscale</a>
+    <a href="#models/kind=training">${symbol(Layers)}Training</a>
+    <a href="#models/collection=virtual-try-on-apis">${symbol(Shirt)}Try on clothing</a>`
 export function labLinks() {
   return html`<div class="lab-links">
     ${labs.map(([name, slug], i) => html`<a href=${'#models/lab=' + slug}>${badge(name, i)}<span>${name}</span></a>`)}

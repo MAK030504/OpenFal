@@ -74,7 +74,6 @@ export function copyButton(id) {
 }
 export function modelCard(row, buttons = nothing) {
   const [provider, ...path] = row.id.split('/')
-  const name = provider === 'fal-ai' ? path.join('/') : row.id
   const archive = row.kind === 'archive'
   const desc = archive
     ? 'Check the provider listing before you plan to use it.'
@@ -89,7 +88,7 @@ export function modelCard(row, buttons = nothing) {
     >
       ${cover(row)}
       <strong
-        >${provider === 'fal-ai' ? nothing : html`<em>${provider}/</em>`}${provider === 'fal-ai' ? name : path.join('/')}</strong
+        ><em>${provider}/</em>${path.join('/')}</strong
       >
       <span class="card-description">${row.title}. ${desc}</span>
       <span class="card-tags">${(row.tags || []).slice(0, 3).map((t) => html`<span>${t}</span>`)}</span>

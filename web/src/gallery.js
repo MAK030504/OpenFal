@@ -119,7 +119,7 @@ export function init(client, fallback, overrides) {
   }
   if (slides.length) selectSlide(0)
   else $('#hero').hidden = true
-  render(shortcuts, $('#shortcuts'))
+  render(shortcuts(), $('#shortcuts'))
 
   $('#source').onchange = () => $('#search').dispatchEvent(new Event('input'))
   $('#all').onclick = () => {
