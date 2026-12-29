@@ -58,17 +58,94 @@ async function record(row) {
     }
   }
 }
-export async function reconcileSubmission(id, external) {
+const imagineStates = { pending: 'queued', processing: 'running', completed: 'completed', failed: 'failed' }
+
+// Hash one file at a time. Two distinct files of the same name and size
+// should remain distinct, and uploading the same file twice changes its URL.
+async function referenceDigests(input, signal) {
+  const fields = { ...input }
+  for (const [name, value] of Object.entries(input)) {
+    const list = Array.isArray(value) ? [...value] : [value]
+    for (const [index, file] of list.entries()) {
+      if (!(file instanceof Blob)) continue
+      signal?.throwIfAborted()
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+      list[index] = { type: file.type, digest: Array.from(new Uint8Array(digest)) }
+    }
+    fields[name] = Array.isArray(value) ? list : list[0]
+  }
+  return fields
+}
+
+// Use the existing reservation transaction for both terminal states and
+// recovery. A failed status is a refund. A failed status *check* says nothing
+// about the charge, so it must never reach this function.
+async function saveImagineStatus(row, result) {
+  if ((row.external && row.external !== result.id) || (result.model && result.model !== row.input.model))
+    throw Error('The request ID or model does not match this run.')
+  if (!Object.hasOwn(imagineStates, result.status)) throw Error('Check this request again for its latest status.')
+  const next = imagineStates[result.status]
+  // A second tab can receive an older reply after the first tab has finished.
+  if (row.external) {
+    if (row.state === 'failed' || (row.state === 'completed' && next !== 'completed')) return
+    if (row.state === 'running' && next === 'queued') return
+    if (row.state === next && result.credits === row.credits &&
+        (next !== 'completed' || row.outputs === outputCount(result))) return
+  }
+  row.external = result.id
+  addEvent(row, next)
+  if (Number.isFinite(result.credits) && result.credits >= 0) row.credits = result.credits
+  if (next === 'completed') row.outputs = outputCount(result)
+  if (next === 'failed') {
+    row.billable = false
+    row.refunded = true
+    row.error = 'ImagineArt refunds failed generations. Review your settings before trying again.'
+    await db.reservations.delete(row.id)
+  }
+  await db.runs.put(row)
+}
+
+async function rememberImagine(result, id) {
+  try {
+    const row = await db.transaction('rw', db.runs, db.reservations, async () => {
+      const run = id ? await db.runs.get(id) : await db.runs.where('provider').equals('imagineart')
+        .filter(r => r.imagineart && r.external === result.id).first()
+      if (!run || (id && (run.external || !run.billable))) return
+      await saveImagineStatus(run, result)
+      return run
+    })
+    if (!row) return result
+    // The status API may omit settings needed to select a finished draft.
+    const { duration, resolution, type } = row.input
+    return {
+      ...result, localRequestId: row.id, type,
+      input: { duration: result.input?.duration ?? duration, resolution: result.input?.resolution ?? resolution },
+    }
+  } catch {
+    // Preserve the provider ID even when the browser cannot save it.
+    return { ...result, storageWarning: true }
+  }
+}
+
+export async function reconcileSubmission(id, external, receipt) {
   return db.transaction('rw', db.runs, db.reservations, async () => {
     const row = await db.runs.get(id)
     if (!row) throw Error('This request has been removed.')
     const next = recoveryState(row, external)
     if (external) {
-      if (row.provider !== 'fal' || !validRequest(row.endpoint, external)) throw Error('Check the request ID.')
+      if ((!row.imagineart && row.provider !== 'fal') || !validRequest(row.endpoint, external))
+        throw Error('Check the request ID.')
       const linked = await db.runs.where('provider').equals(row.provider).filter(
-        (item) => item.endpoint === row.endpoint && item.external === external,
+        (item) => (row.imagineart || item.endpoint === row.endpoint) && item.external === external,
       ).first()
       if (linked && !linked.recovered) throw Error('That ID is already linked to another request.')
+      if (row.imagineart) {
+        if (receipt?.id !== external || receipt.model !== row.input.model)
+          throw Error('Choose a generation for this model from your ImagineArt history.')
+        delete row.error
+        delete row.ended
+        return saveImagineStatus(row, receipt)
+      }
       if (linked) {
         row.events.push(...linked.events || [])
         await db.runs.delete(linked.id)
@@ -92,7 +169,7 @@ export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
 }
 export function createRecorder(client, landscape, warn = console.warn) {
   const quotes = new Map()
-  async function job(provider, endpoint, input, fn, { direct = false, hosted = false } = {}) {
+  async function job(provider, endpoint, input, fn, { direct = false, hosted = false, imagineart } = {}) {
     const id = crypto.randomUUID(),
       at = Date.now()
     const billable = !['browser', 'comfyui', 'editor'].includes(provider)
@@ -115,6 +192,16 @@ export function createRecorder(client, landscape, warn = console.warn) {
     if (endpoint === 'fal-ai/flux-lora-fast-training')
       row.training = { trigger: input.trigger, steps: input.steps }
     if (hosted) row.hostedImage = true
+    if (imagineart) {
+      const { model, type, credits, usd, elements } = imagineart
+      const { prompt, resolution, duration, aspect_ratio, seed, style, generate_audio } = imagineart.input
+      row.imagineart = true
+      row.quote = { at, total: usd, credits }
+      row.input = {
+        model, type, prompt, resolution, duration, aspect_ratio, seed, style, generate_audio,
+        usedReference: !!elements?.length || Object.keys(imagineart.input).some(key => /_urls?$/.test(key)),
+      }
+    }
     if (!billable || endpoint === provider || hosted)
       row.input = {
         prompt: input.prompt,
@@ -130,10 +217,11 @@ export function createRecorder(client, landscape, warn = console.warn) {
     let result
     try {
       result = await fn()
-      if (billable && !direct && !result?.image && !validRequest(endpoint, result?.request_id || ''))
+      const requestId = imagineart ? result?.id : result?.request_id
+      if (billable && !direct && !result?.image && !validRequest(endpoint, requestId || ''))
         throw Error('Missing provider request ID.')
     } catch (e) {
-      if (hosted && e.notSubmitted === true) {
+      if ((hosted || provider === 'imagineart') && e.notSubmitted === true) {
         await db.transaction('rw', db.runs, db.reservations, async () => {
           await db.reservations.delete(id)
           await db.runs.update(id, r => {
@@ -156,6 +244,7 @@ export function createRecorder(client, landscape, warn = console.warn) {
       if (billable) throw Error(e.message + ' Check Requests before trying again. The provider may still charge for this run.')
       throw e
     }
+    if (imagineart) return rememberImagine(result, id)
     const patch = {
       state: !direct && result.request_id ? 'queued' : 'completed',
       external: direct ? result.requestId : result.request_id,
@@ -190,6 +279,33 @@ export function createRecorder(client, landscape, warn = console.warn) {
       return client.status
     },
     agent: client.agent,
+    localApp: client.localApp,
+    imagineartUpload: client.imagineartUpload,
+    imagineartResult: client.imagineartResult,
+    async imagineart(body, signal, originalInput) {
+      if (body.action === 'submit') {
+        if (!client.localApp || !client.status)
+          throw Error('Open the local app and reconnect to use ImagineArt.')
+        if (body.confirmed !== true || ![body.credits, body.usd].every(n => Number.isFinite(n) && n >= 0))
+          throw Error('Check the price and confirm the total before submitting.')
+        const connection = client.status.imageConnection || client.status
+        // Quote changes and fresh upload links must not bypass the hold on an
+        // unconfirmed submission. Only digests of uploaded files are recorded.
+        const input = originalInput ? await referenceDigests(originalInput, signal) : body.input
+        signal?.throwIfAborted()
+        const submitted = { type: body.type, input, elements: body.elements || [] }
+        return job('imagineart', 'imagineart/' + body.model, submitted, () => {
+          if (signal?.aborted || connection !== (client.status?.imageConnection || client.status))
+            throw Object.assign(Error(signal?.aborted ? 'Cancelled before submission.' :
+              'The connection changed. Check the account again.'), { notSubmitted: true })
+          return client.imagineart(body, signal)
+        }, { imagineart: body })
+      }
+      const result = await client.imagineart(body, signal)
+      if (body.action !== 'status') return result
+      if (result.id !== body.id) throw Error('The response did not match this request. Resume checks later.')
+      return rememberImagine(result)
+    },
     async hosted(body, model) {
       if (body.action === 'submit') {
         const endpoint = body.provider === 'imagineart' ? 'imagineart/' + model : model
