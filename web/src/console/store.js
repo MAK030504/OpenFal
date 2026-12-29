@@ -194,6 +194,7 @@ export function createRecorder(client, landscape) {
       }
       return result
     },
+    localTrain: client.localTrain,
     async train(body) {
       const endpoint = 'fal-ai/flux-lora-fast-training'
       const call = () => client.media({ ...body, kind: 'train' })

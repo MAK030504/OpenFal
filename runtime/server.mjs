@@ -10,6 +10,7 @@ import { upscale } from './control/upscale.mjs'
 import { verifySample } from './control/release-check.mjs'
 import { lambdaCloud } from './control/lambda.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
+import { localTrainer } from './control/training/index.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
 import { platformClient, servePlatform } from './control/platform-api.mjs'
@@ -105,15 +106,15 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   )
   const hostedApi = platformClient({ key: env.FAL_KEY, transport: overrides.platformFetch })
   const sharedImages = assetLinks()
+  function acquire() {
+    if (busy || control.active || state.installing) throw Error('Wait for the current job to finish.')
+    busy = true
+    return () => { busy = false }
+  }
+  const trainer = localTrainer({ env, acquire })
   const templates = templateJobs({
     video: (input) => video({ model: 'wan-t2v', ...input }, { status }),
-    acquire() {
-      if (busy || control.active || state.installing) throw Error('Wait for the current job to finish.')
-      busy = true
-      return () => {
-        busy = false
-      }
-    },
+    acquire,
   })
   const trusted = ({ headers: { host, origin }, socket: { localPort } }) =>
     ['127.0.0.1:' + localPort, 'localhost:' + localPort].includes(host) &&
@@ -158,6 +159,11 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     try {
       if (owner && req.method === 'POST' && req.url === '/sdk/grants')
         return reply(200, sdk.manage(await body(req), port))
+      if (owner && req.method === 'POST' && req.url === '/training') {
+        const result = await trainer.call(await body(req), res)
+        if (result) reply(200, result)
+        return
+      }
       if (req.method === 'POST' && req.url === '/asset-links')
         return reply(200, sharedImages.call(await body(req), port))
       if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))
@@ -344,6 +350,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
   })
   attachRealtime(server, control, token, trusted)
   server.once('close', () => {
+    trainer.close()
     templates.close()
     sharedImages.close()
     workflows.close()

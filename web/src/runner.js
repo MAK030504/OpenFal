@@ -22,6 +22,8 @@ export async function request(token, path, body, signal) {
       'Open the local app and allow this browser to connect, then try again. A previous job may still finish.',
     )
   })
+  if (response.ok && path === '/training' && response.headers.get('Content-Type') === 'application/octet-stream')
+    return response.blob()
   const result = await response.json()
   if (!response.ok || (result.error && path !== '/status' && path !== '/control'))
     throw new Error(result.error || 'Runner error ' + response.status)
@@ -148,6 +150,7 @@ export function setupRunner(onStatus) {
     },
     media: (body) => request(token, '/media', body),
     hosted: (body) => request(token, '/hosted-image', body),
+    localTrain: (body, signal) => request(token, '/training', body, signal),
     agent: (body) => request(token, '/agent', body),
     sdkGrants: body => request(token, '/sdk/grants', body),
     gpu: (body, signal) => request(token, '/gpu', body, signal),

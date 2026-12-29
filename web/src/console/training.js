@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit-html'
+import { localTraining } from './training-local.js'
 import { archive } from './image-archive.js'
 import { list, saveAsset, usd, when } from './store.js'
 import { validPrice } from '../sandbox/engine.js'
@@ -6,14 +7,15 @@ import { fileData } from './file-data.js'
 import { selectedImages, validateDataset, hostedDataset, trainer, flux, fluxInput, trainingRequest } from './training-data.js'
 
 const storage = 'openfal.training.v1'
-const defaults = { selected: [], trigger: 'MYSTYLE', steps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
-export async function training({ paint, note, runner, handle, signal, samples, id }) {
+const defaults = { mode: 'fal', epochs: 5, seed: 42, selected: [], trigger: 'MYSTYLE', steps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
+export async function training({ paint, note, runner, handle, signal, samples, id, root }) {
   let draft = { ...defaults }
   try {
     draft = { ...defaults, ...JSON.parse(localStorage.getItem(storage) || '{}') }
   } catch {
     note('Saved settings could not be read. Select pictures to start again.')
   }
+  if (id) draft.mode = 'fal'
   let images = await list('assets')
   draft.selected = draft.selected.filter(([key]) => images.some((a) => a.id === key))
   const history = [draft]
@@ -146,7 +148,10 @@ export async function training({ paint, note, runner, handle, signal, samples, i
     const { openModel } = await import('../gallery.js')
     if (!signal.aborted) openModel(flux, input)
   })
+  const local = localTraining({ runner, signal, note, handle, root, show, selected, edit })
+  let previousMode
   function show() {
+    if (signal.aborted) return
     const chosen = new Map(draft.selected)
     paint(html`<div class="oc-title"><h1>Train a style</h1><a href="#assets">Manage pictures →</a></div>
       <p>Teach an image model your look with pictures and short descriptions, then use it for new scenes.</p>
@@ -176,11 +181,17 @@ export async function training({ paint, note, runner, handle, signal, samples, i
           @input=${(e) => toggle(a.id, e.target.value)}></textarea>` : nothing}
       </div>`)}
       </div>
-      <form class="oc-panel oc-form" @submit=${perform}>
+      <div class="oc-actions">
+        <label>Base model<select ?disabled=${busy} @change=${(e) => edit({mode:e.target.value})}>
+          <option value="fal" ?selected=${draft.mode === 'fal'}>FLUX · fal key and payment</option>
+          <option value="local" ?selected=${draft.mode === 'local'}>Z-Image · This Mac</option>
+        </select></label>
+        <label>Trigger word<input name="trigger" .value=${draft.trigger} maxlength="32" @input=${(e) => edit({trigger:e.target.value})}></label>
+      </div>
+      ${draft.mode === 'local' ? local.controls(draft) : html`<form class="oc-panel oc-form" @submit=${perform}>
         <h3>FLUX · Paid training on fal</h3>
         <p>Use your fal key to upload 3–30 pictures and captions, up to 10 MB total. The cost depends on the training steps.</p>
         <div class="oc-actions">
-          <label>Trigger word<input name="trigger" .value=${draft.trigger} maxlength="32" @input=${(e) => edit({trigger:e.target.value})}></label>
           <label>Training steps<select name="steps" ?disabled=${busy} @change=${(e) => {
             price = undefined
             edit({ steps:Number(e.target.value) })
@@ -213,7 +224,15 @@ export async function training({ paint, note, runner, handle, signal, samples, i
           <label>Strength<input type="number" min="0" max="2" step="0.1" .value=${String(draft.scale)} @change=${(e) => edit({scale:Number(e.target.value)})}></label>
           <button type="button" @click=${useWeights}>Use style in FLUX Playground</button>
         </div>` : nothing}
-      </form>`)
+      </form>`}`)
+    if (previousMode !== draft.mode) {
+      previousMode = draft.mode
+      if (draft.mode === 'local') {
+        stopPolling()
+        if (runner.status) local.inspect()
+      } else local.clear()
+    }
+    if (draft.mode === 'local') local.plot().catch(() => note('Could not draw the loss chart. Refresh this job.'))
   }
   show()
 }
