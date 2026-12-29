@@ -1,3 +1,4 @@
+import { releaseTools } from './release-tools.js'
 import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
@@ -16,6 +17,7 @@ const labels = {
 export async function operator(ctx) {
   const { paint, view, runner, signal, handle, note } = ctx
   const status = runner.status
+  const samples = releaseTools(ctx)
   const pair = html`<button @click=${runner.open}>${status ? 'Runner settings' : 'Connect runner'}</button>`
   const snippet = (code) =>
     html`<pre>${code}</pre>
@@ -78,6 +80,7 @@ export async function operator(ctx) {
                 </p>
                 ${snippet('npm ci --prefix runtime\nnode runtime/server.mjs')}`
         }
+        ${samples.installed}
         <div class="oc-panel">
           <h2>Google Colab</h2>
           <a href="#colab">Choose model and prepare a notebook →</a>
@@ -203,13 +206,13 @@ export async function operator(ctx) {
   function deployments() {
     return html`<div class="oc-panel">
         <h2>Deploy an endpoint</h2>
-        <p>Reuse a name to publish a revision. Running and queued jobs keep their original revision.</p>
+        <p>Deploying runs a local sample first. Reusing a name switches new jobs only after the sample passes.</p>
         <form
           class="oc-form"
           @submit=${handle(async (e) => {
-            const { name, engine, model, prefix, size, seed } = Object.fromEntries(new FormData(e.target))
-            const saved = await call('deploy', {
-              name,
+            const { name, engine, model, prefix, size, seed, sample } = Object.fromEntries(new FormData(e.target))
+            const saved = await samples.check({
+              action: 'deploy', name, sample,
               config: {
                 engine,
                 model: engine === 'landscape' ? '' : model,
@@ -239,6 +242,7 @@ export async function operator(ctx) {
               </select></label
             >
           </div>
+          <label>Sample prompt<input name="sample" required maxlength="1500" value="A red boat on a quiet lake at sunrise" /></label>
           <label
             >Prompt prefix<input
               name="prefix"
@@ -258,6 +262,7 @@ export async function operator(ctx) {
           </div>
         </form>
       </div>
+      ${samples.panel}
       ${data.apps.map(
         (a) =>
           html`<div class="oc-panel">
@@ -298,12 +303,24 @@ export async function operator(ctx) {
                       >
                       <button
                         ?disabled=${r.rev === a.rev}
-                        @click=${action('activate', { name: a.name, rev: r.rev })}
+                        @click=${handle(async () => {
+                          await samples.check({ action: 'activate', name: a.name, rev: r.rev })
+                          await refresh()
+                          note('Activated ' + a.name + ' v' + r.rev)
+                        })}
                       >
                         ${r.rev === a.rev ? 'Active' : 'Activate'}
                       </button>
+                      ${r.sample ? html`<button @click=${samples.reopen(r.name, r.rev)}>View saved sample</button>
+                        <details>
+                          <summary>Run this exact revision</summary>
+                          <p>This example uses v${r.rev} even after you activate a different version.</p>
+                          ${snippet('curl http://127.0.0.1:8789/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' +
+                            String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: r.name, rev: r.rev, input: { prompt: r.sample } }).replaceAll("'", "'\\''") + String.fromCharCode(39))}
+                        </details>` : ''}
                     </div>`,
                 )}
+              <p>The examples below always run the active revision. Activation checks a fresh sample first.</p>
               ${snippet('curl http://127.0.0.1:8789/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: a.name, input: { prompt: 'A pine forest' } }) + String.fromCharCode(39))}
               <h4>Local queue API</h4>
               <p>

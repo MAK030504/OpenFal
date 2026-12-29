@@ -1,3 +1,4 @@
+import { releaseInput } from './release-check.mjs'
 import { EventEmitter } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, randomBytes } from 'node:crypto'
@@ -18,7 +19,7 @@ const config = z
   .strict()
 const params = z.object({ prompt: z.string().trim().min(1).max(1500), seed: seed.optional() }).strict()
 export const inputSchema = z.toJSONSchema(params)
-export function platform({ file = ':memory:', execute, installed, notify, available = () => true }) {
+export function platform({ file = ':memory:', execute, installed, verifySample, notify, available = () => true }) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(file)
   const updates = new EventEmitter()
@@ -29,12 +30,13 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
   db.exec(`
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS releases (name TEXT,rev INTEGER,created INTEGER,config TEXT,PRIMARY KEY(name,rev));
+    CREATE TABLE IF NOT EXISTS release_samples (name TEXT,rev INTEGER,prompt TEXT,image TEXT,width INTEGER,height INTEGER,elapsed INTEGER,PRIMARY KEY(name,rev));
     CREATE TABLE IF NOT EXISTS apps (name TEXT PRIMARY KEY,rev INTEGER,paused INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY,name TEXT,rev INTEGER,submitted INTEGER,started INTEGER,finished INTEGER,status TEXT,body TEXT,image TEXT,error TEXT);
     CREATE TABLE IF NOT EXISTS events (idx INTEGER PRIMARY KEY,id TEXT,at INTEGER,kind TEXT,delivery TEXT);
     UPDATE jobs SET status='interrupted',error='Runner stopped during execution. Review before retrying.' WHERE status='running';
   `)
-  let active = false,
+  let trial, active = false,
     closed = false,
     wake
   const detail = (name, rev) => one('SELECT * FROM releases WHERE name=? AND rev=?', name, rev)
@@ -78,15 +80,7 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
     try {
       const c = JSON.parse(detail(job.name, job.rev).config)
       const input = JSON.parse(job.body)
-      const [width, height] = { wide: [768, 512], square: [512, 512], tall: [512, 768] }[c.size]
-      const image = await execute(c.engine, {
-        provider: c.engine,
-        model: c.model,
-        width,
-        height,
-        seed: input.seed ?? c.seed,
-        prompt: c.prefix + input.prompt,
-      })
+      const image = await execute(c.engine, releaseInput(c, input))
       if (closed) return
       run("UPDATE jobs SET status='completed',image=?,finished=? WHERE id=?", image, Date.now(), job.id)
       event(job.id, 'completed')
@@ -103,11 +97,46 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
     if (c.engine === 'comfyui' && (!c.model || !(await installed()).includes(c.model)))
       throw Error('Select a checkpoint currently installed in ComfyUI.')
   }
+  async function preview(c, sample = 'A red boat on a quiet lake at sunrise', ticket = randomUUID()) {
+    if (!verifySample) return
+    const { prompt } = params.parse({ prompt: sample })
+    const input = releaseInput(c, { prompt })
+    if (active || !available()) throw Error('Wait for the current job to finish before testing this model.')
+    trial = { id: z.uuid().parse(ticket), cancelled: false }
+    active = true
+    const at = Date.now()
+    try {
+      const image = await execute(c.engine, input)
+      const size = await verifySample(image, input)
+      if (trial.cancelled || closed) throw Error('Check cancelled. No changes were made.')
+      return { ...size, image, prompt, elapsed: Date.now() - at }
+    } finally {
+      trial = undefined
+      active = false
+      schedule()
+    }
+  }
   const actions = {
+    async testModel({ model, prompt, ticket }) {
+      if (!verifySample) throw Error('This runner cannot check installed models.')
+      const c = config.parse({ engine: 'comfyui', model, size: 'square' })
+      await check(c)
+      return preview(c, prompt, ticket)
+    },
+    cancelCheck({ ticket }) {
+      if (!trial || trial.id !== z.uuid().parse(ticket)) throw Error('This check has already ended.')
+      trial.cancelled = true
+      return { cancelled: true }
+    },
+    releaseSample({ name, rev }) {
+      const row = one('SELECT * FROM release_samples WHERE name=? AND rev=?', slug.parse(name), z.number().int().positive().parse(rev))
+      if (!row) throw Error('No sample was saved for this revision.')
+      return row
+    },
     summary() {
       return {
         apps: all('SELECT * FROM apps ORDER BY name'),
-        releases: all('SELECT * FROM releases ORDER BY created DESC').map((r) => ({
+        releases: all('SELECT r.*,s.prompt AS sample,s.elapsed,s.width,s.height FROM releases r LEFT JOIN release_samples s USING(name,rev) ORDER BY created DESC').map((r) => ({
           ...r,
           config: JSON.parse(r.config),
         })),
@@ -120,14 +149,17 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
         inputSchema,
       }
     },
-    async deploy({ name, config: raw }) {
+    async deploy({ name, config: raw, sample, ticket }) {
       slug.parse(name)
       const c = config.parse(raw)
       await check(c)
+      const proof = await preview(c, sample, ticket)
       const rev = one('SELECT COALESCE(MAX(rev),0)+1 AS n FROM releases WHERE name=?', name).n
       db.exec('BEGIN IMMEDIATE')
       try {
         run('INSERT INTO releases VALUES(?,?,?,?)', name, rev, Date.now(), JSON.stringify(c))
+        if (proof)
+          run('INSERT INTO release_samples VALUES(?,?,?,?,?,?,?)', name, rev, proof.prompt, proof.image, proof.width, proof.height, proof.elapsed)
         run(
           'INSERT INTO apps(name,rev) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET rev=excluded.rev',
           name,
@@ -141,10 +173,12 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
       event(name, 'deployed v' + rev)
       return { name, rev }
     },
-    async activate({ name, rev }) {
+    async activate({ name, rev, ticket }) {
       const target = detail(slug.parse(name), z.number().int().parse(rev))
       if (!target) throw Error('Unknown revision.')
-      await check(JSON.parse(target.config))
+      const c = JSON.parse(target.config)
+      await check(c)
+      await preview(c, one('SELECT prompt FROM release_samples WHERE name=? AND rev=?', name, rev)?.prompt, ticket)
       run('UPDATE apps SET rev=? WHERE name=?', rev, name)
       event(name, 'activated v' + rev)
       return { name, rev }
@@ -159,22 +193,23 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
       schedule()
       return { paused: value }
     },
-    submit({ name, input }) {
+    submit({ name, input, rev }) {
       const app = one('SELECT * FROM apps WHERE name=?', slug.parse(name))
       if (!app || app.paused) throw Error('Endpoint missing or paused.')
+      if (rev !== undefined && !detail(name, z.number().int().positive().parse(rev))) throw Error('Unknown revision.')
       if (one("SELECT COUNT(*) AS n FROM jobs WHERE status='queued'").n >= 32) throw Error('Queue full.')
       const id = randomUUID()
       run(
         "INSERT INTO jobs(id,name,rev,submitted,status,body) VALUES (?,?,?,?,'queued',?)",
         id,
         name,
-        app.rev,
+        rev ?? app.rev,
         Date.now(),
         JSON.stringify(params.parse(input)),
       )
       event(id, 'queued')
       schedule()
-      return { id, rev: app.rev }
+      return { id, rev: rev ?? app.rev }
     },
     result({ id }) {
       const job = one('SELECT * FROM jobs WHERE id=?', z.uuid().parse(id))
@@ -238,7 +273,7 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
     call(input, secret) {
       if (secret !== undefined) {
         const k = keys.get(secret)
-        if (!k || !input || input.action !== 'submit' || k.name !== input.name)
+        if (!k || !input || input.action !== 'submit' || input.rev !== undefined || k.name !== input.name)
           throw Error('Key is restricted to submitting to its endpoint.')
         k.lastUsed = Date.now()
       }

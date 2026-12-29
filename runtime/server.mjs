@@ -6,6 +6,7 @@ import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
+import { verifySample } from './control/release-check.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
@@ -71,6 +72,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     return { directory, result }
   }
   const control = platform({
+    verifySample,
     file: env.OPENFAL_DB || ':memory:',
     available: () => !busy && !state.installing,
     installed: async () => (await deps.inventory()).models,
