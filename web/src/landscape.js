@@ -56,7 +56,11 @@ const palettes = {
     '#10213a',
   ],
 }
-export function landscape({ prompt, seed, width, height, layer, opacity }, createSurface = () => document.createElement('canvas')) {
+const browserCanvas = () => document.createElement('canvas')
+
+// A photo slider can reuse the unmodified drawing. The full export and the
+// preview still go through the same compositing and PNG encoder below.
+export function drawLandscape({ prompt, seed, width, height }, createSurface = browserCanvas) {
   const rand = randomFor(prompt + seed)
   const noise = createNoise2D(rand)
   const mood = Object.keys(palettes).find((name) => prompt.toLowerCase().includes(name)) || 'sunset'
@@ -148,13 +152,25 @@ export function landscape({ prompt, seed, width, height, layer, opacity }, creat
     for (let j = 0; j < 3; j++) print.data[i + j] += grain
   }
   ctx.putImageData(print, 0, 0)
-  if (layer) {
-    const scale = Math.max(width / layer.width, height / layer.height)
-    const w = layer.width * scale
-    const h = layer.height * scale
-    ctx.resetTransform()
-    ctx.globalAlpha = opacity / 100
-    ctx.drawImage(layer, (width - w) / 2, (height - h) / 2, w, h)
-  }
+  ctx.resetTransform()
+  return canvas
+}
+
+export function landscape(body, createSurface = browserCanvas, drawing) {
+  const { width, height, layer, opacity = 40 } = body
+  const base = drawing || drawLandscape(body, createSurface)
+  if (!layer || opacity === 0) return base.toDataURL('image/png')
+  const canvas = createSurface(width, height)
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.drawImage(base, 0, 0)
+  const photoWidth = layer.naturalWidth || layer.width
+  const photoHeight = layer.naturalHeight || layer.height
+  const scale = Math.max(width / photoWidth, height / photoHeight)
+  const w = photoWidth * scale
+  const h = photoHeight * scale
+  ctx.globalAlpha = Math.max(0, Math.min(1, opacity / 100))
+  ctx.drawImage(layer, (width - w) / 2, (height - h) / 2, w, h)
   return canvas.toDataURL('image/png')
 }
