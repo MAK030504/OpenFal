@@ -188,6 +188,7 @@ function snapshot() {
     model: comfy() ? $('#checkpoint').value : '', quality: $('#imageQuality').value,
     strength: $('#strength').value,
     image: (managed() ? hosted.image : comfy() ? reference : '') || '',
+    ...(provider === 'browser' ? { photo: '', opacity: 40, ...postcard.layer } : {}),
   }
 }
 function restoreInputs(data) {
@@ -199,7 +200,8 @@ function restoreInputs(data) {
     $('#input').elements.ratio.value = data.ratio
     $('#imageQuality').value = data.quality
     $('#strength').value = $('output[for=strength]').value = data.strength
-    if (comfy()) {
+    if (provider === 'browser') postcard.restoreLayer(data)
+    else if (comfy()) {
       $('#checkpoint').value = data.model
       $('#file').value = ''
       setReference(data.image || null)
@@ -219,6 +221,7 @@ function recordInputs() {
     captureInputs = inputProject({
       id: 'playground:' + provider, form: $('#input'), panel: $('#pg-fields'),
       read: snapshot, restore: restoreInputs, signal: draftEvents.signal, equal: sameDraft,
+      withHistory: provider !== 'browser',
       ready() {
         if (filePending()) throw Error('Finish opening the reference or remove it first.')
         checkDraft(snapshot(), provider, managed(), runner.status?.models || [])
