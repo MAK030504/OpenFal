@@ -9,26 +9,9 @@ import { mountVideo } from './video.js'
 import { mountClip } from './clip.js'
 import { imageHeader, imageGuide, gallery, initGallery } from './generator-guide.js'
 import './generator-layout.css'
-const read = (file) =>
-  new Promise((resolve, reject) => {
-    if (!file.size || file.size > 8 * 1024 * 1024 || !/^image\/(png|webp|jpeg)$/.test(file.type))
-      return reject(Error('Choose a PNG, JPEG or WebP up to 8 MiB.'))
-    const reader = new FileReader()
-    reader.onerror = () => reject(Error('Cannot read the image.'))
-    reader.onload = async () => {
-      try {
-        const img = new Image()
-        img.src = reader.result
-        await img.decode()
-        if (img.naturalWidth * img.naturalHeight > 24000000)
-          throw Error('Choose a picture no larger than 24 megapixels.')
-        resolve(reader.result)
-      } catch (e) {
-        reject(e)
-      }
-    }
-    reader.readAsDataURL(file)
-  })
+import { storyPreview } from './generator-tour.js'
+import { videoGuide } from './generator-video.js'
+import { readReference as read } from './image-reference.js'
 export function generator(root, tool, runner, openModel, signal, tools) {
   const { video, name, slug } = tool
   const schema = falSchema(),
@@ -48,16 +31,17 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   const $ = (selector) => root.querySelector(selector)
   const promptExamples = html`<div class="fg-examples">
     ${tool.examples.map(
-      (example) =>
+      (example, i) =>
         html`<button
           type="button"
           @click=${() => {
+            if (working) return
             prompt.value = samples[example]
             prompt.focus()
             notice('')
           }}
         >
-          ${example}
+          ${video ? ['A paper boat drifting through sunlight', 'Blue dye suspended in clear water', 'Clouds racing over a quiet orchard'][i] : example}
         </button>`,
     )}
   </div>`
@@ -82,11 +66,15 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   >`
   const variants = tool.slug === 'ai-image-generator'
   function usePrompt(text) {
-    if (working || signal.aborted) return
+    if (working || signal.aborted) return false
     prompt.value = text
     prompt.focus({ preventScroll: true })
     prompt.scrollIntoView({ block: 'center' })
-    notice('Prompt ready. Review the engine and picture shape before generating.')
+    notice(
+      video
+        ? 'Prompt ready. Review the model and cost before generating.'
+        : 'Prompt ready. Review the engine and picture shape before generating.',
+    )
   }
   document.title = tool.title + ' · OpenFal'
   render(
@@ -94,10 +82,8 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       ${
         video
           ? html`<div class="fg-heading">
-              <h1>${name} <em>AI Video Generator</em></h1>
-              <p>
-                ${tool.description} ${tool.seconds}s · ${tool.resolution} target. Provider settings apply.
-              </p>
+              <h1>${name} <em>video generator</em></h1>
+              <p>${tool.description} Target · ${tool.seconds}s at ${tool.resolution}. Provider fees apply.</p>
             </div>`
           : imageHeader(tool)
       }
@@ -168,46 +154,17 @@ export function generator(root, tool, runner, openModel, signal, tools) {
         </form>
         ${variants ? gallery() : nothing}
         <div class="fg-output" ?hidden=${variants}>
-          <div>
-            <b aria-hidden="true"></b><strong>Start with an idea.</strong>
-            <p>Describe a scene or start with a picture. Your result will appear here.</p>
-          </div>
+          ${
+            video
+              ? storyPreview()
+              : html`<div>
+                  <b aria-hidden="true"></b><strong>Start with an idea.</strong>
+                  <p>Describe a scene or start with a picture. Your result will appear here.</p>
+                </div>`
+          }
         </div>
       </div>
-      ${
-        video
-          ? html`<div class="ft-wan"></div>
-              <div class="ft-clip"></div>
-              <div class="ft-local-video"></div>`
-          : nothing
-      }
-      ${
-        video
-          ? html`<section class="fg-help">
-              <small>Getting started</small>
-              <h2>How to use ${name}</h2>
-              <ol>
-                <li>
-                  ${tool.needsImage ? 'Choose a starting picture.' : 'Write a prompt or try an example.'} Add
-                  the details you want to keep.
-                </li>
-                <li>
-                  Choose a shape and review the engine. The named model runs through fal with a paid key. The
-                  local options run different models.
-                </li>
-                <li>
-                  Check the price before submitting. Save the result before leaving or use Queue to recover a
-                  provider request.
-                </li>
-              </ol>
-              <a href="#tools">All tools ↗</a>　<a
-                class="fg-doc"
-                href=${'#detail/' + encodeURIComponent(endpoint()) + '/api'}
-                >API reference ↗</a
-              >　<a href="#sandbox">Compare in Sandbox ↗</a>
-            </section>`
-          : imageGuide(tool, tools, usePrompt)
-      }
+      ${video ? videoGuide(tool, tools, usePrompt) : imageGuide(tool, tools, usePrompt)}
     </div>`,
     root,
   )
@@ -319,6 +276,19 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   }
   document.querySelector('body > dialog')?.addEventListener('close', refresh, { signal })
   if (video) {
+    const samples = $('.fg-examples')
+    form.querySelector('fieldset').after(samples)
+    const viewers = Array.from(root.querySelectorAll('.fv-pair video'))
+    signal.addEventListener(
+      'abort',
+      () => {
+        for (const player of viewers) {
+          player.pause()
+          if (player.src.startsWith('blob:')) URL.revokeObjectURL(player.src)
+        }
+      },
+      { once: true },
+    )
     mountClip(root, signal)
     mountVideo(root, runner)
     startWan = mountWan(root, runner, signal)

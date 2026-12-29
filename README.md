@@ -19,7 +19,7 @@
 
 <p align="center">
   <strong>An open-source model catalog and playground for your GPU or provider keys.</strong><br>
-  OpenFal checks your GPU, memory and free disk space, checks whether Z-Image Turbo fits and verifies the download before installation.
+  OpenFal checks your GPU, memory and free disk space to see whether Z-Image Turbo fits. You choose when to download it. OpenFal verifies the files before installation.
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ For AI generation, use **Explore** or **Switch model** to choose ComfyUI, fal.ai
 
 ## Image and video tools
 
-The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editing, caption videos and nine image and video generators. Try a prompt, add a reference, then choose **Review in Playground** to see the exact model input. You can request a quote before you approve generation. Hosted models may cost money, including those with “free” in their page address.
+The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editing, caption videos and nine model-specific image and video generators. Try a prompt and add a reference if the model supports one. For a named video model, open **Model options and cost estimate** and choose **Review in Playground** to see the exact input. [See all eight video editors on desktop and mobile](docs/tools-layout/video-generators.md). You can request a quote before you approve generation. Hosted models may cost money, including those with “free” in their page address.
 
 ### Browser tools
 
@@ -98,7 +98,7 @@ Open **Products → Free tools** to remove a portrait background, enlarge a pict
 
 **Take an edit to another computer.** In [Workflows](https://imagine-art.github.io/OpenFal/#workflows), choose **Photo treatment**, add a picture, and run the steps. Select **Save ZIP** to keep the references, settings and finished results together. Use **Import** on the other computer. You can also keep a picture in Assets and open it in the editor.
 
-**[Local short film](https://imagine-art.github.io/OpenFal/#workflows/film)** has separate prompts for the scene, movement and narration. It combines a local image model, color grading, browser enlargement, Wan video and Kokoro speech. [What it needs and what was tested](docs/creator-workflows.md#local-short-film).
+**[Local short film](https://imagine-art.github.io/OpenFal/#workflows/film)** has separate prompts for the scene, movement and narration. The template links a local image model, color grading, browser enlargement, Wan video and Kokoro speech. The image and speech models have run on a Mac. A full film with the video model still needs a live test. [What it needs and what was tested](docs/creator-workflows.md#local-short-film).
 
 **Run a film workflow without a key.** Open [Caption film](https://imagine-art.github.io/OpenFal/#workflows/clip) and select **Run workflow**. The first prompt paints the backdrop in your browser. The second supplies a caption for each scene. Change the text, choose **Run changes** and download the result. On a phone, edit full-size steps and select each input without dragging tiny ports.
 

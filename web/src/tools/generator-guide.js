@@ -286,10 +286,15 @@ const models = falCatalog()
   .initial.filter(({ category }) => category === 'text-to-image')
   .slice(0, 16)
 
-function exampleCode(tool) {
+export function exampleCode(tool, operations) {
   let language = 'JavaScript',
+    operation = 0,
     edit = false
   function snippet() {
+    if (operations) {
+      const [, id, input] = operations[operation]
+      return falReference.snippet(id, input, language)
+    }
     const body = edit ? { prompt: features[1][3], image_urls: ['YOUR_IMAGE_URL'] } : { prompt: cards[0][2] }
     if (tool.slug === 'kling-image-4' && !edit) {
       body.result_type = 'series'
@@ -307,6 +312,7 @@ function exampleCode(tool) {
     const selected = e.currentTarget,
       host = selected.closest('.fg-code')
     if (selected.dataset.lang) language = selected.dataset.lang
+    else if (operations) operation = Number(selected.dataset.mode)
     else edit = selected.dataset.mode === 'edit'
     for (const button of selected.parentNode.children)
       button.setAttribute('aria-pressed', String(button === selected))
@@ -318,8 +324,8 @@ function exampleCode(tool) {
     <h2>Use ${tool.name} in your application</h2>
     <p>
       Run these examples on a server with your own provider account and client library. Keep credentials on
-      the server. A live request may incur charges. Replace the edit URLs with pictures you have permission to
-      share.
+      the server. A live request may incur charges. Replace any example URLs with pictures you have permission
+      to share.
       ${
         tool.slug === 'kling-image-4'
           ? 'The text example requests a series. The edit example combines two references.'
@@ -333,8 +339,17 @@ function exampleCode(tool) {
         ${['JavaScript', 'Python'].map((lang) => html`<button data-lang=${lang} aria-pressed=${String(language === lang)} @click=${pick}>${lang}</button>`)}
       </div>
       <div role="group" aria-label="Example operation">
-        <button data-mode="text" aria-pressed="true" @click=${pick}>From text</button>
-        <button data-mode="edit" aria-pressed="false" @click=${pick}>From a picture</button>
+        ${
+          operations
+            ? operations.map(
+                ([title], i) =>
+                  html`<button data-mode=${i} aria-pressed=${String(i === 0)} @click=${pick}>
+                    ${title}
+                  </button>`,
+              )
+            : html`<button data-mode="text" aria-pressed="true" @click=${pick}>From text</button>
+                <button data-mode="edit" aria-pressed="false" @click=${pick}>From a picture</button>`
+        }
       </div>
       <button
         class="fg-copy"
@@ -488,7 +503,7 @@ function capabilities(tool, usePrompt) {
   </section>`
 }
 
-function brief(tool) {
+export function brief(tool) {
   function save(e) {
     e.preventDefault()
     const text = [
@@ -497,11 +512,11 @@ function brief(tool) {
         value.trim() ? key + ' · ' + value.trim() : '',
       ).filter(Boolean),
     ].join('\n')
-    download(new Blob([text], { type: 'text/plain' }), 'image-project.txt')
+    download(new Blob([text], { type: 'text/plain' }), tool.video ? 'video-project.txt' : 'image-project.txt')
   }
   return html`<section class="fg-brief">
     <div>
-      <h2>Plan an image project with your team</h2>
+      <h2>Plan ${tool.video ? 'a video' : 'an image'} project with your team</h2>
       <p>
         Download a short brief to share with your team or a provider. This form saves a text file on your
         computer. It never sends your contact details.

@@ -19,9 +19,18 @@ const screens = [
   { width: 390, height: 844 },
 ]
 const guideTops = {
-  'minimax-h3-image': [[1980,3729,4986,6728,9466,10520,11816,13063,13580], [1965,3405,4339,6727,10123,11628,12488,13451,13764]],
-  'kling-image-4': [[2005,5105,6180,10040,11358,12515,13762,14280], [1985,4695,6313,11792,12669,13913,14838,15152]],
-  'mai-image-2.7': [[2005,5077,6088,9743,11000,12602,13740,14257], [1985,4652,6158,11227,12038,14257,15105,15419]]
+  'minimax-h3-image': [
+    [1980, 3729, 4986, 6728, 9466, 10520, 11816, 13063, 13580],
+    [1965, 3405, 4339, 6727, 10123, 11628, 12488, 13451, 13764],
+  ],
+  'kling-image-4': [
+    [2005, 5105, 6180, 10040, 11358, 12515, 13762, 14280],
+    [1985, 4695, 6313, 11792, 12669, 13913, 14838, 15152],
+  ],
+  'mai-image-2.7': [
+    [2005, 5077, 6088, 9743, 11000, 12602, 13740, 14257],
+    [1985, 4652, 6158, 11227, 12038, 14257, 15105, 15419],
+  ],
 }
 
 test.beforeEach(async ({ page }) => {
@@ -102,10 +111,11 @@ for (const tool of generators.filter((item) => !item.video)) {
         await expect(root.locator('.ft-related .ft-cards a')).toHaveCount(15)
       } else {
         const expected = guideTops[slug][Number(phone)]
-        const actual = await root.locator('.fg-guide > section').evaluateAll(els =>
-          els.map(el=>el.getBoundingClientRect().top+scrollY))
+        const actual = await root
+          .locator('.fg-guide > section')
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top + scrollY))
         expect(actual).toHaveLength(expected.length)
-        actual.forEach((y,i)=>expect(Math.abs(y-expected[i])).toBeLessThan(i<3?48:125))
+        actual.forEach((y, i) => expect(Math.abs(y - expected[i])).toBeLessThan(i < 3 ? 48 : 125))
         const film = root.locator('.fg-tour video')
         await expect(film).toHaveJSProperty('muted', true)
         await root.getByLabel('Unmute example').click()
@@ -168,5 +178,195 @@ test('ai-image-generator · private project brief and copy actions', async ({ pa
   const download = await pending
   expect(download.suggestedFilename()).toBe('image-project.txt')
   expect(await readFile(await download.path(), 'utf8')).toContain('Catalog still life')
+  expect(sent).toEqual([])
+})
+
+// Positions are measured from the public page, including the tool navigation strip.
+const moviePages = {
+  'flux-video': [[269, 281, 902, 364], [25, 382, 340, 501], 3, 9],
+  'minimax-h3-max': [[269, 281, 902, 364], [25, 382, 340, 501], 2, 13],
+  'grok-imagine-free': [[345, 281, 826, 393], [93, 346, 272, 477], 1, 10],
+  'seedance-2.0-free': [[269, 348, 902, 431], [25, 394, 340, 513], 2, 8],
+  'seedance-2.5-free': [[269, 348, 902, 431], [25, 370, 340, 489], 2, 8],
+  'ai-video-generator': [[401, 602, 401, 596], [25, 392, 340, 436], 6, 7],
+  'text-to-video': [[401, 627, 401, 621], [25, 450, 340, 494], 6, 8],
+  ugc: [[337, 995, 718, 995], [33, 821, 276, 821], 0, 6],
+}
+
+const guides = {
+  'flux-video': [1122, 994],
+  'grok-imagine-free': [1115, 870],
+  'minimax-h3-max': [1122, 994],
+  'seedance-2.0-free': [1153, 906],
+  'seedance-2.5-free': [1153, 882],
+  ugc: [1172, 1029],
+  'text-to-video': [1424, 888],
+  'ai-video-generator': [1399, 830],
+}
+for (const [slug, spec] of Object.entries(moviePages))
+  for (const screen of screens) {
+    test(slug + ' · video controls and draft · ' + screen.width, async ({ page }) => {
+      const phone = screen.width === 390
+      const [x, y, width, submitTop] = spec[Number(phone)]
+      const named = generators.find((t) => t.slug === slug)
+      const failures = []
+      page.on('pageerror', (error) => failures.push(error.message))
+      await page.setViewportSize(screen)
+      await page.goto('/#tools/' + slug)
+      const root = page.locator('#free-tools')
+      const prompt = root.getByLabel('Video prompt', { exact: true })
+      await expect(prompt).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const box = await prompt.boundingBox()
+      const button = await root.locator(named ? '.fg-generate' : '.ft-video .ft-go').boundingBox()
+      expect(Math.abs(box.x - x), 'prompt left').toBeLessThan(6)
+      expect(Math.abs(box.y - y), 'prompt top').toBeLessThan(15)
+      expect(Math.abs(box.width - width), 'prompt width').toBeLessThan(9)
+      expect(Math.abs(button.y - submitTop), 'review button top').toBeLessThan(15)
+      const guide = await root.locator('.fv-guide > section').first().boundingBox()
+      expect(Math.abs(guide.y - guides[slug][Number(phone)]), 'guide top').toBeLessThan(phone ? 55 : 40)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(screen.width)
+      await expect(root.locator('.fg-endpoints .fg-grid a')).toHaveCount(spec[2])
+      await expect(root.locator('.ft-faq details')).toHaveCount(spec[3])
+      await expect(root.locator('.ft-wan').getByText('Make video', { exact: true })).toBeVisible()
+      await expect(root.locator('.ft-clip summary')).toBeVisible()
+      await expect(root.locator('.ft-local-video summary')).toBeVisible()
+      if (named) {
+        const form = root.locator('.fg-compose')
+        await form.getByText('Model options and cost estimate').click()
+        await expect(form.getByLabel('Generation engine')).toBeVisible()
+        await form.getByLabel('Generation engine').selectOption('wan')
+        await expect(form.getByText('Estimate cost')).toBeHidden()
+        await form.getByLabel('Generation engine').selectOption('fal')
+        await expect(form.getByText('Estimate cost')).toBeVisible()
+        if (!named.needsImage) {
+          await form.locator('.fg-ratios label').nth(1).click()
+          await expect(form.locator('input[name=ratio]:checked')).toHaveValue('9:16')
+        }
+        if (slug === 'flux-video' || slug === 'minimax-h3-max') {
+          await form.locator('.fg-examples button').first().click()
+          await expect(prompt).toHaveValue(/paper boat/)
+          await root.getByLabel('First take').setInputFiles('docs/real-runs/story.mp4')
+          await expect(root.locator('.fv-pair output').first()).toContainText('1280 × 720')
+          await root.locator('.fv-elapsed input[name=first]').fill('20')
+          await root.locator('.fv-elapsed input[name=second]').fill('15')
+          await expect(root.locator('.fv-elapsed output')).toContainText('25.0%')
+        }
+        if (slug !== 'grok-imagine-free') {
+          const panel = root.locator('.fg-rate')
+          await panel.locator('[name=price]').fill('0.05')
+          await panel.locator('[name=count]').fill('4')
+          await expect(panel.locator('output')).toHaveText('$0.20')
+        }
+        if (!named.needsImage) await form.getByText('Optional first frame').click()
+        await form.getByLabel('Reference image').setInputFiles('web/public/portrait.jpg')
+        await expect(root.locator('.fg-doc')).toHaveAttribute(
+          'href',
+          '#detail/' + encodeURIComponent(named.reference) + '/api',
+        )
+        await form.getByText('Remove image', { exact: true }).click()
+        await expect(root.locator('.fg-doc')).toHaveAttribute(
+          'href',
+          '#detail/' + encodeURIComponent(named.needsImage ? named.reference : named.endpoint) + '/api',
+        )
+      } else {
+        const selector = root.getByLabel('Video model', { exact: true })
+        await expect(selector.locator('option')).toHaveCount(slug === 'ugc' ? 2 : 6)
+        await selector.selectOption({ index: 1 })
+        if (slug === 'ugc') {
+          const reel = root.locator('.fm-reel')
+          await expect(reel.locator('.fm-track button')).toHaveCount(10)
+          const active = await reel.locator('[aria-pressed=true]').boundingBox()
+          const left = await reel.getByLabel('Show Portrait setup').boundingBox()
+          const right = await reel.getByLabel('Show Tiny desk companion').boundingBox()
+          expect(left.x + left.width).toBeGreaterThan(0)
+          expect(left.x + left.width).toBeLessThanOrEqual(active.x)
+          expect(right.x).toBeGreaterThanOrEqual(active.x + active.width)
+          expect(right.x).toBeLessThan(screen.width)
+          await reel.getByLabel('Show Tiny desk companion').click()
+          await prompt.focus()
+          await prompt.press('Tab')
+          await expect(prompt).toHaveValue(/toy robot/)
+          await root.getByLabel('Product photo', { exact: true }).setInputFiles('web/public/portrait.jpg')
+          await expect(root.locator('.fm-reference')).toContainText('portrait.jpg')
+          await root.getByText('Remove photo', { exact: true }).click()
+          await expect(root.locator('.fm-reference')).toContainText('Attach a photo')
+        } else await expect(root.locator('.ft-related .ft-cards a')).toHaveCount(15)
+      }
+      if (slug !== 'ugc') {
+        await expect(root.locator('.fg-film video')).toHaveJSProperty('muted', true)
+        await root.locator('.fg-scenes article').first().getByText('Use prompt', { exact: false }).click()
+        await expect(prompt).toHaveValue(/orange coupe/)
+      }
+      const source = root.locator(slug === 'ugc' ? '.fm-grid article' : '.fg-scenes article').first()
+      await source.getByText('Prepare clip', { exact: true }).click()
+      await expect(root.locator('.ft-clip details')).toHaveAttribute('open', '')
+      await expect(prompt).toHaveValue(slug === 'ugc' ? 'A morning routine' : 'Dusk drive')
+      expect(await root.locator('.ft-clip input[name=photos]').evaluate((el) => el.files[0].name)).toBe(
+        slug === 'ugc' ? 'ugc.jpg' : 'after-hours.jpg',
+      )
+      const api = root.locator('.fg-api')
+      await api.getByText('Python', { exact: true }).click()
+      await expect(api.locator('pre')).toContainText('fal_client.subscribe')
+      if (slug === 'ugc') {
+        await expect(api.locator('pre')).toContainText('reference_image_urls')
+        await api.locator('[data-mode]').nth(1).click()
+        await expect(api.locator('pre')).toContainText('seedance-2.5')
+      }
+      const faq = root.locator('.ft-faq details').first()
+      await faq.locator('summary').click()
+      await expect(faq.locator('p')).toBeVisible()
+      expect(failures).toEqual([])
+    })
+  }
+
+test('ugc · a selected local caption clip plays, downloads and releases its URL', async ({ page }) => {
+  await page.goto('/#tools/ugc')
+  const root = page.locator('.fm-reel')
+  await root.getByRole('button', { name: 'Preview selected caption clip' }).click()
+  const player = root.getByRole('dialog')
+  await expect(player).toBeVisible()
+  await expect(player.locator('video')).toHaveJSProperty('videoHeight', 1280, { timeout: 25000 })
+  await expect(player.locator('video')).toHaveJSProperty('videoWidth', 720)
+  const pending = page.waitForEvent('download')
+  await player.getByText('Download preview').click()
+  const file = await pending
+  expect(file.suggestedFilename()).toMatch(/^preview\.(mp4|webm)$/)
+  expect((await readFile(await file.path())).byteLength).toBeGreaterThan(10000)
+  await player.getByText('Close preview').click()
+  await expect(player).toBeHidden()
+  await expect(root.locator('.fm-player video')).not.toHaveAttribute('src', /^blob:/)
+})
+
+test('ugc · review preserves the reference in a local draft for either provider', async ({ page }) => {
+  const sent = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST') sent.push(request.url())
+  })
+  await page.route('https://api.fal.ai/v1/models?**', async (route) => {
+    const id = new URL(route.request().url()).searchParams.get('endpoint_id')
+    const key = id.startsWith('meta/') ? 'reference_image_urls' : 'image_urls'
+    const schema = {
+      type: 'object',
+      required: ['prompt', key],
+      properties: { prompt: { type: 'string' }, [key]: { type: 'array', items: { type: 'string' } } },
+    }
+    const openapi = {
+      paths: { ['/' + id]: { post: { requestBody: { content: { 'application/json': { schema } } } } } },
+    }
+    await route.fulfill({ json: { models: [{ endpoint_id: id, metadata: {}, openapi }] } })
+  })
+  for (const [index, key] of ['reference_image_urls', 'image_urls'].entries()) {
+    await page.goto('/#tools/ugc')
+    await page.getByLabel('Video model', { exact: true }).selectOption({ index })
+    await page.getByLabel('Product photo', { exact: true }).setInputFiles('web/public/portrait.jpg')
+    await page.getByLabel('Video prompt', { exact: true }).fill('Turn the bottle toward the window.')
+    await page.getByRole('button', { name: 'Review in Playground' }).click()
+    await expect(page.locator('#fields [data-field=prompt] textarea')).toHaveValue(
+      'Turn the bottle toward the window.',
+    )
+    const value = page.locator('#fields [data-field="' + key + '"] .attachment-value')
+    await expect(value).toHaveValue(/^\["data:image\/jpeg;base64,/)
+  }
   expect(sent).toEqual([])
 })

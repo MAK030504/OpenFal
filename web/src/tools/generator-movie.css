@@ -1,0 +1,597 @@
+/* General video tools use the plain catalog header. */
+#public-pages:has(.ft-movie) > .ft-news {
+  display: none;
+}
+#public-pages:has(.ft-movie) > .fp-nav {
+  position: fixed;
+  margin: 0;
+  top: 10px;
+}
+#public-pages #free-tools .ft-movie {
+  padding-top: 88px;
+  padding-bottom: 0;
+  isolation: isolate;
+}
+.ft-movie .ft-crumb {
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 0 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+}
+#public-pages .ft-movie .ft-crumb a {
+  color: var(--ink);
+}
+.ft-movie .fm-first {
+  text-align: center;
+  padding: 112px 0 96px;
+}
+.ft-movie .fm-title span {
+  display: inline-block;
+  padding: 7px 12px;
+  border: 1px solid;
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 23px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  border-radius: 4px;
+}
+#public-pages .ft-movie h1 {
+  font:
+    595 clamp(70px, 7.8vw, 114px)/0.84 'Inter Variable',
+    sans-serif;
+  max-width: 760px;
+  letter-spacing: -0.065em;
+  margin: 25px auto 14px;
+  text-wrap: balance;
+}
+.ft-movie .fm-title p {
+  font:
+    20px/25px Georgia,
+    serif;
+  margin: 0 auto;
+  max-width: 620px;
+  min-height: 50px;
+  letter-spacing: 0;
+}
+.ft-movie[data-tool='text-to-video'] .fm-title p {
+  min-height: 75px;
+}
+.ft-movie .ft-video {
+  border: 1px solid #d8d8d8;
+  border-radius: 48px;
+  padding: 8px;
+  margin: 30px auto 0;
+  max-width: 680px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px 135px;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+.ft-movie .ft-video textarea {
+  width: 100%;
+  height: 41px;
+  font:
+    20px/1.2 Georgia,
+    serif;
+  min-width: 0;
+  padding: 8px 12px 6px 18px;
+  background: white;
+  border: 0;
+  resize: vertical;
+  display: block;
+}
+.ft-movie .ft-video select {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  padding: 8px 9px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  border-radius: 22px;
+  height: 38px;
+  background: #f7f7f7;
+  color: #232323;
+}
+.ft-movie .ft-video .ft-go {
+  height: 52px;
+  border: 0;
+  background: var(--accent);
+  color: white;
+  padding: 10px 20px;
+  width: 100%;
+  border-radius: 30px;
+  font-size: 17px;
+  font-weight: 550;
+}
+.ft-movie .ft-video .ft-go:hover {
+  background: var(--ink);
+}
+.fm-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px auto 54px;
+  font-size: 12px;
+  color: #575757;
+  letter-spacing: 0;
+}
+#public-pages .fm-links a,
+#public-pages .fm-routes a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ft-movie .fg-film {
+  margin-inline: auto;
+}
+.ft-movie .fv-guide .fg-run {
+  background: white;
+}
+#public-pages .ft-movie .fg-guide .ft-related {
+  margin-bottom: 0;
+}
+.ft-movie .fg-guide .fg-scenes .fg-grid article {
+  min-height: 511px;
+}
+#public-pages #free-tools .ft-movie[data-tool='ugc'] {
+  --ink: #451498;
+  --tint: #c5e9ff;
+  --accent: #145dec;
+  padding-top: 0;
+}
+.ft-movie[data-tool='ugc'] .fm-first {
+  background: #e5ece7;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 128px 0 38px;
+  overflow: hidden;
+}
+.ft-movie[data-tool='ugc'] .fm-title span {
+  font-size: 24px;
+  background: #d3c9ff;
+  border: 0;
+  line-height: 30px;
+  padding: 12px 18px;
+}
+#public-pages .ft-movie[data-tool='ugc'] h1 {
+  font-size: clamp(48px, 5vw, 80px);
+  max-width: 100%;
+  line-height: 1;
+  margin-block: 26px 14px;
+}
+.ft-movie[data-tool='ugc'] .fm-title p {
+  font-family: 'Inter Variable', sans-serif;
+  font-size: 18px;
+  max-width: 650px;
+}
+.fm-reel {
+  position: relative;
+  margin: 30px 0 33px;
+  min-width: 0;
+  width: 100%;
+}
+.fm-track {
+  display: flex;
+  touch-action: pan-y pinch-zoom;
+  align-items: center;
+}
+/* Embla translates the slot by a full track width when a card wraps.
+   Scale only its child so that distance stays constant. */
+.fm-slot {
+  flex: 0 0 min(24%, 324px);
+  min-width: 0;
+  aspect-ratio: 9/16;
+}
+.fm-track button {
+  position: relative;
+  padding: 0;
+  border: none;
+  background: #f2f2f2;
+  border-radius: 9px;
+  overflow: hidden;
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: white;
+  cursor: pointer;
+  scale: 0.58;
+  box-shadow: 0 18px 35px #1112;
+  transition: scale 0.24s ease;
+}
+.fm-track button[data-distance='1'] {
+  scale: 0.75;
+}
+.fm-track button[aria-pressed='true'] {
+  scale: 1;
+}
+.fm-track button:focus-visible {
+  outline: 4px solid var(--accent);
+}
+.fm-track button img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+.fm-track button span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  color: white;
+  background: linear-gradient(transparent, #151515cc);
+  padding: 45px 12px 22px;
+  font-size: 18px;
+  text-align: left;
+}
+.ft-movie[data-tool='ugc'] .ft-video {
+  border-radius: 12px;
+  box-shadow: 0 10px 24px #17171726;
+  background: white;
+  max-width: 800px;
+  grid-template-columns: minmax(0, 1fr) 230px 40px;
+  gap: 5px 12px;
+  align-items: start;
+  grid-template-areas: 'prompt prompt go' 'use use go' 'picture model model' 'status status status';
+  padding: 11px 12px 10px 16px;
+}
+.ft-movie[data-tool='ugc'] .ft-video textarea {
+  grid-area: prompt;
+  height: 33px;
+  padding: 4px 0;
+  font-size: 18px;
+}
+.ft-movie[data-tool='ugc'] .ft-video .ft-go {
+  grid-area: go;
+  width: 40px;
+  height: 40px;
+  background: #161616;
+  color: white;
+  font-size: 25px;
+  padding: 0;
+  border-radius: 4px;
+}
+.ft-movie[data-tool='ugc'] .ft-video select {
+  grid-area: model;
+  border: 0;
+  font-size: 13px;
+  padding: 4px;
+  height: 28px;
+  text-align: right;
+  background: white;
+}
+.fm-reference {
+  grid-area: picture;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+}
+.fm-reference label {
+  min-width: 0;
+  cursor: pointer;
+  font-size: 14px;
+  position: relative;
+  height: 28px;
+  line-height: 28px;
+  color: var(--ink);
+}
+.fm-reference label span {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fm-reference input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.fm-reference label:focus-within {
+  outline: 2px solid var(--accent);
+}
+.fm-use,
+.fm-reference button {
+  border: 0;
+  border-radius: 3px;
+  background: #f5f4fa;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 19px;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+.fm-use {
+  grid-area: use;
+  justify-self: start;
+  margin-bottom: 8px;
+}
+.ft-movie[data-tool='ugc'] output {
+  grid-area: status;
+  font-size: 13px;
+}
+.ft-movie[data-tool='ugc'] .fm-links {
+  margin-bottom: 0;
+}
+#public-pages .fm-content .fm-summary {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding-block: 74px;
+}
+#public-pages .fm-summary span {
+  font-size: 16px;
+  color: #475148;
+  border: 0;
+  background: transparent;
+}
+.fm-directions,
+.fm-routes,
+.fm-grid > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 48px;
+}
+.fm-directions article {
+  padding: 24px;
+  background: #f4f4f4;
+  border-radius: 6px;
+}
+#public-pages .fm-directions article p {
+  font-size: 17px;
+}
+.fm-directions h3,
+.fm-routes h3 {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+  margin: 0 0 16px;
+}
+.fm-routes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 0;
+}
+.fm-routes > div {
+  border-radius: 8px;
+  background: #f6f6f6;
+  padding: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  min-height: 350px;
+}
+.fm-routes a {
+  margin-top: auto;
+}
+.fm-grid > div {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fm-grid article {
+  border: 1px solid #dedede;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-radius: 7px;
+  overflow: hidden;
+}
+.fm-grid img {
+  width: 100%;
+  aspect-ratio: 5/6;
+  object-fit: cover;
+}
+.fm-grid button {
+  margin-left: 7px;
+  padding: 6px 8px;
+  background: var(--tint);
+  color: var(--ink);
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.fm-grid small:empty {
+  display: none;
+}
+@media (max-width: 850px) {
+  .ft-wrap.ft-movie {
+    --gutter: 16px;
+  }
+  .ft-movie .ft-crumb {
+    padding: 0 12px;
+    font-size: 11px;
+  }
+  .ft-movie .fm-first {
+    padding: 64px 0;
+  }
+  .ft-movie .fm-title span {
+    font-size: 14px;
+    line-height: 17px;
+    padding: 5px 9px;
+  }
+  #public-pages .ft-movie h1 {
+    font-size: clamp(30px, 9.6vw, 46px);
+    line-height: 38px;
+    margin: 20px auto 12px;
+  }
+  .ft-movie .fm-title p {
+    font-size: 16px;
+    line-height: 20px;
+    min-height: 60px;
+  }
+  .ft-movie[data-tool='text-to-video'] .fm-title p {
+    min-height: 80px;
+  }
+  .ft-movie .ft-video {
+    margin-top: 28px;
+    padding: 8px;
+    grid-template-columns: 98px 135px minmax(0, 1fr);
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .ft-movie .ft-video textarea {
+    height: 36px;
+    font-size: 16px;
+    grid-column: 1/-1;
+    padding-inline: 4px;
+  }
+  .fm-links {
+    margin-bottom: 28px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ft-movie .fg-guide .fg-scenes .fg-grid article {
+    min-height: 392px;
+  }
+  .ft-movie[data-tool='ugc'] .fm-first {
+    padding: 108px 16px 36px;
+  }
+  .ft-movie[data-tool='ugc'] .fm-title span {
+    font-size: 21px;
+    line-height: 26px;
+    padding: 8px 12px;
+  }
+  #public-pages .ft-movie[data-tool='ugc'] h1 {
+    font-size: 39px;
+    line-height: 38px;
+    max-width: 340px;
+  }
+  .ft-movie[data-tool='ugc'] .fm-title p {
+    font-size: 16px;
+  }
+  .fm-reel {
+    margin: 28px -16px 30px;
+    width: calc(100% + 32px);
+  }
+  .fm-slot {
+    flex-basis: 58%;
+  }
+  .ft-movie[data-tool='ugc'] .ft-video {
+    padding: 12px 12px 10px 16px;
+    grid-template-columns: minmax(0, 1fr) 140px 40px;
+  }
+  .ft-movie[data-tool='ugc'] .ft-video textarea {
+    height: 52px;
+    font-size: 16px;
+  }
+  .ft-movie[data-tool='ugc'] .ft-video select {
+    font-size: 12px;
+  }
+  .fm-reference {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  #public-pages .fm-content .fm-summary {
+    gap: 10px;
+    padding-block: 36px;
+    display: grid;
+    text-align: center;
+  }
+  #public-pages .fm-summary span {
+    padding: 0;
+  }
+  .fm-directions,
+  .fm-routes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 22px;
+  }
+  .fm-directions article {
+    padding: 16px;
+  }
+  .fm-directions h3,
+  .fm-routes h3 {
+    font-size: 21px;
+    margin-bottom: 12px;
+  }
+  .fm-routes > div {
+    min-height: 250px;
+    padding: 25px;
+  }
+  .fm-grid > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-top: 30px;
+  }
+  .fm-grid img {
+    aspect-ratio: 1/1;
+  }
+}
+
+.fm-preview {
+  position: absolute;
+  top: 12px;
+  left: calc(50% + min(12%, 162px) - 48px);
+  width: 34px;
+  height: 34px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 50%;
+  font-size: 15px;
+  color: #191919;
+  cursor: pointer;
+  padding: 0;
+}
+.fm-player {
+  margin: auto;
+  padding: 18px;
+  max-width: min(90vw, 390px);
+  max-height: 90vh;
+  border: 0;
+  border-radius: 12px;
+  overflow: auto;
+  color: #181818;
+  background: white;
+}
+.fm-player::backdrop {
+  background: #191819a6;
+}
+.fm-player output {
+  display: block;
+  font-size: 14px;
+  margin: 10px auto;
+}
+.fm-player video {
+  width: auto;
+  max-width: 100%;
+  height: 58vh;
+  display: block;
+  margin: auto;
+}
+.fm-player [hidden] {
+  display: none;
+}
+.fm-player button,
+.fm-player a {
+  background: #f0eefc;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.fm-player a:not([hidden]) {
+  display: inline-block;
+  margin-top: 12px;
+}
+@media (max-width: 850px) {
+  .fm-preview {
+    left: calc(79% - 46px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fm-track button {
+    transition: none;
+  }
+}

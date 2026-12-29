@@ -1,8 +1,5 @@
 import { photoPage } from './photo-page.js'
-import { mountClip } from './clip.js'
 import { html, render, nothing } from 'lit-html'
-import { mountWan } from './wan-panel.js'
-import { mountVideo } from './video.js'
 import { imageTool } from './image.js'
 import './tools.css'
 import './generator.css'
@@ -10,6 +7,9 @@ import './photo-page.css'
 import { generators } from './generator-catalog.js'
 import { directory } from './directory.js'
 import { generator } from './generator.js'
+import { moviePage } from './generator-movie.js'
+import './generator-video.css'
+import './generator-movie.css'
 
 const images = [
   [
@@ -97,11 +97,7 @@ function mount(root, slug, openModel, runner, signal) {
     if (!editor || signal.aborted) return
     await editor.load(src)
   }
-  const start = (e) => {
-    e.preventDefault()
-    const data = new FormData(e.target)
-    openModel(data.get('model'), { prompt: data.get('prompt') })
-  }
+  if (t?.models) return moviePage(root, t, [...images, ...videos], openModel, runner, signal)
   document.title = (t?.name || 'Tools') + ' · OpenFal'
   render(
     html`<div class=${photo ? 'ft-wrap ft-picture' : 'ft-wrap'} data-tool=${slug || 'all'}>
@@ -117,41 +113,7 @@ function mount(root, slug, openModel, runner, signal) {
           ${t?.description || 'Remove backgrounds, resize and extend images in your browser. Create video with ComfyUI, a Google Colab notebook or your provider key.'}
         </p>
       </div>
-      ${
-        t?.models
-          ? html`<form class="ft-video" @submit=${start}>
-                <textarea
-                  required
-                  rows="4"
-                  name="prompt"
-                  aria-label="Video prompt"
-                  placeholder=${t.slug === 'ugc' ? 'What should the creator say?' : 'Describe your video'}
-                ></textarea>
-                <select name="model" aria-label="Video model">
-                  ${t.models.map((id) => html`<option>${id}</option>`)}
-                </select>
-                <button class="ft-go">Review in Playground →</button>
-                <p>Playground uses a paired provider key and incurs charges after confirmation.</p>
-                <a
-                  href="#colab"
-                  @click=${(e) => {
-                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
-                    document.getElementById('colab').job = {
-                      prompt: root.querySelector('[name=prompt]').value,
-                      kind: 'video',
-                      start: !!root.querySelector('.ft-local-video input[type=file]')?.files.length,
-                    }
-                  }}
-                  ><u>Prepare Google Colab notebook ↗</u></a
-                >
-              </form>
-              <div class="ft-wan"></div>
-              <div class="ft-clip"></div>
-              <div class="ft-local-video"></div>`
-          : t
-            ? html`<div class="ft-surface"></div>`
-            : nothing
-      }
+      ${t ? html`<div class="ft-surface"></div>` : nothing}
       ${
         photo
           ? photoPage(t, [...images, ...videos], openSample)
@@ -163,10 +125,5 @@ function mount(root, slug, openModel, runner, signal) {
     </div>`,
     root,
   )
-  if (t?.models) {
-    mountClip(root, signal)
-    mountVideo(root, runner)
-    mountWan(root, runner, signal)
-  }
   if (photo) editor = imageTool.mount(root.querySelector('.ft-surface'), t, runner, signal)
 }
