@@ -33,6 +33,6 @@ test('trainer sends the selected mode and presents queue observations and real t
   assert.deepEqual(received.map(input => input.is_style), [true, false])
   const poll = () => runMedia({ action: 'status', kind: 'train', requestId: 'example' }, client)
   assert.equal((await poll()).position, 0)
-  assert.deepEqual((await poll()).messages, ['starting'])
+  assert.deepEqual((await poll()).logs, ['starting'])
   assert.deepEqual(await poll(), { status: 'COMPLETED', url, config })
 })

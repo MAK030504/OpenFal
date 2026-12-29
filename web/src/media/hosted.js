@@ -72,4 +72,22 @@ export const mediaFields = {
       diarization_segments: array(object({ timestamp, speaker: string }, ['timestamp', 'speaker'])),
     }, ['text', 'inferred_languages', 'diarization_segments']),
   },
+  'fal-ai/wizper': {
+    category: 'speech-to-text',
+    description: 'Transcribe a recording or translate it into English with timed segments.',
+    input: object({
+      audio_url: string,
+      task: { type: 'string', enum: ['transcribe', 'translate'], default: 'transcribe' },
+      language: { ...nullable({ type: 'string', enum: languages }), default: 'en' },
+      chunk_level: { type: 'string', default: 'segment' },
+      max_segment_len: { type: 'integer', minimum: 10, maximum: 29, default: 29 },
+      merge_chunks: { type: 'boolean', default: true },
+      version: { type: 'string', default: '3' },
+    }, ['audio_url']),
+    output: object({
+      text: string,
+      chunks: array(object({ timestamp, text: string }, ['timestamp', 'text'])),
+      languages: array({ type: 'string', enum: languages }),
+    }, ['text', 'chunks', 'languages']),
+  },
 }

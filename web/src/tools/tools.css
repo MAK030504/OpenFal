@@ -441,3 +441,30 @@
 .ft-work [hidden] { display:none !important }
 .ft-work .ft-expansion {flex:1 0 100%}
 .ft-work .ft-expansion input {font:inherit}
+
+.ft-revisions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ft-revisions button {
+  padding: 5px 9px;
+  min-height: 32px;
+  background: #fff;
+  border: 1px solid #dedede;
+  color: #262626;
+  font-size: 13px;
+}
+.ft-revisions button:hover:not(:disabled) {
+  background: var(--tint, #f1f1f1);
+}
+.ft-revisions button:disabled { opacity: .5; }
+.ft-picture .ft-settings[hidden] ~ .ft-options:has(~ .ft-revisions:not([hidden])) {
+  position: static;
+  margin-top: 10px;
+}
+.ft-picture .ft-settings[hidden] ~ .ft-revisions {
+  margin-top: 10px;
+  justify-content: center;
+}

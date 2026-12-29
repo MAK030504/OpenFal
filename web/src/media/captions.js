@@ -1,0 +1,73 @@
+import { compile } from './vendor/webvtt.js'
+
+export function captions(chunks, duration) {
+  if (!Array.isArray(chunks) || !chunks.length) throw Error('No timed speech found. Select a clip with speech.')
+  const limit = Math.round(duration * 1000) / 1000
+  let last = 0
+  return chunks.map(({ timestamp, text }, index) => {
+    const start = Math.round(timestamp?.[0] * 1000) / 1000
+    const end = Math.min(limit, Math.round((timestamp?.[1] ?? chunks[index + 1]?.timestamp?.[0] ?? limit) * 1000) / 1000)
+    if (!Number.isFinite(timestamp?.[0]) || !Number.isFinite(end) || start < last || end <= start || !text?.trim())
+      throw Error('Check the text and time range of caption ' + (index + 1) + '. Keep captions in order inside the selection.')
+    last = start
+    return { start, end, text: text.trim().replace(/\s+/g, ' ') }
+  })
+}
+
+export function webvtt(cues) {
+  return compile({
+    valid: true,
+    cues: cues.map(({ start, end, text }, i) => ({
+      identifier: String(i + 1), start, end, styles: '',
+      text: text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
+    })),
+  })
+}
+
+// Use the same video decoder, audio resampler and encoder as the local film workflow.
+// Time zero for both the audio and the captions is the beginning of the selected range.
+export async function burnCaptions({ file, speech, cues, signal, progress }) {
+  const [{ encodeFrames }, { readMovie }, { narration }] = await Promise.all([
+    import('../tools/media-export.js'), import('../tools/movie-reader.js'), import('../tools/narration.js'),
+  ])
+  const audio = await narration(speech, signal)
+  const reader = file ? await readMovie(file, signal) : null
+  try {
+    const video = reader?.video
+    if (video && video.videoWidth * video.videoHeight > 4096 * 2160) throw Error('Use a movie up to 4K.')
+    const canvas = document.createElement('canvas')
+    const width = canvas.width = video ? Math.ceil(video.videoWidth / 2) * 2 : 1280
+    const height = canvas.height = video ? Math.ceil(video.videoHeight / 2) * 2 : 720
+    const ctx = canvas.getContext('2d', { alpha: false })
+    return await encodeFrames({
+      canvas, audio, signal, format: 'auto', progress, total: audio.duration,
+      async draw(time) {
+        ctx.fillStyle = '#151320'
+        ctx.fillRect(0, 0, width, height)
+        if (reader) {
+          const frame = await reader.seek(Math.min(time, Math.max(0, reader.duration - 1 / 24)))
+          ctx.drawImage(frame, 0, 0, width, height)
+        }
+        const words = cues.filter((cue) => time >= cue.start && time < cue.end).map((cue) => cue.text).join(' ')
+        if (!words) return
+        const size = Math.min(width / 17, height / 15)
+        ctx.font = 'bold ' + size + 'px sans-serif'
+        const lines = ['']
+        for (const word of words.split(' ')) {
+          const line = (lines.at(-1) + ' ' + word).trim()
+          if (lines.at(-1) && ctx.measureText(line).width > width * 0.88) lines.push(word)
+          else lines[lines.length - 1] = line
+        }
+        if (lines.length > 10) throw Error('Shorten long captions before burning them into a video.')
+        const top = height * 0.92 - lines.length * size * 1.15
+        ctx.fillStyle = '#000b'
+        ctx.fillRect(0, top, width, height - top)
+        ctx.fillStyle = 'white'
+        ctx.textAlign = 'center'
+        lines.forEach((line, i) => ctx.fillText(line, width / 2, top + size * (1 + i * 1.15), width * 0.92))
+      },
+    })
+  } finally {
+    reader?.close()
+  }
+}

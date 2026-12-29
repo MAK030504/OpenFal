@@ -51,12 +51,13 @@ for (const width of [1440, 390]) {
       const instructions = await download(page, guide.getByText('llms.txt ↓'), 'llms.txt')
       expect(instructions).toContain(JSON.stringify(data))
       await clipboard(page, guide.getByRole('button', { name: 'Copy for agent' }), instructions)
-      await guide.locator('.am-cancel summary').click()
+      for (const extra of ['upload', 'error', 'cancel'])
+        await guide.locator('.am-' + extra + ' summary').click()
       for (const language of falReference.languages) {
         await guide.getByLabel('Code language').selectOption(language)
         const queue = falReference.queue(id, data, language)
         for (const [step, code] of Object.entries({ start: falReference.snippet(id, data, language), ...queue })) {
-          const sample = guide.locator((step === 'cancel' ? '.am-cancel' : '[data-step=' + step + ']') + ' .am-code')
+          const sample = guide.locator((['cancel', 'error', 'upload'].includes(step) ? '.am-' + step : '[data-step=' + step + ']') + ' .am-code')
           expect(await sample.locator('pre').textContent()).toBe(code)
           await clipboard(page, sample.locator('button'), code)
         }

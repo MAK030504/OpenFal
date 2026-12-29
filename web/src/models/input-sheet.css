@@ -253,7 +253,9 @@ body #detail .tabs {
 }
 @media (min-width: 731px) {
   body #detail .endpoint a.detail-back {
-    display: none;
+    display: inline-flex;
+    padding: 6px;
+    flex: none;
   }
 }
 @media (max-width: 730px) {

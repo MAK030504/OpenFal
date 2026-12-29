@@ -1,3 +1,4 @@
+import { compare, requests, requestFields, total } from './batch.js'
 import { settings } from './controls.js'
 import { editorHistory } from '../workflows/edits.js'
 import { photoTask } from './photos.js'
@@ -5,7 +6,7 @@ import { fileData } from '../console/file-data.js'
 import { download } from '../console/store.js'
 import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
-import { comparisonEngine, choicesFor, isPaid, modes, ratios } from './engine.js'
+import { comparisonEngine, choicesFor, isPaid, modes, ratios, mediaUrl } from './engine.js'
 import { history, restoreEdits } from './history.js'
 import { saveAsset, usd, exportJSON } from '../console/store.js'
 import './sandbox.css'
@@ -31,7 +32,16 @@ export function mountSandbox(
 ) {
   root.innerHTML = `
   <div class="sb-top"><h1>Sandbox</h1><label>Show Metadata <input id="meta" type="checkbox" checked></label></div>
-  <div class="sb-notice"><span>Compare one prompt across models, or pick Color and crop to edit your photo on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a><button aria-label="Dismiss breakdown" type="button">×</button></div>
+  <div class="sb-notice"><span>Compare up to four models with one prompt, or pick Color and crop to edit a photo on this device.</span> <a href="#compute">Check GPU</a> <a href="#colab">Google Colab</a> <a href="#spending">Spending controls</a><button aria-label="Dismiss breakdown" type="button">×</button></div>
+  <div class="sb-find" hidden>
+    <input aria-label="Search comparisons" type="search" placeholder="Search prompts, models or requests">
+    <label>Color <input type="color" aria-label="Match color" value="#247ebf"></label>
+    <button type="button" id="sb-color">Find closest colors</button>
+    <input type="file" id="sb-match" hidden accept="image/png,image/jpeg,image/webp">
+    <button type="button" id="sb-by-image">Find similar pictures</button>
+    <button type="button" id="sb-clear">Clear search</button>
+    <span aria-live="polite"></span>
+  </div>
   <div id="comparison"></div>
   <div class="sb-panel">
   <div class="sb-collapse"><button type="button" aria-expanded="true" aria-label="Toggle composer">⌄</button>
@@ -51,11 +61,12 @@ export function mountSandbox(
     <label class="sb-attach" hidden>＋ Images<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" aria-label="Input images"></label>
     <select id="sb-ratio" aria-label="Aspect ratio"></select></div></div>
     <div class="sb-line sb-picks"><details><summary>Models</summary><div class="sb-menu"><input aria-label="Find model" type="search" placeholder="Search models and providers"><div id="compareModels"></div></div></details>
-    <label>Seed<input type="number" aria-label="Seed" min="0" max="2147483644" value="42" required></label>
+    <label>Seed<input type="number" aria-label="Seed" min="0" max="2147483647" value="42" required></label>
     </div>
     <div class="sb-line sb-submit"><span id="charges"></span><select aria-label="Runs per model" id="sb-count"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select><button class="primary">Run　⌘ ↵</button></div>
   </form>
-  <div class="sb-feedback"><button type="button" id="sb-price" hidden>Estimate cost</button><button type="button" id="sb-stop" hidden>Stop runs</button><span role="status"></span></div>
+  <ul class="sb-quote" hidden></ul>
+  <div class="sb-feedback"><button type="button" id="sb-price" hidden>Estimate cost</button><button type="button" id="sb-stop" hidden>Stop and request cancellation</button><span role="status"></span></div>
   </div>`
   const $ = (s) => root.querySelector(s)
   $('.sb-notice button').onclick = () => ($('.sb-notice').hidden = true)
@@ -64,7 +75,7 @@ export function mountSandbox(
     count = $('#sb-count'),
     seed = $('[type=number]'),
     prompt = $('textarea'),
-    find = $('[type=search]'),
+    find = $('#composer [type=search]'),
     panel = $('.sb-panel')
   const addOptions = (node, items) => {
     for (const [key, label] of Object.entries(items)) node.add(new Option(label, key))
@@ -95,6 +106,7 @@ export function mountSandbox(
     images = [],
     rounds = [],
     busy = false,
+    recovering = false,
     stopped = false,
     reading = false,
     quote
@@ -164,6 +176,7 @@ export function mountSandbox(
   }
   const clearPrice = () => {
     quote = undefined
+    $('.sb-quote').hidden = true
     notice('')
   }
   function update() {
@@ -178,13 +191,20 @@ export function mountSandbox(
     $('[data-open]').hidden = !draft
     $('[data-open]').disabled = $('[data-save]').disabled = busy || reading || saving
     edits.lock(busy || reading)
+    seed.max = String(2147483648 - Number(count.value))
     const chosen = picks(),
       q = selected.size,
       missing = q - chosen.length,
       n = q * Number(count.value)
-    $('summary').textContent = q + (photos ? ' look' : ' model') + (q === 1 ? '' : 's') + '　⌄'
+    $('#composer summary').textContent = q + (photos ? ' look' : ' model') + (q === 1 ? '' : 's') + '　⌄'
     const paid = chosen.filter(isPaid).length * Number(count.value)
-    $('summary').title = chosen.map(modelName).join(', ')
+    const setup = chosen.some((item) =>
+      (isPaid(item) && !runner.status?.providers?.includes(item.provider)) ||
+      (item.provider === 'comfyui' && !item.model),
+    )
+    $('#composer button').textContent = setup ? 'Set up' : photos ? 'Apply edits' : 'Run　⌘ ↵'
+    $('#sb-price').textContent = setup ? 'Set up estimates' : 'Estimate cost'
+    $('#composer summary').title = chosen.map(modelName).join(', ')
     $('#sb-price').hidden = !!missing || !chosen.some((x) => x.provider === 'fal') || busy
     $('#charges').textContent = missing
       ? 'Reconnect or remove ' + missing + ' unavailable choice' + (missing === 1 ? '' : 's')
@@ -199,22 +219,19 @@ export function mountSandbox(
           ' · ' +
           (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
         : 'Choose models'
-    const needsKey = chosen.some((item) => isPaid(item) && !runner.status?.providers?.includes(item.provider))
-    const needsModel = chosen.some((item) => item.provider === 'comfyui' && !item.model)
-    if (needsKey || needsModel) $('#charges').textContent += needsKey ? ' · Key needed' : ' · Model needed'
-    $('#composer button').textContent = needsKey || needsModel ? 'Set up to run' : photos ? 'Apply edits' : 'Run　⌘ ↵'
+    if (setup && !missing) $('#charges').textContent += paid ? ' · Key required' : ' · Model required'
     $('#composer button').disabled = busy || reading || !q || !!missing || n > 16
     $('.sb-attach').hidden = !mode.value.startsWith('image-')
     upload.multiple = !photos
     $('#sb-options').disabled = busy || reading || !q || !!missing
     $('.sb-picks > label').hidden = photos || !chosen.some((x) => !['imagineart', 'replicate'].includes(x.provider))
-    $('#sb-stop').hidden = !busy
+    $('#sb-stop').hidden = !busy || recovering
     for (const input of $('#composer').querySelectorAll('textarea,input,select')) input.disabled = busy || reading
     seed.disabled = busy || reading || photos
     $('#meta').disabled = busy || reading
   }
   function showChoices() {
-    if (selected.has('comfyui:') && runner.status?.models.length) {
+    if (selected.has('comfyui:') && runner.status?.models?.length) {
       selected.delete('comfyui:')
       const model = readyName(runner.status)
       if (model) selected.add('comfyui:' + model)
@@ -228,7 +245,7 @@ export function mountSandbox(
     }
     const items = options.filter((x) => [x.title, x.id, x.provider].join(' ').toLowerCase().includes(q))
     items.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
-    if (!$('details').open) {
+    if (!$('#composer details').open) {
       update()
       return
     }
@@ -325,15 +342,15 @@ export function mountSandbox(
     edits.record()
   }
   find.oninput = showChoices
-  $('details').ontoggle = () => {
-    if ($('details').open) {
+  $('#composer details').ontoggle = () => {
+    if ($('#composer details').open) {
       void localOptions()
       showChoices()
       find.focus()
     }
   }
   root.addEventListener('click', (e) => {
-    if (!e.target.closest('details')) $('details').open = false
+    if (!e.target.closest('details')) $('#composer details').open = false
   })
   $('#composer').addEventListener('input', (e) => {
     if (e.target !== find) {
@@ -364,6 +381,7 @@ export function mountSandbox(
     }).catch(() => notice('Could not open settings. Reopen Sandbox.'))
   }
   $('#sb-stop').onclick = () => {
+    if (!confirm('Stop unsent runs and request cancellation for active queued jobs? Already started work may still finish and be billed.')) return
     stopped = true
     notice('Stopping. Already submitted work may finish and incur charges. Check Queue.')
   }
@@ -454,6 +472,40 @@ export function mountSandbox(
       edits.record()
     }
   }
+  async function share(round) {
+    const dialog = document.createElement('dialog')
+    dialog.className = 'sb-config'
+    dialog.setAttribute('aria-label', 'Share comparison')
+    dialog.onclose = () => dialog.remove()
+    root.append(dialog)
+    const close = () => dialog.close()
+    render(html`<p>Collecting finished pictures and videos…</p><button @click=${close}>Cancel</button>`, dialog)
+    dialog.showModal()
+    try {
+      const { packageGallery } = await import('./gallery.js')
+      const file = new File([await packageGallery({ ...round, images: [] })], 'openfal-comparison.zip', { type: 'application/zip' })
+      if (!dialog.open) return
+      const data = { files: [file] }
+      const send = async () => {
+        try {
+          await navigator.share(data)
+          close()
+        } catch (error) {
+          if (error.name !== 'AbortError') dialog.querySelector('p').textContent = 'Sharing failed. Save the file and send it from your device.'
+        }
+      }
+      render(html`<h2>Share comparison</h2>
+        <p>The ZIP includes ${round.results.filter((tile) => tile.url).length} finished files, your prompt and model settings.
+        The recipient can extract it and open index.html offline. Input files and credentials stay here.</p>
+        <div class="sb-actions">
+          ${navigator.canShare?.(data) && navigator.share ? html`<button @click=${send}>Choose where to share</button>` : nothing}
+          <button @click=${() => { download(file, file.name); close() }}>Save ZIP to share</button>
+          <button @click=${close}>Cancel</button>
+        </div>`, dialog)
+    } catch (error) {
+      if (dialog.open) render(html`<p>${error.message}</p><button @click=${close}>Close</button>`, dialog)
+    }
+  }
   async function gallery(round) {
     if (
       !confirm(
@@ -485,7 +537,112 @@ export function mountSandbox(
       notice('Cannot edit that result directly. Open the image link and import it in Assets.')
     }
   }
+  const search = $('.sb-find input[type=search]')
+  const searchNote = $('.sb-find span')
+  let scores, searchVersion = 0
+  const resetSearch = () => {
+    searchVersion++
+    search.value = ''
+    scores = undefined
+    searchNote.textContent = ''
+  }
+  $('#sb-clear').onclick = () => {
+    resetSearch()
+    draw()
+  }
+  search.oninput = () => draw()
+  async function findPictures(query) {
+    const version = ++searchVersion
+    const current = () => version === searchVersion
+    searchNote.textContent = 'Comparing colors on this device…'
+    const tiles = rounds.filter((r) => !r.mode.endsWith('video')).flatMap((r) => r.results.filter((t) => t.url))
+    try {
+      const { rankPictures } = await import('./find.js')
+      const result = await rankPictures(tiles, query, current)
+      if (!current()) return
+      scores = result
+      searchNote.textContent = result.size + ' of ' + tiles.length + ' pictures ranked by color. Videos and unavailable files are hidden.'
+      draw()
+    } catch {
+      if (current()) searchNote.textContent = 'Choose a readable JPG, PNG or WebP picture up to 10 MB.'
+    }
+  }
+  $('#sb-color').onclick = () => findPictures($('.sb-find input[type=color]').value)
+  $('#sb-by-image').onclick = () => $('#sb-match').click()
+  $('#sb-match').onchange = (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (file) findPictures(file)
+  }
+  function visibleRounds() {
+    const terms = search.value.trim().toLowerCase().split(/\s+/)
+    if (!rounds.length) return [{ round: sample, tiles: sample.results }]
+    const ranked = []
+    for (const round of rounds) {
+      const tiles = round.results.filter((tile) => {
+        if (scores && !scores.has(tile)) return false
+        const words = [round.prompt, tile.label, tile.endpoint, tile.requestId, tile.localId, tile.state, tile.seed].join(' ').toLowerCase()
+        return terms.every((term) => words.includes(term))
+      })
+      if (scores) tiles.sort((a, b) => scores.get(a) - scores.get(b))
+      if (tiles.length) ranked.push({ round, tiles })
+    }
+    if (scores) ranked.sort((a, b) => scores.get(a.tiles[0]) - scores.get(b.tiles[0]))
+    return ranked
+  }
+  async function recover(round, tile) {
+    if (busy) return
+    if (!modules.operations.ready(tile.endpoint)) return runner.open()
+    busy = recovering = true
+    update()
+    try {
+      const state = await modules.operations.status(tile.endpoint, tile.requestId)
+      if (state.complete) {
+        tile.url = mediaUrl(await modules.operations.result(tile.endpoint, tile.requestId))
+        tile.failed = false
+        tile.state = 'Completed'
+      } else {
+        tile.state = state.label
+        tile.failed = !state.pending
+      }
+      await store.save(round)
+      notice('Request ' + tile.requestId + ' · ' + tile.state)
+    } catch (error) {
+      notice(error.message + ' Check the original request in Queue.')
+    } finally {
+      busy = recovering = false
+      update()
+      draw()
+    }
+  }
+  function inspect(tile, round) {
+    const dialog = document.createElement('dialog')
+    dialog.className = 'sb-config'
+    dialog.setAttribute('aria-label', 'Request details')
+    dialog.onclose = () => dialog.remove()
+    root.append(dialog)
+    const { url, ...fields } = tile
+    render(html`<h2>Request details</h2>
+      <p>${round.prompt}</p>
+      ${url ? (round.mode.endsWith('video') ? html`<video controls src=${url}></video>` : html`<img src=${url} alt=${tile.label} />`) : nothing}
+      <p>${tile.label} · ${tile.state}${tile.seed == null ? '' : ' · Seed ' + tile.seed}</p>
+      <p>${tile.requestId || tile.localId || tile.id}</p>
+      <details><summary>Advanced</summary><pre>${JSON.stringify(fields, null, 2)}</pre></details>
+      <div class="sb-actions">
+        ${tile.provider === 'fal' && tile.requestId && !url ? html`<button ?disabled=${busy} @click=${() => { dialog.close(); recover(round, tile) }}>
+          ${modules.operations.ready(tile.endpoint) ? 'Check original request' : 'Connect to check request'}</button>` : nothing}
+        ${tile.endpoint ? html`<button ?disabled=${busy} @click=${() => {
+          dialog.close()
+          reuse({ ...round, ids: [tile.endpoint], seed: tile.seed, repeat: 1 })
+          notice('Review this single request. Running it again may incur another charge.')
+        }}>Reuse this request</button>` : nothing}
+        <button @click=${() => dialog.close()}>Close</button>
+      </div>`, dialog)
+    dialog.showModal()
+  }
   function draw() {
+    $('.sb-find').hidden = !rounds.length
+    const visible = visibleRounds()
     const tileView = (tile, round) =>
       html`<article class="sb-tile">
         <div class="sb-frame" style=${'aspect-ratio:' + round.ratio.replace(':', '/')}>
@@ -519,7 +676,7 @@ export function mountSandbox(
           >
           <span>${tile.elapsed == null ? '' : tile.elapsed.toFixed(1) + 's'}</span>
           <span
-            >${tile.price == null ? 'Unpriced' : tile.price === 0 ? 'Local' : 'Est. ' + usd.format(tile.price)}</span
+            >${tile.price == null ? 'Unpriced' : tile.price === 0 && (!tile.provider || !isPaid(tile)) ? 'Local' : 'Est. ' + usd.format(tile.price)}</span
           >
           ${
             tile.url
@@ -533,12 +690,14 @@ export function mountSandbox(
                   ${!round.mode.endsWith('video') ? html`<button @click=${() => edit(tile)}>Edit</button>` : nothing}`
               : nothing
           }
+          ${round.demo ? nothing : html`<button class="sb-inspect" @click=${() => inspect(tile, round)}>Inspect</button>`}
         </div>
         ${tile.warnings?.length ? html`<small>${tile.warnings.join(' · ')}</small>` : nothing}
       </article>`
     render(
-      html`${(rounds.length ? rounds : [sample]).map(
-        (round) =>
+      html`${visible.length ? nothing : html`<p>No matching comparisons. Try another search or clear the filters.</p>`}
+        ${visible.map(
+        ({ round, tiles }) =>
           html` <section class="sb-round">
             <aside>
               <strong>${modes[round.mode]}</strong>
@@ -556,14 +715,16 @@ export function mountSandbox(
               <p>Aspect ratio　<b>${round.ratio}</b></p>
               <p>
                 Estimated cost　<mark
-                  >${round.results.some((x) => x.price == null) ? 'Unknown' : usd.format(round.results.reduce((n, x) => n + x.price, 0))}</mark
+                  >${total(round.results) == null ? 'Unknown' : usd.format(total(round.results))}</mark
                 >
               </p>
               <div class="sb-actions">
-                <button @click=${() => reuse(round)}>Reuse</button>
+                ${tiles.length !== round.results.length ? html`<small>Showing ${tiles.length} of ${round.results.length}. Actions apply to the full comparison.</small>` : nothing}
+                <button ?disabled=${busy} @click=${() => reuse(round)}>Reuse</button>
                 <button ?disabled=${busy || !round.results.some((x) => x.url)} @click=${() => gallery(round)}>
                   Save gallery
                 </button>
+                ${round.demo ? nothing : html`<button ?disabled=${busy || !round.results.some((x) => x.url)} @click=${() => share(round)}>Share gallery</button>`}
                 <button
                   @click=${() => exportJSON({ prompt: round.prompt, mode: round.mode, ratio: round.ratio, seed: round.seed, repeat: round.repeat || 1, settings: round.settings || {}, models: round.ids || ['browser'], results: round.results.map(({ url, ...entry }) => entry) }, 'comparison')}
                 >
@@ -589,7 +750,7 @@ export function mountSandbox(
                 }
               </div>
             </aside>
-            <div class="sb-grid">${round.results.map((r) => tileView(r, round))}</div>
+            <div class="sb-grid">${tiles.map((r) => tileView(r, round))}</div>
           </section>`,
       )}`,
       $('#comparison'),
@@ -599,6 +760,13 @@ export function mountSandbox(
     .load()
     .then((entries) => {
       rounds = entries
+      for (const entry of entries) {
+        if (!entry.pending) continue
+        for (const tile of entry.results) {
+          if (!tile.failed && !tile.url)
+            tile.state = tile.requestId ? 'Tracking interrupted. Inspect to check the original request.' : 'Interrupted. Check Requests before another run.'
+        }
+      }
       draw()
     })
     .catch(() => notice('Browser history is unavailable.'))
@@ -639,6 +807,7 @@ export function mountSandbox(
       ),
       ids: chosen.map((x) => x.id),
       results: [],
+      pending: true,
     }
     if (round.mode.startsWith('image-') && !images.length) return notice('Attach an input picture first.')
     const fees = paid.length * repeat
@@ -657,57 +826,63 @@ export function mountSandbox(
           fees +
           ' paid requests to ' +
           paid.map(modelName).join(', ') +
-          '? Your prompt and attached images will be sent.',
+          '? Your prompt and attached images will be sent. ' +
+          (quote && quote.every((v) => v != null)
+            ? 'Estimated total ' + usd.format(quote.reduce((sum, price) => sum + price, 0))
+            : 'A complete price is unavailable.'),
       )
     )
       return
+    if (estimate) clearPrice()
     busy = true
     stopped = false
     update()
-    $('details').open = false
+    $('#composer details').open = false
     try {
       await restored
-      const work = []
-      for (let i = 0; i < repeat; i++)
-        for (const item of chosen) {
-          const tile = {
-            label: modelName(item),
-            state: 'Waiting',
-            seed: round.seed == null ? undefined : round.seed + i,
-            price: isPaid(item) ? (quote?.[item.id] ?? null) : 0,
-          }
-          work.push({ item, tile })
-          round.results.push(tile)
-        }
+      const work = requests(round, chosen, quote)
+      if (round.mode === photoTask) for (const { tile } of work) delete tile.seed
+      round.results = work.map((entry) => entry.tile)
       if (!estimate) {
+        resetSearch()
         rounds = [round, ...rounds].slice(0, 12)
         draw()
         window.scrollTo(0, 0)
       }
-      const prices = {}
-      for (const { item, tile } of work) {
+      // Serialize snapshots, so a slow write for a queued request cannot
+      // overwrite a later successful result or the final batch state.
+      let saving = Promise.resolve()
+      const checkpoint = () => {
+        saving = saving.then(() => store.save(round)).catch(() => notice('Keep this tab open. History could not be saved.'))
+      }
+      if (!estimate) checkpoint()
+      await compare(work, async ({ item, tile }) => {
         if (stopped) {
           tile.state = 'Skipped'
-          continue
+          return
         }
-        if (estimate && Object.hasOwn(prices, item.id)) continue
         const started = performance.now()
         const updateTile = (patch) => {
           Object.assign(tile, patch)
-          if (!estimate) draw()
+          if (!estimate) {
+            if (patch.requestId || patch.localId || patch.url || patch.failed) checkpoint()
+            draw()
+          }
         }
         try {
           notice((estimate ? 'Checking price · ' : 'Preparing · ') + tile.label)
           const prepared = await engine.prepare(item, { ...round, seed: tile.seed ?? 0 })
           if (stopped) {
             tile.state = 'Skipped'
-            continue
+            return
           }
+          tile.input = requestFields(prepared.input)
+          tile.warnings = prepared.warnings
           if (estimate) {
-            prices[item.id] = await engine.estimate(prepared)
-            continue
+            tile.price = await engine.estimate(prepared)
+            return
           }
-          updateTile({ state: 'Running…', warnings: prepared.warnings })
+          updateTile({ state: 'Running…' })
           const url = await engine.execute(prepared, updateTile, () => stopped)
           if (
             (item.provider === 'browser' && round.mode !== photoTask) ||
@@ -728,38 +903,35 @@ export function mountSandbox(
             })
           updateTile({ url, state: 'Completed', elapsed: (performance.now() - started) / 1000 })
         } catch (e) {
-          prices[item.id] = null
-          updateTile({ state: e.message })
+          updateTile({ state: e.message, failed: true })
         }
-      }
+      })
       if (estimate) {
-        quote = prices
-        const total = chosen.every((x) => prices[x.id] != null)
-          ? usd.format(Object.values(prices).reduce((a, b) => a + b, 0) * repeat)
-          : 'Unknown'
-        return notice(
-          'Estimate · ' +
-            total +
-            ' · ' +
-            chosen
-              .map(
-                (x) =>
-                  modelName(x) +
-                  ' ' +
-                  (prices[x.id] == null ? 'unpriced' : usd.format(prices[x.id]) + ' each'),
-              )
-              .join(' · '),
-        )
+        if (stopped) return notice('Estimate stopped. Request another estimate before running.')
+        quote = round.results.map((tile) => tile.price)
+        const cost = total(round.results)
+        const lines = $('.sb-quote')
+        render(html`${round.results.map((tile) => html`<li>
+          <div>${tile.label} · Seed ${tile.seed}
+            ${tile.failed ? html`<br>${tile.state}` : nothing}
+            ${tile.warnings?.length ? html`<br>${tile.warnings.join(' · ')}` : nothing}
+          </div>
+          <span>${tile.price == null ? 'Unpriced' : usd.format(tile.price)}</span>
+        </li>`)}`, lines)
+        lines.hidden = false
+        return notice('Estimate · ' + (cost == null ? 'Unknown' : usd.format(cost)) + ' · ' + work.length + ' requests')
       }
-      notice(
-        (stopped ? 'Stopped · ' : '') +
+      await saving
+      round.pending = false
+      const completion =
+          (stopped ? 'Stopped · ' : '') +
           round.results.filter((x) => x.url).length +
           ' of ' +
           work.length +
-          ' completed',
-      )
+          ' completed'
       try {
         await store.save(round)
+        notice(completion)
       } catch {
         notice('Results are visible in this tab. Storage is full or unavailable.')
       }
@@ -787,16 +959,17 @@ export function mountSandbox(
     contract: 1,
     version: '1.0.0',
     refresh: () => {
+      if (!busy) clearPrice()
       if (!runner.status) {
         endpoints = []
         lookup++
       }
       showChoices()
-      if (!root.hidden && ($('details').open || [...selected].some((id) => id.startsWith('deployment:'))))
+      if (!root.hidden && ($('#composer details').open || [...selected].some((id) => id.startsWith('deployment:'))))
         void localOptions()
     },
     async open(handoff) {
-      $('details').open = false
+      $('#composer details').open = false
       const ticket = ++opening
       if (ticket === 1 && store.draft) {
         try {

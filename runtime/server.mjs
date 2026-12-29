@@ -1,4 +1,5 @@
 import { attachRealtime } from './control/streams.mjs'
+import { sdkGateway } from './sdk/gateway.mjs'
 import { localClient } from './local-client.mjs'
 import { assetLinks } from './control/asset-links.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
@@ -6,9 +7,13 @@ import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
 import { upscale } from './control/upscale.mjs'
+import { verifySample } from './control/release-check.mjs'
+import { lambdaCloud } from './control/lambda.mjs'
 import { checkComfy } from './control/check-comfy.mjs'
 import { templateJobs } from './control/template-jobs.mjs'
 import { httpQueue } from './control/http-queue.mjs'
+import { platformClient, servePlatform } from './control/platform-api.mjs'
+import { workerSettings } from './control/replicas.mjs'
 import { platform } from './control/platform.mjs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +42,7 @@ async function body(req) {
 
 export function runner(token, { modules, env = process.env, ...overrides } = {}) {
   const selected = selectModules(modules)
+  const gpu = lambdaCloud(env, overrides.lambda)
   const videos = new Set()
   const deps = {
     localVideo: (input) => localVideo(input, { owned: videos }),
@@ -46,7 +52,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     hardware,
     checkpointDir,
     ...createProviders(selected, env),
-    inference: (input) => inference(input, undefined, selected['fal-queue'], env),
+    inference: (input, signal) => inference(input, undefined, selected['fal-queue'], env, signal),
     install: (model, directory, report) => install(model, directory, report, selected.huggingface.download),
     ...overrides,
   }
@@ -63,6 +69,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (comfy) providers.unshift('comfyui')
     const result = { ...hw, comfy, models, providers, ...recommend(hw, models), ...state }
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
+    if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
       const mode = await deps.desktop.state(comfy)
       if (mode) result.desktop = mode
@@ -70,10 +77,12 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     return { directory, result }
   }
   const control = platform({
+    verifySample,
+    workers: workerSettings(env.OPENFAL_WORKERS),
     file: env.OPENFAL_DB || ':memory:',
     available: () => !busy && !state.installing,
     installed: async () => (await deps.inventory()).models,
-    execute: async (engine, input) => {
+    execute: async (engine, input, signal) => {
       if (engine === 'landscape') {
         const [{ createCanvas }, { landscape }] = await Promise.all([
           import('@napi-rs/canvas'),
@@ -82,29 +91,17 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return landscape(input, createCanvas)
       }
       if (!(await deps.inventory()).models.includes(input.model)) throw Error('Checkpoint unavailable.')
-      return deps.generate(input)
+      return deps.generate(input, undefined, signal)
     },
-    notify: env.OPENFAL_HOOK
-      ? async (entry) => {
-          const url = new URL(env.OPENFAL_HOOK)
-          if (url.protocol !== 'https:' && !(url.protocol === 'http:' && url.hostname === '127.0.0.1'))
-            throw Error('Use HTTPS or loopback.')
-          const r = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(entry),
-            signal: AbortSignal.timeout(8000),
-            redirect: 'error',
-          })
-          if (!r.ok) throw Error('Delivery failed.')
-        }
-      : undefined,
+    hookOptions: { env, transport: overrides.hookTransport },
   })
+  const sdk = sdkGateway({ control, inference: deps.inference, configured: deps.configured })
   const workflows = workflowService(
     env.OPENFAL_DB || ':memory:',
     serverNodes(deps, selected),
     deps.configured,
   )
+  const hostedApi = platformClient({ key: env.FAL_KEY, transport: overrides.platformFetch })
   const sharedImages = assetLinks()
   const templates = templateJobs({
     video: (input) => video({ model: 'wan-t2v', ...input }, { status }),
@@ -122,6 +119,13 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       origin === 'https://imagine-art.github.io' ||
       (origin !== 'null' && origin === env.STUDIO_ORIGIN))
   const server = createServer(async (req, res) => {
+    // Abort only this request's local image job when its browser stops listening.
+    const imageSignal = () => {
+      const controller = new AbortController()
+      if (res.destroyed) controller.abort()
+      else res.once('close', () => controller.abort())
+      return controller.signal
+    }
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
       res.end(JSON.stringify(obj))
@@ -138,18 +142,25 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
     if (req.method === 'OPTIONS') return reply(204)
     if (req.method === 'GET' && req.url.startsWith('/asset-view/')) return sharedImages.serve(req.url, res)
+    if (req.url === '/webhooks/fal') return control.receiveHook(req, reply)
     const local = req.url.startsWith('/local/')
     const owner =
       token &&
       (req.headers.authorization === 'Bearer ' + token ||
         (local && req.headers.authorization === 'Key ' + token))
     const secret = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : ''
+    if (req.url === '/sdk/jobs' || req.url.startsWith('/sdk/jobs/'))
+      return await sdk.handle({ secret, method: req.method, url: req.url, port, read: () => body(req), reply, res })
     if (!owner && !(req.url === '/control' && control.hasKey(secret)))
       return reply(401, { error: 'Enter the pairing token printed by the local runner.' })
     try {
+      if (owner && req.method === 'POST' && req.url === '/sdk/grants')
+        return reply(200, sdk.manage(await body(req), port))
       if (req.method === 'POST' && req.url === '/asset-links')
         return reply(200, sharedImages.call(await body(req), port))
       if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))
+      if (owner && req.method === 'POST' && req.url === '/platform')
+        return await servePlatform(hostedApi, await body(req), res)
       if (req.url === '/workflows') {
         if (req.method === 'GET') return reply(200, { releases: workflows.list() })
         if (req.method === 'POST') {
@@ -189,6 +200,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         })
       if (req.url === '/control' && req.method === 'POST')
         return reply(200, await control.call(await body(req), owner ? undefined : secret))
+      if (owner && req.method === 'POST' && req.url === '/gpu')
+        return reply(200, await gpu.call(await body(req)))
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result)
@@ -238,14 +251,14 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
           return reply(409, { error: 'Wait for the current job to finish.' })
         busy = true
         try {
-          return reply(200, req.url === '/upscale' ? await deps.upscale(input) : await deps.checkComfy())
+          return reply(200, req.url === '/upscale' ? await deps.upscale(input, { signal: imageSignal() }) : await deps.checkComfy())
         } finally {
           busy = false
         }
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env))
       if (req.url === '/media') return reply(200, await selected.media.run(input, env))
-      if (req.url === '/agent') return reply(200, await selected.agent.run(input))
+      if (req.url === '/agent') return reply(200, await selected.agent.run(input, env))
       if (req.url === '/estimate') {
         if (!env.FAL_KEY) throw Error('Configure FAL_KEY on the runner.')
         const quote = await fetch('https://api.fal.ai/v1/models/pricing/estimate', {
@@ -269,7 +282,15 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
           // remote destinations and preserves the original local request ID.
           return reply(200, await inference(input, localClient(token, port).queue))
         }
-        return reply(200, await deps.inference(input))
+        const direct = input.action === 'run' ? new AbortController() : null
+        if (direct) res.once('close', () => direct.abort())
+        try {
+          return reply(200, await deps.inference(input, direct?.signal))
+        } catch (error) {
+          if (Number.isInteger(error.status) && error.status >= 400 && error.status < 600)
+            return reply(error.status, { error: error.message })
+          throw error
+        }
       }
       if (req.url === '/install') {
         if (input.id !== 'z-image' && input.acceptLicense !== true)
@@ -309,7 +330,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return reply(409, { error: 'Wait for the current job to finish.' })
       busy = true
       try {
-        return reply(200, { image: await deps.generate(input) })
+        return reply(200, { image: await deps.generate(input, undefined, imageSignal()) })
       } finally {
         busy = false
       }

@@ -115,17 +115,23 @@
   color: #5522bc;
 }
 .filter-label,
-.directory-active,
+.directory-context,
 .compare-selection {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
-.directory-active {
+.directory-context {
   margin: 0 0 14px;
 }
-.directory-active button {
+.directory-context a {
+  color: #5a379f;
+  font-size: 12px;
+  align-self: center;
+  margin-inline: 4px;
+}
+.directory-context button {
   max-width: 100%;
   white-space: normal;
   overflow-wrap: anywhere;

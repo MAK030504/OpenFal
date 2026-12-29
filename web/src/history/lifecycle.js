@@ -7,7 +7,7 @@ export function validRequest(endpoint, id) {
 }
 
 const transition =
-  /^(?:queued|running|in_queue|in_progress|completed|failed|cancelled|canceled|cancel requested|expired|unavailable|ready)$/i
+  /^(?:queued|running|accepted|unconfirmed|not submitted|in_queue|in_progress|completed|failed|cancelled|canceled|cancel requested|expired|unavailable|ready)$/i
 export function addEvent(row, next, now = Date.now()) {
   if (typeof next !== 'string' || !transition.test(next)) return
   const state = next.toLowerCase()
@@ -23,7 +23,7 @@ export function requestPage(rows, active, { term = '', state = '', page = 0, lim
   const find = term.trim().toLowerCase()
   const filtered = rows.filter(
     (r) =>
-      ['fal', 'local'].includes(r.provider) &&
+      !r.direct && ['fal', 'local'].includes(r.provider) &&
       r.endpoint !== 'fal-ai/flux-lora-fast-training' &&
       r.external &&
       validRequest(r.endpoint, r.external) &&
@@ -42,6 +42,10 @@ export function requestPage(rows, active, { term = '', state = '', page = 0, lim
   return { count, pages, current, items: filtered.slice(current * limit, (current + 1) * limit) }
 }
 export function queueError(error) {
+  if (/HTTP 422/.test(error?.message || ''))
+    return { state: 'failed', label: 'The model rejected the input. Review its settings before running again.' }
+  if (/HTTP (401|403)/.test(error?.message || ''))
+    return { label: 'Check your key and model permissions, then resume checks.' }
   if (/cancelled|canceled/i.test(error?.message || ''))
     return { state: 'cancelled', label: 'Request cancelled.' }
   if (/expire|\b(404|410)\b|not found/i.test(error?.message || ''))

@@ -1,3 +1,7 @@
+import { exampleInput, localQueueExample } from './request-examples.js'
+import { validateInput } from './schema.js'
+import { validPrice } from '../sandbox/engine.js'
+import { generateUrl } from '../runner.js'
 import { rate } from './rate.js'
 import { html, render, nothing } from 'lit-html'
 import { download, exportJSON } from '../console/store.js'
@@ -35,12 +39,48 @@ function otherTypes(model) {
   visit(model.output, 'Output', 0)
   return [...types]
 }
-export function mountApiGuide(host, { id, title, model, reference, info, apply }) {
+export function mountApiGuide(host, { id, title, model, reference, info, apply, draft = {}, runner }) {
   const route = '#detail/' + encodeURIComponent(id)
   host.className = 'reference api-manual'
   const requests = apiExamples(model)
   let example = 0
   const activeSections = sections.filter(([k]) => reference.queue || !['submit', 'status', 'result'].includes(k))
+  const hasDraft = Object.keys(draft).length > 0
+  let useDraft = false, deployments = [], selected, localNote = '', quote = '', checking = false
+  const loadLocal = async () => {
+    if (!runner?.status) return runner?.open()
+    localNote = 'Checking local deployments…'
+    draw()
+    try {
+      const { apps } = await runner.control({ action: 'summary' })
+      deployments = apps.filter((a) => !a.paused)
+      selected = deployments.find((a) => a.name === selected?.name) || deployments[0]
+      localNote = selected ? '' : 'Deploy or resume a local endpoint first.'
+    } catch (error) {
+      deployments = []
+      selected = undefined
+      localNote = error.message
+    }
+    draw()
+  }
+  const quoteDraft = async () => {
+    if (!runner?.status?.providers?.includes('fal')) return runner?.open(true)
+    try {
+      const input = validateInput(model.input, draft)
+      if (!confirm('Send the Playground draft and attachments to fal for a quote? This does not start a job.')) return
+      checking = true
+      quote = 'Checking the estimate…'
+      draw()
+      const total = validPrice(await runner.estimate({ endpoint: id, input }))
+      quote = total === null ? 'The provider did not return a complete USD quote.' :
+        'Estimated USD ' + total + ' · ' + new Date().toLocaleString()
+    } catch (error) {
+      quote = error.message + ' Check the Playground inputs and your connection.'
+    } finally {
+      checking = false
+      draw()
+    }
+  }
   const types = otherTypes(model)
   let language = reference.languages[0]
   const copy = (s, label = 'Copy code') => copyButton(s, label, 'am-copy')
@@ -87,7 +127,9 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
       }
     </section>`
   function draw() {
-    const { data: input, missing } = requests[example]
+    const sample = requests[example]
+    const input = useDraft ? exampleInput(draft) : sample.data
+    const missing = useDraft ? (model.input.required || []).filter((key) => !Object.hasOwn(input, key)) : sample.missing
     const first = reference.snippet(id, input, language)
     const examples = reference.queue?.(id, input, language)
     const setup =
@@ -101,7 +143,7 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
       info.method,
       info.setup,
       'Public example',
-      JSON.stringify(input),
+      JSON.stringify(sample.data),
       'Input schema',
       JSON.stringify(model.input),
       'Output',
@@ -143,7 +185,12 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
                   ${model.description || 'Inspect the request schema, then try it with your own account.'}
                 </p>
                 <p>${info.setup} Provider charges may apply. <button class="am-text" @click=${() => go('install')}>Set up the client ↓</button></p>
-                <p>Only public examples appear here. For code with your own files and settings, use the input menu in <a href=${route}>Playground</a>.</p>
+                ${hasDraft ? html`<label class="am-draft">
+                  <input type="checkbox" .checked=${useDraft} @change=${(e) => { useDraft = e.target.checked; draw() }} />
+                  Use my Playground draft in code
+                </label>
+                <p>With this option, code includes your text and settings. Replace hidden secrets, files and signed links before running. Agent exports always use the public example.</p>` :
+                html`<p>For examples with your own settings, enter them in <a href=${route}>Playground</a>.</p>`}
                 <div class="am-actions">
                   ${copy(agent, 'Copy for agent')}
                   <button
@@ -171,7 +218,7 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
                       </button>`,
                   )}
                 </div>
-                ${requests.length > 1 ? html`<select aria-label="Public example" @change=${(e) => {
+                ${requests.length > 1 ? html`<select ?disabled=${useDraft} aria-label="Public example" @change=${(e) => {
                     example = Number(e.target.value)
                     draw()
                   }}>
@@ -180,8 +227,8 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
                 ${missing.length ? html`<p class="am-required">Add ${missing.join(', ')} in Playground before running this request.</p>` : nothing}
                 ${code(first)}
                 <div class="am-actions">
-                  <button class="black" @click=${() => apply(input)}>Try in Playground ↗</button>
-                  <button @click=${() => exportJSON(input, id.replaceAll('/', '-') + '-example-' + (example + 1))}>Download example JSON</button>
+                  ${useDraft ? html`<a href=${route}>Edit draft in Playground ↗</a>` : html`<button class="black" @click=${() => apply(input)}>Try in Playground ↗</button>
+                  <button @click=${() => exportJSON(input, id.replaceAll('/', '-') + '-example-' + (example + 1))}>Download example JSON</button>`}
                 </div>
               </div>
             </section>
@@ -191,6 +238,9 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
                 ${rate(id) ? html`<strong>${rate(id)}</strong><br />` : nothing}
                 <a href=${route}>Estimate the cost of your inputs in Playground ↗</a>
                 <p>Quotes require a paired fal key. The provider sets the final price.</p>
+                ${hasDraft ? html`<button ?disabled=${checking} @click=${quoteDraft}>
+                  ${runner?.status?.providers?.includes('fal') ? 'Estimate my draft' : 'Connect fal for estimates'}
+                </button><p role="status">${quote}</p>` : nothing}
               </div>
             </section>
             <section data-step="about" tabindex="-1">
@@ -204,6 +254,25 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
               <h3>Install the client</h3>
               ${code(setup)}
               <p>${language === 'JavaScript' ? 'Save the code as a .mjs file and run it with Node.js.' : language === 'Python' ? 'Run the code with the same Python installation.' : 'Use Bash for these commands.'}</p>
+              <details class="am-local">
+                <summary>Use a local image deployment instead</summary>
+                <p>Copy a request for an active deployment on this computer. Only the prompt and a compatible seed transfer. The active revision at submission supplies the model and size.</p>
+                <button @click=${loadLocal}>${runner?.status ? 'Check local endpoints' : 'Connect this computer'}</button>
+                <a href="#deployments">Manage deployments ↗</a>
+                <p role="status">${localNote}</p>
+                ${selected ? html`<select aria-label="Local deployment" @change=${(e) => {
+                  selected = deployments[e.target.selectedIndex]
+                  draw()
+                }}>
+                  ${deployments.map((app) => html`<option ?selected=${app === selected}>${app.name} · revision ${app.rev}</option>`)}
+                </select>
+                <p>Set STUDIO_TOKEN privately to the runner pairing token. ${language === 'JavaScript' ?
+                  'Run a .mjs file from your OpenFal folder with the runtime dependencies installed.' :
+                  language === 'Python' ? 'Install requests with python -m pip install requests.' :
+                  'Save the returned request ID and check it in Queue.'}</p>
+                ${code(localQueueExample(selected, input, language, new URL(generateUrl).origin))}
+                <a href="#local">Watch local jobs or open a live session ↗</a>` : nothing}
+              </details>
             </section>
             <section data-step="keys" tabindex="-1">
               <h3>API key</h3>
@@ -213,6 +282,12 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
               </p>
               <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noreferrer">Get a key from fal ↗</a>
               ${code('read -rsp "fal key: " FAL_KEY && export FAL_KEY')}
+              ${examples?.upload ? html`<details class="am-upload"><summary>Prepare a file</summary>
+                <p>${language === 'cURL' ? 'Create a data URL for a small file where supported.' :
+                'Upload a file you have permission to send to fal. This transfers the file without starting a job.'}
+                Replace input.png with your PNG. Paste the resulting URL in the appropriate file field or URL list.</p>
+                ${code(examples.upload)}
+              </details>` : nothing}
             </section>
             ${examples ? html`<section data-step="submit" tabindex="-1">
               <h2>Queue examples</h2>
@@ -230,6 +305,12 @@ export function mountApiGuide(host, { id, title, model, reference, info, apply }
                 Check the same request until it completes. If polling fails, keep the request ID and check with your provider before retrying.
               </p>
               ${code(examples.status)}
+            </section>
+            <section>
+              <details class="am-error"><summary>Handle an error</summary>
+                <p>Check credentials on 401 or 403. Review inputs on 422. For a rate limit, wait before reading status again. A timeout can leave a paid request running.</p>
+                ${code(examples.error)}
+              </details>
             </section>
             <details class="am-cancel">
               <summary>Request cancellation instead</summary>

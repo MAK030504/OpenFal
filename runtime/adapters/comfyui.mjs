@@ -1,3 +1,4 @@
+import { cancelPrompt } from '../workflows/cancel-prompt.mjs';
 import { maskedGraph, selection } from '../workflows/masked-edit.mjs';
 import { composeZImage, zImage, zImageAvailable } from '../workflows/z-image.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -48,7 +49,8 @@ function imageGraph({ model, prompt, width, height, seed, strength, quality }, u
   };
 }
 
-async function generate(input, pause) {
+async function generate(input, pause, signal) {
+  signal?.throwIfAborted();
   const mask = selection(input);
   let uploaded, region;
   if (input.image) {
@@ -65,11 +67,16 @@ async function generate(input, pause) {
     region = (await request(base + '/upload/image', { method: 'POST', body })).name;
     if (!region) throw Error('The selection could not be loaded. Choose it again.');
   }
+  signal?.throwIfAborted();
   const prompt=graph(input,uploaded,region);
   const save=Object.keys(prompt).find(id=>prompt[id].class_type==='SaveImage');
   const { prompt_id } = await request(base + '/prompt', json({ prompt }));
   if (!prompt_id) throw Error('ComfyUI rejected this checkpoint or graph.');
   for (let i = 0; i < 600; i++) {
+    if (signal?.aborted) {
+      await cancelPrompt(prompt_id);
+      signal.throwIfAborted();
+    }
     await wait(pause);
     const entry = (await request(base + '/history/' + encodeURIComponent(prompt_id)))[prompt_id];
     if (!entry) continue;

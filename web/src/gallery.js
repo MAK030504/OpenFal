@@ -164,7 +164,7 @@ export function renderCatalog(query, reset = false, entries) {
   $('#group').textContent = query ? 'Search results' : 'Quick start'
   $('#public').replaceChildren()
   if (only !== 'local')
-    for (const { id, category: type, title, image: img } of entries || models.values()) {
+    for (const { id, category: type, title, image: img, kind } of entries || models.values()) {
       if (entries && $('#public').childElementCount >= 48) break
       if (![id, type, title].join(' ').toLowerCase().includes(query.toLowerCase())) continue
       const tile = text('a', '', 'modelcard')
@@ -174,7 +174,7 @@ export function renderCatalog(query, reset = false, entries) {
       cover.alt = ''
       if (isArtwork(img)) cover.src = img
       cover.onerror = () => (cover.style.visibility = 'hidden')
-      tile.append(cover, text('small', type + ' · ' + catalog.name), text('strong', title), text('span', id))
+      tile.append(cover, text('small', type + ' · ' + (kind === 'unspecified' ? 'Unclassified' : kind || catalog.name)), text('strong', title), text('span', id))
       $('#public').append(tile)
     }
   $('#catalogMsg').textContent = $('#public').childElementCount + ' hosted endpoints shown'
@@ -237,6 +237,8 @@ export async function detail(encoded, tab) {
     if (root.ticket !== ticket) return
     const { url, input: schema, examples = [] } = model
     const info = reference.describe(id)
+    const indexed = allModels.find((r) => r.id === id)
+    const kind = model.kind || indexed?.kind
     const variants = catalog.variants(id, allModels.length ? allModels : Array.from(models.values()))
     const draft = retained?.id === id ? compatibleFields(schema, retained.data) : drafts.get(id) || {}
     if (retained?.id === id) rememberDraft(id, draft)
@@ -266,9 +268,9 @@ export async function detail(encoded, tab) {
     $('#schema').after(save)
     $('#detail p').textContent = model.description || ''
     $('#detail small').textContent =
-      (allModels.find((r) => r.id === id)?.kind === 'training' ? 'Training' : 'Inference') +
+      (kind === 'training' ? 'Training' : kind === 'inference' ? 'Inference' : 'Unclassified') +
       ' · ' +
-      (model.license || operations.name)
+      (model.license || indexed?.license || 'License unspecified')
     const meta = $('#detail > small')
     meta.className = 'pg-license'
     $('#schema').before(meta)
@@ -297,7 +299,8 @@ export async function detail(encoded, tab) {
         images,
       }
     }
-    tabs.append(queueLink, sandbox)
+    tabs.append(queueLink)
+    if (!kind || kind === 'inference') tabs.append(sandbox)
     let localTool
     const addMedia = (control) => {
       localTool = control
@@ -321,6 +324,9 @@ export async function detail(encoded, tab) {
       )
     }
     const body = $('#remoteBody')
+    if (kind === 'unspecified') {
+      body.before(text('div', 'Unclassified model. Check the provider’s supported operations and fees before sending any files. Sandbox comparison is unavailable.', 'field-status'))
+    }
     if (model.bundled) {
       const banner = text(
         'div',
@@ -340,7 +346,7 @@ export async function detail(encoded, tab) {
     if (tab === 'mcp') {
       const { modelSetup } = await import('./models/reference-tabs.js')
       if (root.ticket === ticket)
-        modelSetup(body, { id, model, title: allModels.find((m) => m.id === id)?.title, info })
+        modelSetup(body, { id, model, draft, title: allModels.find((m) => m.id === id)?.title, info })
       return
     }
     if (tab === 'api' || tab === 'examples') {
@@ -349,7 +355,7 @@ export async function detail(encoded, tab) {
         : (await import('./models/reference-tabs.js')).modelExamples
       if (root.ticket !== ticket) return
       mount(body, {
-        id, model, title: allModels.find((m) => m.id === id)?.title, info, reference,
+        id, model, draft, runner, title: indexed?.title, info, reference,
         apply(data) {
           // Never replace a user's file when trying a different prompt.
           const next = { ...draft, ...data }
@@ -558,6 +564,18 @@ export async function detail(encoded, tab) {
     expand.className = 'pg-toggle'
     expand.setAttribute('aria-pressed', 'false')
     tabs.append(expand)
+    let directRead
+    const stop = button('Stop waiting', () => directRead?.abort())
+    stop.hidden = true
+    const delivery = text('select', '')
+    if (operations.run) {
+      delivery.setAttribute('aria-label', 'Delivery')
+      delivery.add(new Option('Queue · resumable', 'queue'))
+      delivery.add(new Option('Direct · wait here', 'direct'))
+      const label = text('label', 'Delivery')
+      label.append(delivery)
+      form.querySelector('.actions').before(label, stop)
+    }
     addEstimate({
       runner,
       endpoint: id,
@@ -578,8 +596,10 @@ export async function detail(encoded, tab) {
       try {
         const input = validateInput(schema, readInput())
         validateUpload(form, input)
+        const direct = delivery.value === 'direct'
         if (
           !confirm(
+            (direct ? 'Direct requests cannot be resumed. ' : '') +
             'Upload any attached files and send this request to ' +
               id +
               ' using your paid ' +
@@ -589,19 +609,39 @@ export async function detail(encoded, tab) {
         )
           return
         submit.disabled = true
-        queue.track(id, await operations.submit(id, input))
+        delivery.disabled = true
+        if (direct) {
+          queue.detach(id)
+          right.querySelector('#remoteOutput').replaceChildren()
+          right.querySelector('#remoteJSON').textContent = '{}'
+          const status = right.querySelector('#remoteStatus')
+          status.textContent = 'Waiting for a direct result…'
+          directRead = new AbortController()
+          stop.hidden = false
+          const result = await operations.run(id, input, directRead.signal)
+          status.textContent = 'Completed · ' + (result.requestId || 'Direct') +
+            (result.billableUnits != null ? ' · ' + result.billableUnits + ' billable units' : '')
+          right.querySelector('#remoteJSON').textContent = JSON.stringify(result.data, null, 2)
+          output(result.data, right.querySelector('#remoteOutput'))
+        } else queue.track(id, await operations.submit(id, input))
       } catch (e) {
-        error.textContent = e.message
+        if (delivery.value === 'direct') right.querySelector('#remoteStatus').textContent = 'Check request'
+        error.textContent = directRead?.signal.aborted
+          ? 'Stopped waiting. Work may still be billed. Check provider history before running again.'
+          : e.message
         error.hidden = false
       } finally {
         submit.disabled = false
+        delivery.disabled = false
+        stop.hidden = true
+        directRead = undefined
       }
     }
   } catch (e) {
     if (root.ticket === ticket) {
       const retry = button('Retry', () => detail(encoded, tab))
       const back = text('a', 'All models', 'button')
-      back.href = '#models'
+      back.href = root.dataset.back || history.state?.catalogBack || '#models'
       root.replaceChildren(text('h2', 'Cannot load this public schema.'), text('p', e.message), retry, back)
     }
   }

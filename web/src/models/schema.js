@@ -1,3 +1,6 @@
+import { Validator } from '@cfworker/json-schema'
+
+const roots = new WeakMap()
 // Resolve local JSON pointers only. Preserve recursive edges in the displayed schema.
 export function readOperation(document, path) {
   function resolve(node, seen = new Set()) {
@@ -39,6 +42,7 @@ export function readOperation(document, path) {
     responses[200] ?? Object.entries(responses).find(([code]) => /^2\d\d$/.test(code))?.[1]
   const output = resolve(success)?.content?.['application/json']?.schema
   const input = media.schema
+  if (isObject(input)) roots.set(input, document)
   const examples = [
     media.example,
     ...Object.values(media.examples || {}).map((e) => e.value),
@@ -76,57 +80,57 @@ export function parseField(schema, value) {
   return value
 }
 
-function check(schema, value, key) {
-  if (
-    value === null &&
-    (schema.nullable ||
-      schema.type === 'null' ||
-      (schema.anyOf || schema.oneOf)?.some((option) => option.type === 'null') ||
-      (Array.isArray(schema.type) && schema.type.includes('null')))
-  )
-    return
-  const choices = schema.anyOf || schema.oneOf
-  if (
-    choices &&
-    !choices.some((choice) => {
-      try {
-        check(choice, value, key)
-        return true
-      } catch {
-        return false
-      }
-    })
-  )
-    throw Error(key + ' does not match any supported value')
-  const { type, enum: allowed, minimum, maximum, items, properties, required } = fieldSpec(schema)
-  if (allowed && !allowed.includes(value)) throw Error('Invalid option for ' + key)
-  if (
-    (type === 'integer' && !Number.isInteger(value)) ||
-    (type === 'number' && !Number.isFinite(value)) ||
-    (type === 'string' && typeof value !== 'string') ||
-    (type === 'boolean' && typeof value !== 'boolean') ||
-    (type === 'object' && !isObject(value)) ||
-    (type === 'array' && !Array.isArray(value)) ||
-    type === 'null'
-  )
-    throw Error(key + ' must be ' + type)
-  if (typeof value === 'number' && (value < minimum || value > maximum))
-    throw Error(key + ' is out of range')
-  if (Array.isArray(value) && items)
-    value.forEach((item, i) => check(items, item, key + '[' + i + ']'))
-  if (isObject(value)) {
-    for (const name of required || [])
-      if (!Object.hasOwn(value, name) || value[name] == null || value[name] === '')
-        throw Error('Required field: ' + name)
-    for (const [name, child] of Object.entries(value)) {
-      if (properties && Object.hasOwn(properties, name)) check(properties[name], child, name)
-      else if (schema.additionalProperties === false) throw Error('Unknown field: ' + name)
-    }
+// OpenAPI 3.0 uses nullable and boolean exclusive limits. Keep the original
+// schema for controls and the API reference, and adapt only validation keywords.
+const validators = new WeakMap()
+function normalize(schema) {
+  if (!isObject(schema)) return schema
+  const out = { ...schema }
+  for (const key of ['properties', 'patternProperties', 'definitions', '$defs'])
+    if (schema[key]) out[key] = Object.fromEntries(Object.entries(schema[key]).map(([name, v]) => [name, normalize(v)]))
+  for (const key of ['items', 'additionalProperties', 'not', 'if', 'then', 'else', 'contains', 'oneOf', 'anyOf', 'allOf'])
+    if (schema[key]) out[key] = Array.isArray(schema[key]) ? schema[key].map(normalize) : normalize(schema[key])
+  for (const name of ['minimum', 'maximum']) {
+    const exclusive = 'exclusive' + name[0].toUpperCase() + name.slice(1)
+    if (typeof out[exclusive] !== 'boolean') continue
+    if (out[exclusive] && typeof out[name] === 'number') out[exclusive] = out[name]
+    else delete out[exclusive]
   }
+  if (out.nullable) {
+    delete out.nullable
+    return { anyOf: [out, { type: 'null' }] }
+  }
+  return out
+}
+
+function check(schema, data, key) {
+  let validator = validators.get(schema)
+  if (!validator) {
+    const adapted = normalize(schema)
+    const doc = roots.get(schema)
+    // Resolve any recursive pointers left by the display adapter, without network access.
+    if (doc?.components?.schemas && JSON.stringify(adapted).includes('"$ref"')) {
+      adapted.components = { schemas: Object.fromEntries(
+        Object.entries(doc.components.schemas).map(([name, spec]) => [name, normalize(spec)]),
+      ) }
+    }
+    validator = new Validator(adapted)
+    if (isObject(schema)) validators.set(schema, validator)
+  }
+  const { valid, errors } = validator.validate(data)
+  if (valid) return
+  const issue = errors.at(-1)
+  const path = issue.instanceLocation.slice(2).replaceAll('/', '.') || key
+  if (issue.keyword === 'required') throw Error('Required field: ' + (issue.error.match(/"(.+)"/)?.[1] || path))
+  if (issue.keyword === 'enum') throw Error('Invalid option for ' + path)
+  if (/minimum|maximum/i.test(issue.keyword)) throw Error(path + ' is out of range')
+  throw Error(path + ' · ' + issue.error)
 }
 
 export function validateInput(schema, data) {
   if (!isObject(data)) throw Error('Provide a JSON input object')
+  for (const name of schema.required || [])
+    if (data[name] === '') throw Error('Required field: ' + name)
   check(schema, data, 'Input')
   return data
 }

@@ -20,7 +20,7 @@ export function layout(w, h, iw, ih, x, y, extend, zoom = 100) {
     height,
   ]
 }
-export async function drawRegion(original, mask, { runner, prompt, strength = 0.84, cancelled }) {
+export async function drawRegion(original, mask, { runner, prompt, strength = 0.84, cancelled, signal }) {
   const model = readyName(runner?.status)
   if (!model) {
     runner?.open()
@@ -53,7 +53,7 @@ export async function drawRegion(original, mask, { runner, prompt, strength = 0.
     strength,
     image: input.canvas.toDataURL(),
     mask: stencil.canvas.toDataURL(),
-  })
+  }, signal)
   if (cancelled?.()) throw Error('Stopped.')
   if (!/^data:image\/(png|jpeg|webp);base64,/.test(result?.image))
     throw Error('The computer did not return a picture. Retry the edit.')

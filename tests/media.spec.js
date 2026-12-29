@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
     const speech = id.includes('kokoro')
     const properties = speech
       ? { prompt: { type: 'string' }, voice: { type: 'string' }, speed: { type: 'number' } }
-      : id.endsWith('whisper')
+      : id.endsWith('whisper') || id.endsWith('wizper')
         ? { audio_url: { type: 'string' } }
         : { image_url: { type: 'string' } }
     const schema = { type: 'object', properties, required: Object.keys(properties) }
@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
           {
             endpoint_id: id,
             metadata: {
-              category: speech ? 'text-to-audio' : id.endsWith('whisper') ? 'speech-to-text' : 'image-to-3d',
+              category: speech ? 'text-to-audio' : id.endsWith('whisper') || id.endsWith('wizper') ? 'speech-to-text' : 'image-to-3d',
             },
             openapi,
           },
@@ -65,6 +65,7 @@ test('audio selection survives a failed import, fades, exports PCM and transfers
   expect(bytes.subarray(3000, 19000).some((x) => x > 0)).toBe(true)
   await el.locator('[data-hosted]').click()
   await page.locator('#mode').selectOption('JSON')
+  await expect(page).toHaveURL(/fal-ai%2Fwizper/i)
   const { audio_url } = JSON.parse(await page.getByLabel('Model input JSON').inputValue())
   expect(Buffer.from(audio_url.split(',')[1], 'base64').equals(bytes)).toBe(true)
 })
@@ -136,4 +137,144 @@ test('setup starts with a model choice and keeps technical setup optional', asyn
   await page.locator('#ownModels a[href="#models"]').click()
   await expect(page.locator('#models .result-grid article').first()).toBeVisible()
   await expect(page.locator('body > dialog')).toBeHidden()
+})
+
+test('a fresh profile plays and trims the saved Kokoro take and reopens the exported PCM', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 })
+  await page.goto('/#audio')
+  const el = page.locator('.mf')
+  await expect(el.locator('[data-export]')).toBeEnabled()
+  await el.locator('[type=file]').setInputFiles('docs/real-runs/speech.wav')
+  await expect(el.locator('output')).toHaveText(/4\.5[89] s/)
+  await expect(el.locator('.mf-wave canvas').first()).toBeVisible()
+  const play = el.locator('[data-play]')
+  await play.click()
+  await expect(play).toHaveText('Pause')
+  await play.click()
+  await expect(play).toHaveText('Play selection')
+  for (const [side, at] of [['Start', '0.875'], ['End', '2.125']]) {
+    const field = el.getByLabel(side + ' (s)')
+    await field.fill(at)
+    await field.press('Tab')
+  }
+  await expect(el.locator('output')).toHaveText('1.25 s')
+  await play.click()
+  await expect(play).toHaveText('Pause')
+  await expect(play).toHaveText('Play selection', { timeout: 4000 })
+  await el.getByLabel('Export dB').fill('-6')
+  const pcm = await save(page, '.mf [data-export]')
+  expect(pcm.toString('ascii', 0, 4)).toBe('RIFF')
+  expect(pcm.readUInt16LE(22)).toBe(1)
+  expect(pcm.readUInt16LE(34)).toBe(16)
+  expect(pcm.length).toBe(44 + 1.25 * pcm.readUInt32LE(24) * 2)
+  let peak = 0
+  for (let i = 44; i < pcm.length; i += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(i)))
+  expect(peak).toBeGreaterThan(100)
+  expect(peak).toBeLessThan(16500)
+  await el.locator('[data-reset]').click()
+  await expect(el.locator('[data-export]')).toHaveCount(0)
+  await el.locator('[type=file]').setInputFiles({ name: 'take.wav', mimeType: 'audio/wav', buffer: pcm })
+  await expect(el.locator('output')).toHaveText('1.25 s')
+  await expect(el.locator('[data-play]')).toBeEnabled()
+})
+
+test('English voice, speed extremes and long drafts transfer without silently losing input', async ({ page }) => {
+  await page.goto('/#speech')
+  const el = page.locator('.mf')
+  await el.locator('summary').click()
+  await expect(el.getByLabel('Voice').locator('option')).toHaveCount(20)
+  await el.getByLabel('Voice').selectOption('am_michael')
+  await el.locator('[data-speed="1.5"]').click()
+  await expect(el.getByLabel('Speed')).toHaveValue('1.5')
+  await el.getByLabel('Speed').press('End')
+  await expect(el.getByLabel('Speed')).toHaveValue('5')
+  const prompt = 'The river turned towards the sea. '.repeat(12).trim()
+  await el.locator('textarea').fill(prompt)
+  await el.locator('[data-run]').click()
+  await expect(el.locator('[role=alert]')).toContainText('350')
+  await el.locator('[data-hosted]').click()
+  await page.locator('#mode').selectOption('JSON')
+  expect(JSON.parse(await page.getByLabel('Model input JSON').inputValue())).toMatchObject({
+    voice: 'am_michael', speed: 5, prompt,
+  })
+  await page.getByText('Run in browser', { exact: true }).click()
+  await expect(el.locator('textarea')).toHaveValue(prompt)
+  await expect(el.getByLabel('Speed')).toHaveValue('5')
+  await el.getByLabel('Accent').selectOption('british')
+  await el.locator('summary').click()
+  await expect(el.getByLabel('Voice').locator('option')).toHaveCount(8)
+  await el.getByLabel('Speed').press('Home')
+  await expect(el.getByLabel('Speed')).toHaveValue('0.1')
+  await el.locator('[data-reset]').click()
+  await expect(el.getByLabel('Speed')).toHaveValue('1')
+})
+
+test('audio edits undo, branch and reopen from a saved project with byte-identical WAV', async ({ page }) => {
+  await page.goto('/#audio')
+  const root = page.locator('.mf')
+  await expect(root.locator('[data-export]')).toBeEnabled()
+  await root.locator('[type=file]').setInputFiles('docs/real-runs/speech.wav')
+  await expect(root.locator('[data-format]')).toContainText('24000 Hz')
+  const start = root.getByLabel('Start (s)')
+  await start.fill('1')
+  await start.press('Tab')
+  await root.locator('[data-undo]').click()
+  await expect(start).toHaveValue('0')
+  await root.locator('[data-redo]').click()
+  await expect(start).toHaveValue('1')
+  await root.locator('[data-fade]').check()
+  await root.getByLabel('Project name').fill('Tea')
+  await root.locator('[data-store]').click()
+  await expect(root.locator('.mf-note')).toContainText('Saved on this device')
+  const take = await save(page, '.mf [data-export]')
+  await page.reload()
+  await root.getByLabel('Saved projects').selectOption({ index: 1 })
+  await root.locator('[data-open]').click()
+  await expect(start).toHaveValue('1')
+  await expect(root.locator('[data-fade]')).toBeChecked()
+  expect(await save(page, '.mf [data-export]')).toEqual(take)
+  await root.locator('[data-all]').click()
+  await root.locator('[data-undo]').click()
+  await root.locator('[data-fade]').uncheck()
+  await expect(root.locator('[data-redo]')).toBeDisabled()
+})
+
+test('timed captions keep real selection timing through save, reopen, subtitle export and movie encoding', async ({ page }) => {
+  await page.goto('/#audio')
+  const root = page.locator('.mf')
+  // Pin the selection being tested, independent of the bundled recording's length.
+  await root.getByLabel('End (s)').fill('2.5')
+  await root.getByLabel('End (s)').press('Tab')
+  await expect(root.locator('output')).toHaveText('2.50 s')
+  await root.locator('.mf-captions summary').click()
+  await root.locator('[data-add]').click()
+  const line = root.getByLabel('Caption 1')
+  await line.fill('First line')
+  await line.press('Tab')
+  await root.getByLabel('To (s)').fill('1.375')
+  await root.getByLabel('To (s)').press('Tab')
+  await root.getByRole('button', { name: 'Undo caption' }).click()
+  await expect(root.getByLabel('To (s)')).toHaveValue('2')
+  await root.getByRole('button', { name: 'Redo caption' }).click()
+  await root.locator('[data-store]').click()
+  await expect(root.locator('.mf-note')).toContainText('Saved on this device')
+  await page.reload()
+  await root.getByLabel('Saved projects').selectOption({ index: 1 })
+  await root.locator('[data-open]').click()
+  await expect(line).toHaveValue('First line')
+  const vtt = await save(page, '.mf [data-vtt]')
+  expect(vtt.toString()).toContain('00:00:00.000 --> 00:00:01.375\nFirst line')
+  const movie = await save(page, '.mf [data-movie]')
+  const meta = await page.evaluate(async (bytes) => {
+    const video = document.createElement('video')
+    const data = Uint8Array.from(atob(bytes), (v) => v.charCodeAt(0))
+    video.src = URL.createObjectURL(new Blob([data]))
+    await new Promise((ok, fail) => { video.onloadedmetadata = ok; video.onerror = fail })
+    const result = [video.videoWidth, video.videoHeight, video.duration]
+    URL.revokeObjectURL(video.src)
+    return result
+  }, movie.toString('base64'))
+  expect(meta.slice(0, 2)).toEqual([1280, 720])
+  expect(meta[2]).toBeGreaterThan(2)
+  expect(meta[2]).toBeLessThan(3)
 })

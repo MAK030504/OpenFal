@@ -1,5 +1,6 @@
 import { handOff } from './bridge.js'
-import { voices } from './speech.js'
+import { speechLimits, voices } from './speech.js'
+import { editHistory } from './history.js'
 import { validateInput } from '../models/schema.js'
 
 export const recordingText = 'The kettle is singing. Let us take a break and make some tea.'
@@ -7,12 +8,13 @@ export const recordingText = 'The kettle is singing. Let us take a break and mak
 export function speechInput({ $, controls, accent, error }) {
   const accents = $('[aria-label=Accent]')
   const available = voices[accent]
+  const { minSpeed, maxSpeed, characters } = speechLimits
   const settings = {
     type: 'object',
     properties: {
       prompt: { type: 'string' },
       voice: { type: 'string', enum: available },
-      speed: { type: 'number', minimum: 0.5, maximum: 2 },
+      speed: { type: 'number', minimum: minSpeed, maximum: maxSpeed },
     },
     required: ['prompt', 'voice', 'speed'],
     additionalProperties: false,
@@ -26,12 +28,15 @@ export function speechInput({ $, controls, accent, error }) {
     <label for="mf-script">Script</label>
     <select aria-label="Input format"><option value="form">Form</option><option value="json">Advanced · JSON</option></select>
     </div>
-    <label><textarea id="mf-script" rows="5" maxlength="350" spellcheck="true"></textarea></label>
-    <div class="mf-bars"><small data-count></small><button data-example>Use example</button></div>
+    <label><textarea id="mf-script" rows="5" aria-describedby="speech-count" spellcheck="true"></textarea></label>
+    <div class="mf-bars"><small id="speech-count" data-count></small><button data-example>Use example</button></div>
     <details><summary>Voice and speed<span></span></summary>
     <label>Voice<select aria-label="Voice"></select></label>
-    <label>Speed <output></output><input type="range" min=".5" max="2" step=".01" value="1"></label>
-    </details>`
+    <label>Speed <output></output><input type="range" aria-label="Speed" min="${minSpeed}" max="${maxSpeed}" step="any" value="1"></label>
+    <div class="mf-bars">${[0.75, 1, 1.25, 1.5, 2].map((n) => `<button data-speed="${n}">${n}×</button>`).join('')}</div>
+    <small>English · ${available.length} voices · ${minSpeed}–${maxSpeed}× · 24 kHz WAV</small>
+    </details>
+    <div class="mf-bars"><button data-undo>Undo script</button><button data-redo>Redo script</button></div>`
   const voice = $('[aria-label=Voice]')
   const slider = $('[type=range]')
   const speed = $('output')
@@ -41,11 +46,15 @@ export function speechInput({ $, controls, accent, error }) {
   const count = $('[data-count]')
   for (const v of available) voice.add(new Option(v[3].toUpperCase() + v.slice(4), v))
   accents.value = accent
+  const presets = controls.querySelectorAll('[data-speed]')
   slider.oninput = () => {
-    speed.textContent = slider.value + '×'
+    speed.textContent = Number(slider.valueAsNumber.toFixed(2)) + '×'
+    for (const b of presets) b.setAttribute('aria-pressed', b.dataset.speed === slider.value)
   }
   script.oninput = () => {
-    count.textContent = mode.value === 'json' ? 'Use prompt, voice and speed.' : script.value.length + ' / 350'
+    const json = mode.value === 'json'
+    count.textContent = json ? 'Use prompt, voice and speed.' : script.value.length + ' / ' + characters + ' characters on this device'
+    script.setAttribute('aria-invalid', !json && script.value.length > characters)
   }
   const readForm = () => ({ prompt: script.value, voice: voice.value, speed: slider.valueAsNumber })
   function readJson() {
@@ -56,7 +65,6 @@ export function speechInput({ $, controls, accent, error }) {
       throw Error('Check the JSON punctuation or choose Use example to start again.')
     }
     validateInput(settings, data)
-    if (data.prompt.length > 350) throw Error('Shorten the script to 350 characters.')
     return data
   }
   const read = () => mode.value === 'json' ? readJson() : readForm()
@@ -68,7 +76,6 @@ export function speechInput({ $, controls, accent, error }) {
     }
     const json = format === 'json'
     mode.value = format
-    script.maxLength = json ? 4000 : 350
     script.rows = json ? 10 : 5
     script.spellcheck = !json
     script.value = json ? JSON.stringify(params, null, 2) : params.prompt
@@ -80,11 +87,23 @@ export function speechInput({ $, controls, accent, error }) {
     slider.oninput()
     $('[role=alert]').textContent = ''
     if (!json && slider.valueAsNumber !== params.speed)
-      error(Error('This device uses speeds from 0.5× to 2×. Check the adjusted speed before running.'))
+      error(Error('This device uses speeds from ' + minSpeed + '× to ' + maxSpeed + '×. Review the adjusted speed before running.'))
+  }
+  const history = editHistory(controls, () => ({ ...readForm(), format: mode.value }), (state) => {
+    show(state, state.format)
+    script.value = state.prompt
+    script.oninput()
+  })
+  script.onchange = voice.onchange = slider.onchange = history.capture
+  for (const b of presets) b.onclick = () => {
+    slider.value = b.dataset.speed
+    slider.oninput()
+    history.capture()
   }
   mode.onchange = () => {
     try {
       show(mode.value === 'json' ? readForm() : readJson(), mode.value)
+      history.capture()
     } catch (e) {
       mode.value = 'json'
       error(e)
@@ -98,14 +117,23 @@ export function speechInput({ $, controls, accent, error }) {
       error(e)
     }
   }
-  $('[data-example]').onclick = () => show(example, mode.value)
+  function reset() {
+    show(example, mode.value)
+    history.capture()
+  }
+  $('[data-example]').onclick = reset
   return {
     read,
-    show,
+    show: (input) => {
+      show(input)
+      history.reset()
+    },
+    reset,
     snapshot: () => ({ draft: read(), format: mode.value, expanded: details.open }),
     restore: ({ draft, format, expanded }) => {
       show(draft, format)
       details.open = expanded
+      history.reset()
     },
   }
 }

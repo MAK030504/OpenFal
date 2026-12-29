@@ -54,7 +54,11 @@ export function framing(photo, fields, signal, change) {
     place()
     if (fields.x.value !== prevX || fields.y.value !== prevY) change?.(false)
   })
-  area.addEventListener('actionend', () => change?.(true))
+  // Commit once per drag. Keep the form change event for other consumers.
+  area.addEventListener('actionend', () => {
+    change?.(true)
+    fields.x.dispatchEvent(new Event('change', { bubbles: true }))
+  })
   const observer = new ResizeObserver(place)
   observer.observe(host)
   signal?.addEventListener(

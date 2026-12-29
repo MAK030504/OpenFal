@@ -62,6 +62,7 @@ test('Retain license and notice texts shipped with browser dependencies', async 
     ).join('\n'),
   )
   const separate = new Map([
+    ['@cfworker/json-schema', '2020 Jeremy Danyow'],
     ['embla-carousel', 'David Jerleke'],
     ['guid-typescript', 'guid-typescript'],
     ['img-comparison-slider', 'Dmytro Snisarenko'],

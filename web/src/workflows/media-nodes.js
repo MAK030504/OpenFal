@@ -69,11 +69,12 @@ export function mediaNodes({ moduleFor, runner, engine, readRemote }) {
       seconds: node.seconds,
       seed: node.seed,
     })
+    if (!id) throw Error('The video was not started. Check local video setup and try again.')
     progress('Waiting for the video on your computer')
     for (let i = 0; i < 900 && !stopped(); i++) {
       const result = await runner.localVideo({ action: 'status', id })
       if (result.state === 'completed') return loadVideo(result.video, signal)
-      if (result.state !== 'pending') throw Error('Local video job failed. Check ComfyUI history.')
+      if (result.state !== 'pending') throw Error(result.reason || 'Local video job failed. Check ComfyUI history.')
       await new Promise((r) => setTimeout(r, 2000))
     }
     if (stopped()) {

@@ -15,6 +15,9 @@ const loadPage = () => import('./public-pages.js').then((module) => module.mount
 const loadMedia = () => import('./media/index.js').then((m) => m.mountMedia)
 const loadWorld = () => import('./worlds.js').then((module) => module.mountWorlds)
 export function publicRouter(overrides = {}, runner) {
+  for (const key of Object.keys(overrides)) {
+    if (!Object.hasOwn(publicScreens, key)) throw Error('Incompatible public module ' + key)
+  }
   const screens = new Map(
     Object.keys(publicScreens).map((route) => {
       const screen = overrides[route] ?? {

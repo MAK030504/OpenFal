@@ -1,0 +1,42 @@
+import { test, expect } from '@playwright/test'
+
+test('a missing paid receipt survives reload and is linked without another submission', async ({ page }) => {
+  const calls = []
+  await page.route('https://**', (r) => r.abort())
+  await page.route('http://127.0.0.1:8789/**', (r) => {
+    if (r.request().url().endsWith('/status'))
+      return r.fulfill({ json: { providers: ['fal'], models: [] } })
+    const { action } = r.request().postDataJSON()
+    calls.push(action)
+    return action === 'submit' ? r.abort() : r.fulfill({ json: { status: 'IN_QUEUE', queue_position: 4 } })
+  })
+  const pair = async () => {
+    await page.locator('#connect').click()
+    if (!(await page.locator('#manual').evaluate((el) => el.open))) await page.locator('#manual summary').click()
+    await page.locator('#token').fill('lost-receipt-test')
+    await page.locator('#pair button').click()
+    await expect(page.locator('#hardware')).toBeVisible()
+    await page.locator('#close').click()
+  }
+  await page.goto('/#detail/fal-ai%2Fflux%2Fschnell')
+  await pair()
+  page.on('dialog', (d) => d.accept())
+  const run = page.locator('.remoteForm .primary')
+  await run.click()
+  await expect(page.locator('.remoteForm [role=alert]')).toContainText('Check Requests')
+  await page.reload()
+  await pair()
+  await run.click()
+  await expect(page.locator('.remoteForm [role=alert]')).toContainText('identical')
+  await page.goto('/#jobs')
+  await page.locator('#priorRequests .job a').click()
+  await page.getByLabel('Provider request ID').fill('existing-id')
+  await page.getByRole('button', { name: 'Link existing request' }).click()
+  await expect(page.locator('#records')).toContainText('Position 4')
+  await page.getByText('Pause checks').click()
+  await page.getByLabel(/Resume waiting requests/).check()
+  await page.reload()
+  await pair()
+  await expect(page.locator('#records')).toContainText('Position 4')
+  expect(calls).toEqual(['submit', 'status', 'status'])
+})

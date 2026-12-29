@@ -1,3 +1,4 @@
+import { cancelPrompt } from './cancel-prompt.mjs'
 // Derived from workingprototype/Fuobe at bad7364 (MIT). See LICENSE-Fuobe.txt.
 // ComfyUI runs out of process. Jobs and cancellations belong to one launcher instance.
 import { randomUUID } from 'node:crypto'
@@ -167,32 +168,6 @@ export async function inspectWan(hw, call = request) {
   return result
 }
 
-async function postCommand(path, data) {
-  const reply = await fetch(base + path, {
-    ...json(data),
-    redirect: 'error',
-    signal: AbortSignal.timeout(10000),
-  })
-  if (!reply.ok) throw Error('Open the video queue and stop the clip there.')
-}
-
-// Only call after looking up a job owned by this launcher. Never interrupt the whole queue.
-export async function cancelVideoJob(key, call = request, post = postCommand) {
-  if (typeof key !== 'string' || !/^[\w-]{1,128}$/.test(key)) throw Error('Choose a video in this session.')
-  await post('/queue', { delete: [key] })
-  const queue = await call(base + '/queue')
-  if (!Array.isArray(queue.queue_running) || queue.queue_pending?.some((entry) => entry[1] === key))
-    throw Error('Could not confirm the stop. Check the local queue and try again.')
-  if (queue.queue_running.some((entry) => entry[1] === key)) {
-    const stats = await call(base + '/system_stats')
-    const [major, minor] = String(stats.system?.comfyui_version).split('.').map(Number)
-    if (!(major >= 1 || (major === 0 && minor >= 42)))
-      throw Error('This version cannot safely stop one running clip. Stop it in the ComfyUI queue.')
-    await post('/interrupt', { prompt_id: key })
-  }
-  return { state: 'cancelled' }
-}
-
 async function checkPicture(picture) {
   try {
     const file = picture.get('image')
@@ -205,10 +180,10 @@ async function checkPicture(picture) {
   throw Error('Choose a readable PNG, JPEG or WebP picture up to 24 megapixels.')
 }
 
-// Keep the public ID independent of ComfyUI job numbers.
+// Keep the public ID independent of ComfyUI job numbers. Never issue an untargeted interrupt.
 export function createWan({
   call = request,
-  post = postCommand,
+  post,
   read = readVideo,
   inspect = inspectWan,
 } = {}) {
@@ -226,7 +201,7 @@ export function createWan({
       if (!clip) throw Error('Reopen the clip from the same studio session.')
       const { key } = clip
       if (input.action === 'cancel') {
-        await cancelVideoJob(key, call, post)
+        await cancelPrompt(key, call, post)
         owned.delete(input.id)
         return { state: 'cancelled' }
       }

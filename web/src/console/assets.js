@@ -2,6 +2,7 @@ import { html, nothing } from 'lit-html'
 import { liveQuery } from 'dexie'
 import { db, list, when } from './store.js'
 import { fileData } from './file-data.js'
+import { collectionLinks } from './collection-links.js'
 import { archive } from './image-archive.js'
 import { folderName, assetName, browse, byDay, parents } from './asset-model.js'
 import './assets.css'
@@ -19,6 +20,11 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     expiry,
     query = 0
   const options = { folder: '', sort: 'newest', tags: '', text: '', source: '', every: false }
+  const links = collectionLinks({ runner, signal, handle, note }, show)
+  const refreshLinks = () => links.refresh().catch(() => note('Reconnect to check active collection links.'))
+  window.addEventListener('focus', refreshLinks, { signal })
+  document.querySelector('body > dialog')?.addEventListener('close', refreshLinks, { signal })
+  if (runner.status) refreshLinks()
   const filename = (a) => assetName(a)
   const label = (a) =>
     html`<img
@@ -115,6 +121,10 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
         id: item.id,
         ...(action === 'share' ? { image: item.data, minutes } : {}),
       })
+      if (action === 'share') {
+        const saved = await db.assets.update(item.id, { previewUntil: result.expires })
+        if (!saved) return runner.assetLinks({ action: 'revoke', id: item.id })
+      } else await db.assets.update(item.id, { previewUntil: 0 })
       if (!signal.aborted && focus?.id === item.id) preview(result)
     } finally {
       shareLoading = false
@@ -125,12 +135,15 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
     const item = focus
     if (
       !confirm(
-        'Delete this picture and revoke its active preview on the connected computer? Saved edits will remain.',
+        'Delete this picture and revoke its preview and collection links on the connected computer? Saved edits will remain.',
       )
     )
       return
-    if (runner.status) await runner.assetLinks({ action: 'revoke', id: item.id })
-    else if (link) throw Error('Reconnect to revoke the preview or wait for it to expire.')
+    if (runner.status) {
+      await runner.assetLinks({ action: 'remove', id: item.id })
+      await refreshLinks()
+    } else if (link || item.sharedUntil > Date.now() || item.previewUntil > Date.now())
+      throw Error('Reconnect to revoke active links or wait for them to expire.')
     await db.assets.delete(item.id)
     choose(null)
   }
@@ -272,7 +285,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
                   ${[5, 15, 60].map((n) => html`<option value=${n} ?selected=${minutes === n}>${n} minutes</option>`)}
                 </select>
                 <button ?disabled=${shareLoading} @click=${handle(() => share('share'))}>
-                  Create local link
+                  ${runner.status ? 'Create local link' : 'Connect for a local link'}
                 </button>`
         }
       </section>
@@ -381,6 +394,7 @@ export async function assets({ paint, handle, id, prefill, runner, signal, note,
               </form>`
             : nothing
         }
+        ${links.controls(selecting, chosen, all)}
         ${
           filtered.length
             ? [...byDay(filtered, options.sort)].map(

@@ -1,4 +1,4 @@
-import { modelOptions } from './controls.js'
+import { modelOptions, promptKeys } from './controls.js'
 import { cropSettings, editPhoto, looks, photoTask } from './photos.js'
 import { displayName } from '../model-choice.js'
 import { compatibleFields, fieldSpec, validateInput } from '../models/schema.js'
@@ -48,7 +48,7 @@ export function choicesFor(category, status, catalog) {
     )
   }
   for (const item of catalog)
-    if (item.category === category && item.kind !== 'training') choices.push({ ...item, provider: 'fal' })
+    if (item.category === category && (item.kind === 'inference' || item.kind === undefined)) choices.push({ ...item, provider: 'fal' })
   return choices
 }
 export function isPaid(item) {
@@ -56,11 +56,14 @@ export function isPaid(item) {
 }
 export function parameters(schema, { prompt, ratio, seed, images, mode, options }) {
   const props = schema.properties || {}
-  if (!Object.hasOwn(props, 'prompt')) throw Error('This endpoint has a custom input. Open its Playground.')
+  const key = promptKeys.find((name) => Object.hasOwn(props, name) && !props[name].readOnly)
+  if (!key) throw Error('This endpoint has a custom input. Open its Playground.')
   const [width, height] = ratios[ratio]
-  const input = { prompt, ...modelOptions(schema, options) }
+  const input = { [key]: prompt, ...modelOptions(schema, options) }
   if (props.seed) Object.assign(input, compatibleFields(schema, { seed }))
   const warnings = []
+  if (input.seed == null) warnings.push('Seed unsupported · provider chooses')
+  if (key !== 'prompt') warnings.push('Prompt sent as ' + key)
   if (props.aspect_ratio && compatibleFields(schema, { aspect_ratio: ratio }).aspect_ratio)
     input.aspect_ratio = ratio
   else if (props.image_size) {
@@ -75,25 +78,37 @@ export function parameters(schema, { prompt, ratio, seed, images, mode, options 
       }
     }
     if (!input.image_size) warnings.push('Provider default size')
-  } else if (props.width && props.height) Object.assign(input, compatibleFields(schema, { width, height }))
-  else warnings.push('Provider default size')
+  } else if (props.width && props.height) {
+    const dimensions = compatibleFields(schema, { width, height })
+    if (dimensions.width && dimensions.height) Object.assign(input, dimensions)
+    else warnings.push('Requested dimensions unsupported · provider default size')
+  } else warnings.push('Provider default size')
   if (mode.startsWith('image-')) {
     if (!images.length) throw Error('Add an input image.')
-    const array = ['image_urls', 'reference_image_urls', 'input_image_urls'].find((k) => props[k])
+    const array = ['image_urls', 'reference_image_urls', 'input_image_urls', 'images'].find(
+      (k) => props[k] && !props[k].readOnly && fieldSpec(props[k]).type === 'array',
+    )
     const single = [
       'image_url',
       'start_image_url',
       'first_frame_url',
       'input_image_url',
       'reference_image_url',
-    ].find((k) => props[k])
+      'source_image_url',
+      'source_image',
+      'input_image',
+      'image',
+    ].find((k) => props[k] && !props[k].readOnly)
     if (array) {
       const spec = fieldSpec(props[array])
       if (images.length > spec.maxItems || images.length < spec.minItems)
         throw Error('The reference count does not match this endpoint.')
       input[array] = images
     } else if (single && images.length === 1) input[single] = images[0]
-    else
+    else if (single && images.length === 2 && (props.end_image_url || props.last_frame_url)) {
+      input[single] = images[0]
+      input[props.end_image_url ? 'end_image_url' : 'last_frame_url'] = images[1]
+    } else
       throw Error(
         single ? 'Only one input image is supported.' : 'Unsupported image input. Open the Playground.',
       )
@@ -117,8 +132,8 @@ export function validPrice(quote) {
   if (
     quote?.currency !== 'USD' ||
     quote.status !== 'complete' ||
-    quote.cost_total == null ||
-    quote.cost_total === ''
+    !['number', 'string'].includes(typeof quote.cost_total) ||
+    String(quote.cost_total).trim() === ''
   )
     return null
   const n = Number(quote.cost_total)
@@ -128,7 +143,7 @@ export function comparisonEngine({
   runner,
   schema,
   operations,
-  cancelSubmitted = false,
+  cancelSubmitted,
   sleep = () => new Promise((r) => setTimeout(r, 2000)),
 }) {
   async function prepare(item, config) {
@@ -152,8 +167,12 @@ export function comparisonEngine({
       return { item, input: { width, height, src: images[0], style: look.title, ...crop }, warnings: [] }
     }
     if (item.provider === 'fal') {
-      const { input: s } = await schema.load(item.id)
-      return { ...parameters(s, { ...config, options: config.settings?.[item.id] }), item }
+      const model = await schema.load(item.id)
+      if (model.category && model.category !== mode)
+        throw Error('This endpoint now uses a different operation. Check its Playground.')
+      const fields = parameters(model.input, { ...config, options: config.settings?.[item.id] })
+      if (model.bundled) fields.warnings.push('Using the saved schema')
+      return { ...fields, item }
     }
     if (['replicate', 'imagineart'].includes(item.provider))
       return {
@@ -186,10 +205,10 @@ export function comparisonEngine({
     return { item, input, warnings: [] }
   }
   async function execute({ item, input }, onUpdate, stopped) {
+    if (stopped()) throw Error('Stopped before submission.')
     if (item.category === photoTask) return editPhoto(input, stopped)
     if (item.provider === 'browser') return runner.render(input)
     if (item.provider === 'deployment') {
-      if (stopped()) throw Error('Stopped before submission.')
       const { id } = await runner.control({ action: 'submit', name: item.model, input })
       onUpdate({ state: 'Waiting on this computer', localId: id })
       for (let n = 0; n < 1800; n++) {
@@ -217,7 +236,9 @@ export function comparisonEngine({
     onUpdate({ requestId: id, state: 'Queued' })
     for (let i = 0; i < 900; i++) {
       if (stopped()) {
-        if (!cancelSubmitted) throw Error('Tracking stopped. Check the request in Queue.')
+        // Editors can stop immediately after acceptance. A tracking-only caller
+        // leaves the remote request intact, even after observing a pending job.
+        if (!(cancelSubmitted ?? (i > 0))) throw Error('Tracking stopped. Check the request in Queue.')
         try {
           await operations.cancel(item.id, id)
         } catch {

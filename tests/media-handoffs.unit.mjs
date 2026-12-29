@@ -30,6 +30,10 @@ test('offline mesh and recording handoffs require real input fields', async () =
   assert.throws(() => validateInput(speech.input, {}), /audio_url/)
   const recording = { audio_url: 'data:audio/wav;base64,abc', task: 'transcribe', language: null }
   assert.deepEqual(compatibleFields(speech.input, recording), recording)
+  const timed = await offline.load('fal-ai/wizper')
+  const segments = { ...recording, max_segment_len: 10, merge_chunks: false, chunk_level: 'segment' }
+  assert.deepEqual(compatibleFields(timed.input, segments), segments)
+  assert.throws(() => validateInput(timed.input, { ...segments, max_segment_len: 5 }), /max_segment_len/)
   const gone = falSchema(async () => new Response('', { status: 410 }))
   await assert.rejects(gone.load('fal-ai/whisper'), /410/)
 })

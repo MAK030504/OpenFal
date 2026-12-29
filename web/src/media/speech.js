@@ -5,15 +5,24 @@ export const voices = {
     ),
   british: 'bf_alice bf_emma bf_isabella bf_lily bm_daniel bm_fable bm_george bm_lewis'.split(' '),
 }
+export const speechLimits = { minSpeed: 0.1, maxSpeed: 5, characters: 350 }
+
+export function validateSpeech({ prompt, voice, speed }) {
+  const { minSpeed, maxSpeed, characters } = speechLimits
+  if (!prompt?.trim() || prompt.length > characters)
+    throw Error(`Use a script of 1 to ${characters} characters.`)
+  if (!Object.values(voices).flat().includes(voice)) throw Error('Choose an English voice.')
+  if (!(Number.isFinite(speed) && speed >= minSpeed && speed <= maxSpeed))
+    throw Error(`Choose a speed between ${minSpeed} and ${maxSpeed}.`)
+}
+
 export function speechEngine() {
   let worker
   return {
     contract: 1,
     version: '1.0.0',
     run({ prompt, voice, speed }, signal, progress) {
-      if (!prompt?.trim() || prompt.length > 350) throw Error('Use a script of 1 to 350 characters.')
-      if (!(speed >= 0.5 && speed <= 2) || !Object.values(voices).flat().includes(voice))
-        throw Error('Choose a voice and a speed between 0.5 and 2.')
+      validateSpeech({ prompt, voice, speed })
       return new Promise((resolve, reject) => {
         worker ??= new Worker(new URL('./speech-worker.js', import.meta.url), { type: 'module' })
         const abort = () => {

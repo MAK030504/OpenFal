@@ -1,5 +1,5 @@
+import { cancelPrompt } from '../../workflows/cancel-prompt.mjs'
 import { frameBlob, readVideo } from '../../workflows/video-io.mjs'
-import { cancelVideoJob } from '../../workflows/wan.mjs'
 import { comfyOrigin, request, json } from '../../transport.mjs'
 import text from './video-0.json' with { type: 'json' }
 import frame from './video-1.json' with { type: 'json' }
@@ -47,9 +47,9 @@ export async function localVideo(input, { call = request, read = readVideo, owne
     const { id } = input
     if (!owned.has(id)) throw Error('Unknown local video. Check ComfyUI history.')
     if (input.action === 'cancel') {
-      const result = await cancelVideoJob(id, call, post)
-      if (result.state === 'cancelled') owned.delete(id)
-      return result
+      await cancelPrompt(id, call, post)
+      owned.delete(id)
+      return { state: 'cancelled' }
     }
     const entry = (await call(comfyOrigin + '/history/' + encodeURIComponent(id)))[id]
     if (!entry || entry.status?.status_str === 'running') return { state: 'pending' }

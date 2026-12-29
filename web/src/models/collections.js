@@ -1,4 +1,3 @@
-import { searches } from './directory-search.js'
 import { badge, catalogFooter, modelCard, symbol } from './cards.js'
 import { artwork } from './art.js'
 import { mountShelves } from './shelves.js'
@@ -19,7 +18,7 @@ export const shortcuts = () =>
     <a href="#models/q=try-on">${symbol(Shirt)}Preview an outfit</a>`
 export function labLinks() {
   return html`<div class="lab-links">
-    ${labs.map(([name, slug], i) => html`<a href=${'#models/provider=' + slug}>${badge(name, i)}<span>${name}</span></a>`)}
+    ${labs.map(([name, slug], i) => html`<a href=${'#models/team=' + slug}>${badge(name, i)}<span>${name}</span></a>`)}
   </div>`
 }
 
@@ -85,15 +84,14 @@ export function collections(root, rows) {
     release?.()
     render(
       html`${sections.map((section, i) => {
-        const query = searches[section.slug]
-        const href = query ? '#models/' + query : '#models'
+        const href = '#models/shelf=' + section.slug
         const cards = collectionRows(section, rows).slice(0, count)
         return html` ${
             i === 7
               ? html`<section class="shelf lab-shelf">
                   <div class="shelf-title">
                     <div>
-                      <h2><a href="#models">Model labs ${symbol(ChevronRight)}</a></h2>
+                      <h2><a href="#models">Filter by lab ${symbol(ChevronRight)}</a></h2>
                       <p>Browse the teams behind the models and find related releases.</p>
                     </div>
                     ${arrows('model labs')}

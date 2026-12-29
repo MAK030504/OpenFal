@@ -1,7 +1,10 @@
+import { setup } from './setup.js'
+import { releaseTools } from './release-tools.js'
 import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
 import { tile } from './activity'
+import { workerPicker, workersPanel } from './replicas.js'
 
 const labels = {
   serverless: 'Serverless',
@@ -11,10 +14,12 @@ const labels = {
   hooks: 'Webhooks',
   mcp: 'MCP server',
   compute: 'Compute',
+  estimate: 'Estimate a request',
 }
 export async function operator(ctx) {
   const { paint, view, runner, signal, handle, note } = ctx
   const status = runner.status
+  const samples = releaseTools(ctx)
   const pair = html`<button @click=${runner.open}>${status ? 'Runner settings' : 'Connect runner'}</button>`
   const snippet = (code) =>
     html`<pre>${code}</pre>
@@ -30,105 +35,52 @@ export async function operator(ctx) {
     <h1>${labels[view]}</h1>
     ${pair}
   </div>`
-  if (view === 'compute') {
-    const r = status?.recommendation
+  if (view === 'compute' || view === 'mcp') return setup(ctx, { bar, snippet })
+  if (view === 'estimate')
     return paint(
       html`${bar}
-        <p>Compute on this computer</p>
-        ${
-          status
-            ? html`<div class="oc-stats">
-                  ${tile('Device', status.gpu)}${tile('Memory', status.memoryGB + ' GB', status.unified ? 'Unified memory' : status.vramGB + ' GB VRAM')}${tile('Disk', status.diskGB == null ? 'Unknown' : status.diskGB + ' GB')}${tile('ComfyUI', status.comfy ? 'Online' : 'Offline')}
-                </div>
-                <div class="oc-panel">
-                  <h2>${r?.name || 'No automatic match'}</h2>
-                  <p>${status.reason}</p>
-                  ${
-                    status.comfy
-                      ? html`<button
-                          @click=${handle(async (e) => {
-                            const button = e.currentTarget
-                            button.disabled = true
-                            note('Testing the ComfyUI queue and temporary image preview…')
-                            try {
-                              const test = await runner.checkComfy()
-                              note(
-                                'ComfyUI returned a ' +
-                                  test.width +
-                                  ' × ' +
-                                  test.height +
-                                  ' PNG in ' +
-                                  (test.elapsed / 1000).toFixed(2) +
-                                  's. This test uses no checkpoint.',
-                              )
-                            } finally {
-                              button.disabled = false
-                            }
-                          })}
-                        >
-                          Test ComfyUI
-                        </button>`
-                      : ''
-                  }
-                  ${r ? html`<a href=${r.url} target="_blank" rel="noreferrer">${r.license} ↗</a> <button @click=${runner.open}>${r.installed ? 'View checkpoint' : 'Review ' + r.gb + ' GB download'}</button>` : ''}
-                </div>`
-            : html`<p>
-                  Run these commands in the OpenFal repository, then enter the token using Connect runner.
-                </p>
-                ${snippet('npm ci --prefix runtime\nnode runtime/server.mjs')}`
-        }
         <div class="oc-panel">
-          <h2>Google Colab</h2>
-          <a href="#colab">Choose model and prepare a notebook →</a>
+          <h2>Hosted request estimate</h2>
           <p>
-            Upload the notebook in a private session, select a GPU, run each cell and import the downloaded
-            media in Assets. Availability varies.
+            Fetch a price using your fal key. This sends the input to fal for estimation without submitting a
+            generation.
           </p>
-          <a class="oc-main" href="./Studio-Colab.ipynb" download>Download notebook</a>　<a
-            href="https://colab.research.google.com/"
-            target="_blank"
-            rel="noreferrer"
-            >Open Colab ↗</a
+          <form
+            class="oc-form"
+            @submit=${handle(async (e) => {
+              if (!runner.status?.providers.includes('fal')) return runner.open()
+              const endpoint = e.target.endpoint.value.trim(),
+                input = JSON.parse(e.target.payload.value)
+              const output = e.target.querySelector('pre')
+              output.textContent = 'Getting estimate…'
+              try {
+                const result = await runner.estimate({ endpoint, input })
+                output.textContent = JSON.stringify(result, null, 2)
+              } catch (err) {
+                output.textContent = err.message
+              }
+            })}
+          >
+            <label>Endpoint<input name="endpoint" value="fal-ai/flux/schnell" required /></label
+            ><label
+              >JSON input<textarea rows="4" name="payload">{"prompt":"A lake at sunset"}</textarea></label
+            ><button class="oc-main">Get estimate</button>
+            <pre></pre>
+          </form>
+          <a href="https://fal.ai/docs/documentation/model-apis/pricing" rel="noreferrer" target="_blank"
+            >Provider units and billing ↗</a
           >
         </div>
-        <h3>GPU rental calculator</h3>
-        <form
-          class="oc-actions"
-          @submit=${handle((e) => {
-            e.target.querySelector('output').textContent =
-              '$' +
-              ((Number(e.target.rate.value) * Number(e.target.minutes.value)) / 60).toFixed(3) +
-              ' estimated'
-          })}
-        >
-          <input name="rate" placeholder="USD per hour" required type="number" min="0" step="any" /><input
-            name="minutes"
-            placeholder="Minutes"
-            type="number"
-            min="1"
-            required
-          /><button>Estimate</button><output></output>
-        </form>`,
-    )
-  }
-  if (view === 'mcp')
-    return paint(
-      html`${bar}
-        <p>
-          Run the bundled stdio server from a trusted MCP client. Replace the absolute path and pass the
-          pairing token through your client’s private environment. A submission-only key can only use submit.
-        </p>
-        ${snippet(JSON.stringify({ mcpServers: { openfal: { command: 'node', args: ['/absolute/path/OpenFal/runtime/mcp.mjs'], env: { STUDIO_TOKEN: '<local pairing token>' } } } }, null, 2))}
         <div class="oc-panel">
-          <h2>Tools</h2>
-          <p>search_models · Search the bundled catalog without pairing</p>
-          <p>endpoints · List available revisions</p>
-          <p>submit · Enqueue a local prompt for a deployed endpoint</p>
-          <p>result · Read the status and output using the returned job ID</p>
-          <a href="#connectors">Connection guide and examples →</a>
-          <a href="#deployments">Manage endpoints →</a>
+          <h2>Local and browser runs</h2>
+          <p>
+            No API charges for browser tools or local endpoints. Hardware, electricity and hosted GPU rental
+            costs are separate.
+          </p>
+          <a href="#compute">Calculate compute cost →</a>
         </div>`,
     )
+  if (view === 'hooks') return (await import('./hooks.js')).showHooks(ctx, bar)
   if (!status)
     return paint(
       html`${bar}
@@ -139,7 +91,8 @@ export async function operator(ctx) {
           <p><a href="#compute">Hardware and setup →</a></p>
         </div>`,
     )
-  let data, secret, selected, result
+  let data, secret, selected, result, rolling = false
+  const chosen = new Set()
   const call = (action, body) => runner.control({ action, ...body })
   async function refresh() {
     data = await call('summary')
@@ -153,30 +106,50 @@ export async function operator(ctx) {
     })
   const home = () =>
     html`<div class="oc-stats">
-      ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 worker')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
+      ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 local · ' + (data.workers?.length || 0) + ' peers')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
     </div>`
+  async function rollout(operation, payload, targets) {
+    if (rolling) return
+    if (targets?.length && !confirm('Send settings to ' + targets.join(', ') +
+      ' and render a warm-up image on each computer? New prompts will be sent to these workers.')) return
+    rolling = true
+    show()
+    note(targets?.length ? 'Warming replicas…' : 'Updating revision…')
+    try {
+      const saved = await samples.check({ action: operation, ...payload }, targets)
+      note('Activated ' + saved.name + ' v' + saved.rev)
+    } finally {
+      rolling = false
+      await refresh()
+    }
+  }
   function deployments() {
+    const peers = (data.workers || []).filter(w => chosen.has(w.name))
+    const models = peers.length
+      ? peers[0].models.filter(m => peers.every(w => w.models.includes(m)))
+      : status.models
     return html`<div class="oc-panel">
         <h2>Deploy an endpoint</h2>
-        <p>Reuse a name to publish a revision. Running and queued jobs keep their original revision.</p>
+        <p>Deploying checks a sample on each selected computer first. Reusing a name switches new jobs only after the sample passes.</p>
         <form
           class="oc-form"
           @submit=${handle(async (e) => {
-            const { name, engine, model, prefix, size, seed } = Object.fromEntries(new FormData(e.target))
-            const saved = await call('deploy', {
-              name,
+            const { name, engine, model, prefix, size, seed, sample } = Object.fromEntries(new FormData(e.target))
+            const workers = [...chosen]
+            await rollout('deploy', {
+              name, sample,
               config: {
                 engine,
+                ...(workers.length && { workers }),
                 model: engine === 'landscape' ? '' : model,
                 prefix,
                 size,
                 seed: Number(seed),
               },
-            })
-            await refresh()
-            note('Deployed ' + name + ' v' + saved.rev)
+            }, workers)
           })}
         >
+          ${workerPicker(data.workers, chosen, show)}
           <div class="oc-actions">
             <label
               >Endpoint name<input required name="name" pattern="[a-z][a-z0-9\\-]{0,47}" value="my-studio"
@@ -184,16 +157,17 @@ export async function operator(ctx) {
             <label
               >Engine<select name="engine">
                 <option value="landscape">Landscape Studio · CPU</option>
-                <option value="comfyui">ComfyUI · local</option>
+                <option value="comfyui">ComfyUI</option>
               </select></label
             >
             <label
               >ComfyUI checkpoint<select name="model">
                 <option value="">Select for ComfyUI</option>
-                ${status.models.map((m) => html`<option>${m}</option>`)}
+                ${models.map((m) => html`<option>${m}</option>`)}
               </select></label
             >
           </div>
+          <label>Sample prompt<input name="sample" required maxlength="1500" value="A red boat on a quiet lake at sunrise" /></label>
           <label
             >Prompt prefix<input
               name="prefix"
@@ -209,10 +183,13 @@ export async function operator(ctx) {
               </select></label
             >
             <label>Seed<input name="seed" type="number" value="42" min="0" max="2147483647" required /></label
-            ><button class="oc-main">Deploy locally</button>
+            ><button class="oc-main" ?disabled=${rolling}>
+              ${rolling ? 'Updating…' : chosen.size ? 'Deploy replicas' : 'Deploy locally'}
+            </button>
           </div>
         </form>
       </div>
+      ${samples.panel}
       ${data.apps.map(
         (a) =>
           html`<div class="oc-panel">
@@ -249,16 +226,24 @@ export async function operator(ctx) {
                       <b>v${r.rev}</b
                       ><span
                         >${r.config.engine} · ${r.config.model} · ${r.config.size} · seed ${r.config.seed} ·
-                        ${r.config.prefix}</span
+                        ${r.config.prefix} · ${r.config.workers?.join(', ') || 'local'}</span
                       >
                       <button
-                        ?disabled=${r.rev === a.rev}
-                        @click=${action('activate', { name: a.name, rev: r.rev })}
+                        ?disabled=${rolling || r.rev === a.rev}
+                        @click=${handle(() => rollout('activate', { name: a.name, rev: r.rev }, r.config.workers))}
                       >
-                        ${r.rev === a.rev ? 'Active' : 'Activate'}
+                        ${r.rev === a.rev ? 'Active' : r.rev < a.rev ? 'Roll back' : 'Activate'}
                       </button>
+                      ${r.sample ? html`<button @click=${samples.reopen(r.name, r.rev)}>View saved sample</button>
+                        <details>
+                          <summary>Run this exact revision</summary>
+                          <p>This example uses v${r.rev} even after you activate a different version.</p>
+                          ${snippet('curl http://127.0.0.1:8789/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' +
+                            String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: r.name, rev: r.rev, input: { prompt: r.sample } }).replaceAll("'", "'\\''") + String.fromCharCode(39))}
+                        </details>` : ''}
                     </div>`,
                 )}
+              <p>The examples below always run the active revision. Activation checks a fresh sample first.</p>
               ${snippet('curl http://127.0.0.1:8789/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: a.name, input: { prompt: 'A pine forest' } }) + String.fromCharCode(39))}
               <h4>Local queue API</h4>
               <p>
@@ -379,25 +364,18 @@ ${result.error || ''}</pre>
             </button>
           </div>`,
       )}`
-    const hooks = html`<p>
-        ${data.webhook ? 'Webhook enabled' : 'Set OPENFAL_HOOK to your trusted HTTPS receiver or local HTTP receiver and restart the service.'}
-        Event payloads contain event number, request ID or endpoint, timestamp and state. Replaying a delivery
-        may trigger the receiver again.
-      </p>
-      ${data.events.map((e) => html`<div class="oc-entry"><b>#${e.idx} · ${e.kind}</b><span>${e.id} · ${when(e.at)}</span><span>${e.delivery}</span>${data.webhook ? html`<button @click=${action('replay', { idx: e.idx })}>Replay</button>` : ''}</div>`)}`
     paint(
       html`${bar}${
         view === 'keys'
           ? keys
-          : view === 'hooks'
-            ? hooks
-            : html`${home()}${
+          : html`${home()}${
                 view === 'deployments'
                   ? deployments()
                   : view === 'local'
-                    ? html`${live(data.apps)}${queue}`
-                    : html`<div class="oc-panel">
-                          <h2>Local inference service</h2>
+                    ? html`<a href="#mcp">Connect JavaScript, Python, CLI or MCP →</a>${live(data.apps)}${queue}`
+                    : html`${workersPanel(data, action)}
+                        <div class="oc-panel">
+                          <h2>Inference service</h2>
                           <p>
                             Deploy a CPU renderer or an installed checkpoint. The runner pins each job to an
                             immutable configuration and stores its status on disk.
@@ -411,9 +389,9 @@ ${result.error || ''}</pre>
   }
   selected = ctx.id
   await refresh()
-  if (view === 'local') {
+  if (['local', 'deployments', 'serverless'].includes(view)) {
     const timer = setInterval(() => {
-      if (data.jobs.some((j) => ['running', 'queued'].includes(j.status)))
+      if ((view !== 'local' && (data.workers?.length || rolling)) || data.jobs.some((j) => ['running', 'queued'].includes(j.status)))
         refresh().catch((e) => note(e.message))
     }, 1800)
     signal.addEventListener('abort', () => clearInterval(timer), { once: true })

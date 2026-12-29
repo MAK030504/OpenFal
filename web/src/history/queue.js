@@ -1,6 +1,7 @@
 import { html, render, nothing } from 'lit-html'
 import { liveQuery } from 'dexie'
 import { db, list, when, exportJSON } from '../console/store.js'
+import { unresolved } from './submissions.js'
 import { addEvent, validRequest, requestPage, queueError } from './lifecycle.js'
 import './queue.css'
 
@@ -47,6 +48,15 @@ export function mountQueue(root, { operations, output, showModel }) {
     page = 0,
     subscription,
     pending
+  const resumeKey = 'openfal.queue.auto'
+  let automatic = false
+  try { automatic = localStorage.getItem(resumeKey) === '1' } catch {}
+  const resumeWaiting = () => {
+    if (root.hidden || !automatic || pending) return
+    const waiting = requestPage(rows, active, { state: 'pending' })
+    for (const { endpoint, external } of waiting.items)
+      if (operations.ready(endpoint)) track(endpoint, external)
+  }
   const connect = (endpoint, id) => {
     if (!validRequest(endpoint, id)) {
       note.textContent = 'Check the model name and request ID.'
@@ -81,8 +91,25 @@ export function mountQueue(root, { operations, output, showModel }) {
       page,
     })
     page = current
+    const uncertain = rows.filter(unresolved)
     render(
-      html`<div class="q-heading">
+      html`${uncertain.length ? html`<section class="job">
+            <h2>Check with your provider</h2>
+            <p>These requests have no reply yet. Verify them before paying again.</p>
+            ${uncertain.map((row) => html`<p><a href=${'#requests/' + row.id}>${row.endpoint} · ${when(row.at)} →</a></p>`)}
+          </section>` : nothing}
+        <label>
+          <input type="checkbox" .checked=${automatic} @change=${(e) => {
+            automatic = e.target.checked
+            try { localStorage.setItem(resumeKey, automatic ? '1' : '0') } catch {
+              note.textContent = 'Your preference only applies to this tab.'
+            }
+            resumeWaiting()
+            show()
+          }} />
+          Resume waiting requests (up to 12 at a time) on this device when I open Queue and connect
+        </label>
+        <div class="q-heading">
           <h2>Recent requests</h2>
           <span>${count} saved</span>
         </div>
@@ -158,6 +185,8 @@ export function mountQueue(root, { operations, output, showModel }) {
       waiting = false,
       paused = false,
       warning = '',
+      reading = false,
+      live,
       cancelSent = false
     const display = () => {
       if (latest.get(endpoint) === key) showModel(endpoint, id, label, media, details)
@@ -191,6 +220,7 @@ export function mountQueue(root, { operations, output, showModel }) {
                   </button>`
                 : nothing
             }
+            ${operations.readLog && !endpoint.startsWith('local/') ? html`<button ?disabled=${reading} @click=${readLog}>${reading ? 'Reading live log…' : 'Read live log'}</button>` : nothing}
             ${waiting && !cancelSent ? html`<button ?disabled=${busy} @click=${cancel}>Cancel request</button>` : nothing}
             ${log ? html`<a href=${'#requests/' + log.id}>Details</a><button @click=${() => exportJSON({ endpoint, requestId: id, events: log.events }, 'request-log')}>Save log</button>` : nothing}
             <a
@@ -209,6 +239,7 @@ export function mountQueue(root, { operations, output, showModel }) {
               Close
             </button>
           </div>
+          ${live ? html`<details open><summary>Provider stream · up to 5 seconds</summary><pre>${live}</pre></details>` : nothing}
           ${log ? events(log) : nothing} ${warning ? html`<p role="alert">${warning}</p>` : nothing}
           ${
             details
@@ -232,6 +263,21 @@ export function mountQueue(root, { operations, output, showModel }) {
     const schedule = () => {
       if (!paused && waiting) timer = setTimeout(poll, 2500)
     }
+    async function readLog() {
+      if (reading) return
+      reading = true
+      draw()
+      try {
+        const { events } = await operations.readLog(endpoint, id)
+        live = events.map(({ status, logs }) => [status, ...logs.map((item) =>
+          [item.timestamp, item.level, item.message].join(' '))].join('\n')).join('\n') || 'No events in this window.'
+      } catch {
+        live = 'Stream unavailable. Check the connection and your log permissions.'
+      } finally {
+        reading = false
+        draw()
+      }
+    }
     async function cancel() {
       if (
         busy ||
@@ -248,10 +294,12 @@ export function mountQueue(root, { operations, output, showModel }) {
       busy = true
       draw()
       try {
-        await operations.cancel(endpoint, id)
+        const result = await operations.cancel(endpoint, id)
         cancelSent = true
-        label = 'Cancellation requested'
-        await save('cancel requested')
+        const removed = result?.status === 'Cancelled'
+        waiting = !removed
+        label = removed ? 'Cancelled' : 'Cancellation requested'
+        await save(removed ? 'cancelled' : 'cancel requested')
       } catch {
         warning = 'Could not confirm cancellation. Check progress before trying again.'
       } finally {
@@ -316,11 +364,16 @@ export function mountQueue(root, { operations, output, showModel }) {
   return {
     contract: 1,
     track,
+    detach(id) { latest.delete(id) },
     display(id) {
       active.get(latest.get(id))?.display()
     },
     connected() {
       if (!root.hidden && pending && operations.ready(pending.endpoint)) connect(pending.endpoint, pending.id)
+      if (!root.hidden && automatic) {
+        resumeWaiting()
+        show()
+      }
     },
     view(open) {
       subscription?.unsubscribe()
@@ -328,9 +381,12 @@ export function mountQueue(root, { operations, output, showModel }) {
         pending = undefined
         return
       }
+      let opening = true
       subscription = liveQuery(() => list('runs')).subscribe({
         next(value) {
           rows = value
+          if (opening) resumeWaiting()
+          opening = false
           show()
         },
         error() {

@@ -59,6 +59,17 @@ function resizeSearch() {
 compact.addEventListener('change', resizeSearch)
 resizeSearch()
 
+// The directory rewrites its own hash on filter and page changes. Read the
+// actual previous address when leaving it, including through a detail tab.
+window.addEventListener('hashchange', ({ oldURL }) => {
+  if (!location.hash.startsWith('#detail/')) return
+  const from = new URL(oldURL).hash
+  const back = /^(#models(?:\/.*)?|#explore)$/.test(from)
+    ? from
+    : from.startsWith('#detail/') && detail.dataset.back
+  detail.dataset.back = back || history.state?.catalogBack || '#models'
+  history.replaceState({ ...history.state, catalogBack: detail.dataset.back }, '')
+})
 function enhanceDetail(root) {
   const title = root.querySelector('.endpoint h1')
   if (!title || title.dataset.enhanced) return
@@ -70,8 +81,8 @@ function enhanceDetail(root) {
   title.replaceChildren(createElement(Box), provider + '/', name)
   const back = document.createElement('a')
   back.className = 'button detail-back'
-  back.href = '#models'
-  back.setAttribute('aria-label', 'All models')
+  back.href = root.dataset.back || history.state?.catalogBack || '#models'
+  back.setAttribute('aria-label', 'Back to models')
   back.append(createElement(ArrowLeft))
   title.before(back)
   const copy = root.querySelector('#endpointCopy')

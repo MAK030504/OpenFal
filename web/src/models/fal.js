@@ -1,3 +1,4 @@
+import { exampleQueue, javascriptValue } from './request-examples.js'
 import { mediaFields } from '../media/hosted.js'
 import bundled from './bundled-fields.json' with { type: 'json' }
 import { promptsFor } from './starter-scenes.js'
@@ -108,6 +109,7 @@ export function falSchema(fetcher = fetch) {
       description: preset?.description || m.description,
       category: m.category,
       license: m.license_type,
+      kind: m.kind,
       input,
       output,
     }
@@ -143,6 +145,8 @@ export function falOperations(runner) {
     ready: (endpoint) =>
       endpoint?.startsWith('local/') ? !!runner.status : !!runner.status?.providers?.includes('fal'),
     connect: () => runner.open(),
+    run: (endpoint, input, signal) => runner.inference({ action: 'run', endpoint, input, confirmed: true }, signal),
+    readLog: (endpoint, id) => call('stream', endpoint, id),
     async submit(endpoint, input) {
       const response = await runner.inference({ action: 'submit', endpoint, input })
       if (!response.request_id) throw Error('Missing request ID. Check your queue before retrying.')
@@ -180,43 +184,8 @@ export const falReference = {
   },
   queue(id, body, lang) {
     if (!valid(id)) throw Error('Invalid endpoint')
-    const endpoint = JSON.stringify(id)
-    const json = JSON.stringify(body, null, 2)
-    if (lang === 'Python')
-      return {
-        submit: `import fal_client, json\n\njob = fal_client.submit(${endpoint}, arguments=json.loads(${JSON.stringify(json)}))\nprint(job.request_id)`,
-        status: 'state = job.status(with_logs=True)\nprint(state)',
-        result: 'result = job.get()\nprint(result)',
-        cancel: 'job.cancel()',
-      }
-    if (lang === 'cURL')
-      return {
-        submit: snippets(id, body, lang),
-        status: readQueueURL('STATUS_URL'),
-        result: readQueueURL('RESPONSE_URL'),
-        cancel: readQueueURL('CANCEL_URL', '-X PUT '),
-      }
-    if (lang !== 'JavaScript') throw Error('Unsupported language')
-    return {
-      submit: `import { fal } from "@fal-ai/client"\n\nconst { request_id } = await fal.queue.submit(${endpoint}, {input: ${javascriptValue(json)}})\nconsole.log(request_id)`,
-      status: `const state = await fal.queue.status(${endpoint}, {requestId: request_id, logs: true})\nconsole.log(state.status)`,
-      result: `const result = await fal.queue.result(${endpoint}, {requestId: request_id})\nconsole.log(result.data)`,
-      cancel: `await fal.queue.cancel(${endpoint}, {requestId: request_id})`,
-    }
+    return exampleQueue(id, lang, body, snippets(id, body, lang))
   },
-}
-function readQueueURL(name, options = '') {
-  // Use the URLs returned by the service. A nested model's queue lives on
-  // its parent path. Keep the authorization header on the queue host.
-  return `read -r -p "Paste ${name.toLowerCase()}: " ${name} &&
-case "$${name}" in
-  https://queue.fal.run/*) curl --globoff ${options}"$${name}" -H "Authorization: Key $FAL_KEY" ;;
-  *) echo "Use the queue.fal.run address from your receipt." >&2 ;;
-esac`
-}
-function javascriptValue(json) {
-  // An object literal interprets __proto__ differently from JSON.
-  return json.includes('"__proto__":') ? 'JSON.parse(' + JSON.stringify(json) + ')' : json
 }
 function snippets(id, body, lang) {
   const json = JSON.stringify(body, null, 2)
@@ -256,7 +225,7 @@ console.log(data);`
     )
   if (lang === 'cURL')
     return (
-      'curl https://queue.fal.run/' +
+      'curl --fail-with-body https://queue.fal.run/' +
       id +
       ' -H "Authorization: Key $FAL_KEY" -H "Content-Type: application/json" --data-binary @- <<\'OPENFAL\'\n' +
       json +

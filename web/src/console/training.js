@@ -1,187 +1,240 @@
 import { html, nothing } from 'lit-html'
-import { db, list, when } from './store.js'
-import { pack, archive } from './image-archive.js'
-import { falOperations } from '../models/fal.js'
+import { archive } from './image-archive.js'
+import { list, saveAsset, usd, when } from './store.js'
+import { validPrice } from '../sandbox/engine.js'
+import { fileData } from './file-data.js'
+import { selectedImages, validateDataset, hostedDataset, trainer, flux, fluxInput, trainingRequest } from './training-data.js'
 
-const endpoint = 'fal-ai/flux-lora-fast-training'
-const idPattern = /^[a-z0-9_-]{1,128}$/i
-const asDataURL = (blob) => new Promise((resolve, reject) => {
-  const reader = new FileReader()
-  reader.onload = () => resolve(reader.result)
-  reader.onerror = () => reject(reader.error)
-  reader.readAsDataURL(blob)
-})
-
-export async function training({ paint, handle, note, runner, signal, root, id, recover }) {
-  const images = await list('assets')
-  const draft = await db.drafts.get('training')
-  const chosen = new Map()
-  for (const entry of draft?.items || []) {
-    const image = images.find(a => a.id === entry.id)
-    if (image) chosen.set(entry.id, { ...image, caption: entry.caption })
+const storage = 'openfal.training.v1'
+const defaults = { mode: 'style', selected: [], trigger: 'MYSTYLE', steps: 500, prompt: 'A lighthouse at dawn', scale: 1 }
+export async function training({ paint, note, runner, handle, signal, samples, id, root }) {
+  let draft = { ...defaults }
+  try {
+    draft = { ...defaults, ...JSON.parse(localStorage.getItem(storage) || '{}') }
+  } catch {
+    note('Saved settings could not be read. Select pictures to start again.')
   }
-  if (draft && chosen.size < draft.items.length)
-    note('Some saved images are no longer in Assets. Review your selection before training.')
-  const history = async () => (await list('runs')).filter(r => r.endpoint === endpoint && r.external)
-  let previous = await history()
-  let busy = '', requestId = id || '', status = '', link = '', config = '', messages = [], timer
-  let mode = draft?.mode || 'style', trigger = draft?.trigger || 'INKBLOOM', steps = draft?.steps || 500
-  const ready = () => runner.status?.providers?.includes('fal')
-  const store = handle(async () => {
-    const items = [...chosen.values()].map(({id, caption}) => ({id, caption}))
-    await db.drafts.put({ id: 'training', items, mode, trigger, steps })
-    note('Selection and captions saved in this browser. Keep the source images in Assets.')
-  })
-  const reset = (value) => {
-    clearTimeout(timer)
-    requestId = value
-    status = config = link = ''
-    messages = []
+  let images = await list('assets')
+  if (signal.aborted) return
+  const previousCount = draft.selected.length
+  draft.selected = draft.selected.filter(([key]) => images.some((a) => a.id === key))
+  if (draft.selected.length !== previousCount) note('Pictures removed from Assets were left out. Review your selection before training.')
+  const history = [draft]
+  let cursor = 0
+  function save() {
+    try {
+      localStorage.setItem(storage, JSON.stringify(draft))
+      return true
+    } catch {
+      note('Your settings only apply to this tab. Free some browser storage to save them.')
+    }
+  }
+  function restore(index) {
+    if (draft.steps !== history[index].steps || draft.mode !== history[index].mode) price = undefined
+    const rights = root.querySelector('[name=rights]')
+    if (rights && draft.selected !== history[index].selected) rights.checked = false
+    cursor = index
+    draft = history[index]
+    save()
     show()
   }
-  async function send(action) {
-    if (busy || signal.aborted) return
-    if (!ready()) return runner.open(true)
-    clearTimeout(timer)
-    let body = { action, requestId: requestId.trim() }
-    if (action === 'submit') {
-      if (body.requestId) throw Error('Clear the previous ID to start a new job.')
-      if (!root.querySelector('[name=rights]').checked)
-        throw Error('Check rights to the selected images before uploading.')
-      if (chosen.size < 3 || chosen.size > 30) throw Error('Select 3–30 images.')
-      if (!/^[a-z0-9_]{2,32}$/i.test(trigger.trim()))
-        throw Error('Use 2–32 letters, digits or underscores for the trigger.')
-      if (mode === 'subject' && [...chosen.values()].some(image => !image.caption.trim()))
-        throw Error('Add a caption to each selected image.')
-      const blob = pack([...chosen.values()], mode === 'subject')
-      if (blob.size > 10 * 1024 * 1024) throw Error('Choose fewer or smaller images to stay under 10 MB.')
-      if (!confirm('Send ' + chosen.size + ' images' + (mode === 'subject' ? ' with captions' : '') +
-          ' to fal for ' + steps + ' paid training steps? This can incur a substantial charge.')) return
-      busy = 'Preparing images…'
+  function edit(values) {
+    history.splice(cursor + 1, Infinity, { ...draft, ...values })
+    if (history.length > 80) history.shift()
+    restore(history.length - 1)
+  }
+  const selected = () => selectedImages(images, draft.selected, draft.trigger.trim())
+  const toggle = (key, caption) => {
+    const entries = new Map(draft.selected)
+    if (caption === undefined) entries.delete(key)
+    else entries.set(key, caption)
+    edit({ selected: [...entries] })
+  }
+  async function addImages(files) {
+    const entries = new Map(draft.selected)
+    if (files.length + entries.size > 30) throw Error('Use up to 30 images per dataset.')
+    for (const file of files) {
+      const data = file.data || (await fileData(file, 10))
+      const key = await saveAsset(data, file.name, 'Training')
+      entries.set(key, file.name.slice(0, 950))
+    }
+    images = await list('assets')
+    edit({ selected: [...entries] })
+  }
+  async function records() {
+    return (await list('runs')).filter((r) => r.endpoint === trainer && r.external)
+  }
+  let jobs = await records()
+  let requestId = id || jobs[0]?.external || ''
+  let job = {}, busy = false, timer, price, uncertain = false
+  const stopPolling = () => clearTimeout(timer)
+  signal.addEventListener('abort', stopPolling)
+  function changeJob(key) {
+    stopPolling()
+    requestId = key.trim()
+    job = {}
+    show()
+  }
+  function connected() {
+    if (runner.status?.providers?.includes('fal')) return true
+    runner.open(true)
+    return false
+  }
+  async function check(action) {
+    if (busy || signal.aborted || !connected()) return
+    trainingRequest(requestId)
+    if (action === 'cancel' && !confirm('Request cancellation? Work already started may still be billed.')) return
+    stopPolling()
+    busy = true
+    show()
+    try {
+      job = await runner.train({ action, requestId })
+      if (job.warning) note(job.warning)
+      if (['IN_QUEUE', 'IN_PROGRESS', 'Cancellation requested'].includes(job.status)) poll()
+    } catch (e) {
+      note(e.message + ' Check this ID again after reconnecting. This will not start another job.')
+    } finally {
+      busy = false
       show()
-      try {
-        body = { action, confirmed: true, rights: true, steps, mode, trigger: trigger.trim(), source: await asDataURL(blob) }
-      } catch (error) {
-        busy = ''
-        show()
-        throw error
-      }
+    }
+  }
+  function poll() {
+    stopPolling()
+    if (!signal.aborted) timer = setTimeout(() => {
+      if (runner.status?.providers?.includes('fal')) check('status').catch(error => note(error.message))
+      else note('Reconnect the runner and choose Check status to continue.')
+    }, 10000)
+  }
+  const perform = handle(async (e) => {
+    if (busy || !connected()) return
+    const form = e.target
+    const action = e.submitter?.value
+    if (action !== 'submit') return check('status')
+    const items = selected(), trigger = draft.trigger.trim(), steps = draft.steps
+    validateDataset(items, trigger, form.rights.checked)
+    if (requestId || uncertain) throw Error('Resolve your previous request or choose New job first.')
+    const charge = price == null ? 'The final price is unknown.' : 'Last estimate ' + usd.format(price) + '. Actual fees may differ.'
+    if (!confirm('Upload ' + items.length + ' images and captions to fal for paid FLUX ' + draft.mode + ' training at ' + steps + ' steps? ' + charge)) return
+    busy = true
+    show()
+    try {
+      const body = await hostedDataset(items, trigger, steps)
       if (signal.aborted) return
-    } else if (!idPattern.test(body.requestId)) throw Error('Choose a previous request or enter a valid training ID.')
-    else if (action === 'cancel' && !confirm('Request cancellation? Work already started may still be billed.')) return
-    busy = { submit: 'Sending images…', status: 'Checking progress…', cancel: 'Requesting cancellation…' }[action]
-    show()
-    try {
-      const reply = await runner.train(body)
-      requestId = reply.request_id || body.requestId
-      if (reply.warning) note(reply.warning)
-      status = reply.status || 'Queued'
-      if (Number.isInteger(reply.position)) status += ' · Queue position ' + reply.position
-      messages = reply.messages || []
-      link = reply.url || ''
-      config = reply.config || ''
-      previous = await history()
-      if (!signal.aborted && (action === 'submit' || ['IN_QUEUE','IN_PROGRESS'].includes(reply.status)))
-        timer = setTimeout(() => {
-          if (ready()) send('status').catch(error => note(error.message + ' Use Check status to reconnect.'))
-        }, 10000)
+      uncertain = true
+      const reply = await runner.train({ ...body, mode: draft.mode })
+      requestId = trainingRequest(reply.request_id)
+      uncertain = false
+      job = { status: 'Accepted' }
+      jobs = await records()
+      poll()
+    } catch (e) {
+      note(e.message + (uncertain ? ' Check your provider history before starting another paid run.' : ''))
     } finally {
-      busy = ''
+      busy = false
       show()
     }
-  }
-  const tryModel = handle(async (event) => {
-    if (busy || !link) return
-    if (!ready()) return runner.open(true)
-    const prompt = event.target.prompt.value.trim()
-    if (!prompt) throw Error('Describe the image you want.')
-    if (!confirm('Send the prompt and trained model to fal for a paid image?')) return
-    busy = 'Sending the image request…'
+  })
+  const estimate = handle(async () => {
+    if (!connected() || busy) return
+    busy = true
     show()
     try {
-      const target = 'fal-ai/flux-lora'
-      const request = await falOperations(runner).submit(target, { prompt, loras: [{ path: link, scale: 1 }] })
-      if (!signal.aborted) recover(target, request)
+      // Only send the training options for this quote. Never upload pictures to price a run.
+      price = validPrice(await runner.estimate({ endpoint: trainer, input: { steps: draft.steps, is_style: draft.mode === 'style' } }))
+      if (price == null) note('No complete quote for these settings. Check your provider before paying.')
+    } catch (e) {
+      price = undefined
+      throw e
     } finally {
-      busy = ''
+      busy = false
       show()
     }
+  })
+  const useWeights = handle(async () => {
+    const trigger = jobs.find((r) => r.external === requestId)?.training?.trigger ?? draft.trigger
+    const input = fluxInput(job.url, trigger, draft.prompt, draft.scale)
+    const { openModel } = await import('../gallery.js')
+    if (!signal.aborted) openModel(flux, input)
   })
   function show() {
     if (signal.aborted) return
-    paint(html`<div class="oc-title"><h1>Training</h1><a href="#assets">Import images →</a></div>
-      <p>Teach a model your style or subject using pictures you own. Prepare and export a dataset here for free.</p>
-      ${images.length ? nothing : html`<div class="oc-panel">
-        <h2>Choose a set of pictures</h2>
-        <p>For example, start with four drawings in the same ink style. Import your pictures, then return here.</p>
-        <a class="oc-main" href="#assets">Choose pictures</a>
-      </div>`}
+    const chosen = new Map(draft.selected)
+    paint(html`<div class="oc-title"><h1>Train a style or subject</h1><a href="#assets">Manage pictures →</a></div>
+      <p>Teach an image model your look with pictures and short descriptions, then use it for new scenes.</p>
       <div class="oc-actions">
-        <button class="oc-main" ?disabled=${!chosen.size || !!busy} @click=${handle(() => archive([...chosen.values()], true))}>
-          Export dataset · ${chosen.size}
-        </button>
-        <button ?disabled=${!!busy} @click=${store}>Save selection and settings</button>
+        <label>Import pictures<input type="file" multiple ?disabled=${busy} accept="image/jpeg,image/png,image/webp"
+          @change=${handle(async (e) => {
+            const files = [...e.target.files]
+            e.target.value = ''
+            await addImages(files)
+          })}></label>
+        ${!images.length && samples?.length ? html`<button @click=${handle(() => addImages(samples.map((data, i) => ({ data, name: 'Illustrated landscape ' + (i + 1) }))))}>Try sample landscapes</button>` : nothing}
+        <button ?disabled=${busy} @click=${() => {
+          if (save()) note('Selection and settings saved in this browser. Keep the source pictures in Assets.')
+        }}>Save selection and settings</button>
+        <button ?disabled=${busy || cursor === 0} @click=${() => restore(cursor - 1)}>Undo</button>
+        <button ?disabled=${busy || cursor === history.length - 1} @click=${() => restore(cursor + 1)}>Redo</button>
+        <button ?disabled=${!chosen.size} @click=${handle(() => archive(selected(), true))}>Export dataset · ${chosen.size}</button>
+        <button ?disabled=${!chosen.size} @click=${handle(() => {
+          if (!confirm('Delete the saved selection and captions? Original pictures stay in Assets.')) return
+          history.splice(0, history.length, { ...draft, selected: [] })
+          restore(0)
+        })}>Delete dataset</button>
       </div>
-      <div class="oc-grid">
-        ${images.map(a => html`<div class="oc-panel">
-          <img src=${a.data} alt=${a.name} loading="lazy" />
-          <label><input type="checkbox" ?disabled=${!!busy} .checked=${chosen.has(a.id)} @change=${e => {
-            if (e.target.checked) chosen.set(a.id, { ...a, caption: a.name })
-            else chosen.delete(a.id)
-            root.querySelector('[name=rights]').checked = false
-            show()
-          }} />Include image</label>
-          ${chosen.has(a.id) ? html`<textarea aria-label="Caption" ?disabled=${!!busy} .value=${chosen.get(a.id).caption}
-            @input=${e => { chosen.get(a.id).caption = e.target.value }}></textarea>` : nothing}
-        </div>`)}
+      <p>Changes save in this browser. The trigger word is included in each exported caption.</p>
+      <div class="oc-grid">${images.map((a) => html`<div class="oc-panel">
+        <img src=${a.data} alt=${a.name} loading="lazy">
+        <label><input type="checkbox" ?disabled=${busy} .checked=${chosen.has(a.id)}
+          @change=${(e) => toggle(a.id, e.target.checked ? a.name.slice(0, 950) : undefined)}>Include image</label>
+        ${chosen.has(a.id) ? html`<textarea aria-label="Caption" ?disabled=${busy} maxlength="950" .value=${chosen.get(a.id)}
+          @input=${(e) => toggle(a.id, e.target.value)}></textarea>` : nothing}
+      </div>`)}
       </div>
-      <form class="oc-panel oc-form" @submit=${handle(e => send(e.submitter?.value || 'submit'))}>
-        <h2>Train with FLUX LoRA</h2>
-        <p>Paid fal training · 3–30 images · 10 MB maximum. Your selection stays on this device until you approve an upload.
-          ${ready() ? 'Your fal key is connected.' : html`Requires <a href="https://github.com/imagine-art/OpenFal#provider-keys" target="_blank" rel="noreferrer">your fal key on the runner ↗</a>.`}
-        </p>
+      <form class="oc-panel oc-form" @submit=${perform}>
+        <h3>FLUX · Paid training on fal</h3>
+        <p>Use <a href="https://github.com/imagine-art/OpenFal#provider-keys" target="_blank" rel="noreferrer">your own fal key ↗</a> to upload 3–30 pictures and captions, up to 10 MB total. The cost depends on the training steps.</p>
+        <small>${draft.mode === 'style' ? 'Style training uses the trigger word. Choose Subject to use the individual captions during training.' :
+          'Subject training uses the captions and a trigger word for each image.'}</small>
         <div class="oc-actions">
-          <label>Train a<select name="mode" ?disabled=${!!busy} @change=${e => { mode = e.target.value; show() }}>
-            <option value="style" ?selected=${mode === 'style'}>Style</option>
-            <option value="subject" ?selected=${mode === 'subject'}>Subject</option>
+          <label>Train a<select name="mode" ?disabled=${busy} @change=${e => edit({mode:e.target.value})}>
+            <option value="style" ?selected=${draft.mode === 'style'}>Style</option>
+            <option value="subject" ?selected=${draft.mode === 'subject'}>Subject</option>
           </select></label>
-          <label>Trigger word<input name="trigger" ?disabled=${!!busy} .value=${trigger} maxlength="32"
-            @input=${e => { trigger = e.target.value }} /></label>
-          <label>Training steps<select name="steps" ?disabled=${!!busy} @change=${e => { steps = Number(e.target.value) }}>
-            ${[500,1000,1500].map(value => html`<option ?selected=${steps === value}>${value}</option>`)}
-          </select></label>
+          <label>Trigger word<input name="trigger" ?disabled=${busy} .value=${draft.trigger} maxlength="32" @input=${(e) => edit({trigger:e.target.value})}></label>
+          <label>Training steps<select name="steps" ?disabled=${busy} @change=${(e) => {
+            price = undefined
+            edit({ steps:Number(e.target.value) })
+          }}>${[500,1000,1500].map((n) => html`<option ?selected=${draft.steps===n}>${n}</option>`)}</select></label>
+          <button type="button" ?disabled=${busy} @click=${estimate}>Estimate cost</button>
+          ${price == null ? nothing : html`<span>Estimated ${usd.format(price)}</span>`}
+          <label><input type="checkbox" name="rights" ?disabled=${busy}>I have permission to upload and train on these images.</label>
+          <button type="submit" value="submit" ?disabled=${busy || !!requestId || uncertain} class="oc-main">Review training</button>
+          ${requestId || uncertain ? html`<button type="button" ?disabled=${busy} @click=${() => {
+            if (uncertain && !confirm('Did you check your fal history? A previous submission may still be running.')) return
+            uncertain = false
+            changeJob('')
+          }}>New job</button>` : nothing}
         </div>
-        <small>${mode === 'style' ? 'Style training uses the trigger word. Captions are included only in your local export.' :
-          'Subject training uses your captions. Include the trigger word in each one.'}</small>
-        <label><input type="checkbox" name="rights" ?disabled=${!!busy} />I have permission to upload and train on these images.</label>
-        <button type="submit" value="submit" ?disabled=${!!busy} class="oc-main">${ready() ? 'Review training' : 'Connect runner to train'}</button>
-        <h3>Check a training job</h3>
-        ${previous.length ? html`<label>Previous training<select ?disabled=${!!busy}
-          @change=${e => reset(e.target.value)}>
-          <option value="">Choose a request</option>
-          ${previous.map(r => html`<option value=${r.external} ?selected=${requestId === r.external}>${when(r.at)} · ${r.state}</option>`)}
+        ${jobs.length ? html`<label>Saved jobs<select ?disabled=${busy} @change=${(e) => changeJob(e.target.value)}>
+          <option value="" ?selected=${!jobs.some((r) => r.external === requestId)}>Choose a job</option>
+          ${jobs.map((r) => html`<option value=${r.external} ?selected=${r.external === requestId}>${r.training?.trigger || 'FLUX'} · ${when(r.at)}</option>`)}
         </select></label>` : nothing}
-        <label>Training request ID<input name="request" .value=${requestId} ?disabled=${!!busy}
-          @input=${e => reset(e.target.value)} /></label>
+        <label>Training request ID<input name="request" .value=${requestId} ?disabled=${busy} @input=${(e) => changeJob(e.target.value)}></label>
         <div class="oc-actions">
-          <button type="submit" value="status" ?disabled=${!!busy || !requestId}>Check status</button>
-          <button type="submit" value="cancel" ?disabled=${!!busy || !requestId || !!link}>Request cancellation</button>
-          <button type="button" ?disabled=${!!busy || !requestId} @click=${() => reset('')}>Clear ID</button>
-          <output>${busy || status.replaceAll('_', ' ')}</output>
+          <button type="submit" value="status" ?disabled=${busy || !requestId}>Check status</button>
+          <button type="button" ?disabled=${busy || !requestId || !!job.url} @click=${handle(() => check('cancel'))}>Request cancellation</button>
+          <span role="status">${busy ? 'Working…' : job.status?.replaceAll('_',' ')}${job.position != null ? ' · Queue position ' + job.position : ''}</span>
         </div>
-        ${messages.length ? html`<details><summary>Advanced · training log</summary><pre>${messages.join('\n')}</pre></details>` : nothing}
-        ${link ? html`<a href=${link} rel="noreferrer" target="_blank">Download weights ↗</a>` : nothing}
-        ${config ? html`<a href=${config} rel="noreferrer" target="_blank">Download configuration ↗</a>` : nothing}
-      </form>
-      ${link ? html`<form class="oc-panel oc-form" @submit=${tryModel}>
-        <h3>Try the trained model</h3>
-        <label>Image description<textarea name="prompt" maxlength="1500" required
-          placeholder="Use your trigger word to describe a new scene"></textarea></label>
-        <button class="oc-main" ?disabled=${!!busy}>Review paid image</button>
-      </form>` : nothing}`)
+        ${job.logs?.length ? html`<details><summary>Advanced · training log</summary><pre>${job.logs.join('\n')}</pre></details>` : nothing}
+        ${job.url ? html`<div class="oc-actions">
+          <a href=${job.url} rel="noreferrer" target="_blank" download>Download weights ↗</a>
+          ${job.config ? html`<a href=${job.config} rel="noreferrer" target="_blank">Training settings ↗</a>` : nothing}
+          <label>Sample description<input .value=${draft.prompt} @input=${(e) => edit({prompt:e.target.value})}></label>
+          <label>Strength<input type="number" min="0" max="2" step="0.1" .value=${String(draft.scale)} @change=${(e) => edit({scale:Number(e.target.value)})}></label>
+          <button type="button" @click=${useWeights}>Use style in FLUX Playground</button>
+        </div>` : nothing}
+      </form>`)
   }
-  if (signal.aborted) return
-  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
   document.querySelector('body > dialog')?.addEventListener('close', show, {signal})
   show()
 }

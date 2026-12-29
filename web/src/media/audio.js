@@ -5,10 +5,16 @@ import { wave } from './wave.js'
 import { editHistory } from './projects.js'
 export const audioEditor = { contract: 1, version: '1.1.0', mount: mountAudio }
 async function mountAudio(el, blob, signal, { saved, describe } = {}) {
+  // Decode consistently on laptops and phones. Preserve the rate of Kokoro and edited WAVs.
+  const header = new DataView(await blob.slice(0, 44).arrayBuffer())
+  const rate = header.byteLength === 44 && header.getUint32(0) === 0x52494646 && header.getUint32(12) === 0x666d7420
+    ? header.getUint32(24, true)
+    : 48000
+  const context = new OfflineAudioContext(2, 1, saved?.rate || (rate >= 8000 && rate <= 96000 ? rate : 48000))
+  signal.throwIfAborted()
   const source = new Audio()
   const playback = new Audio()
   const url = URL.createObjectURL(blob)
-  const context = new AudioContext(saved ? { sampleRate: saved.rate } : undefined)
   let ws, previewURL
   function clearPreview() {
     playback.pause()
@@ -32,8 +38,6 @@ async function mountAudio(el, blob, signal, { saved, describe } = {}) {
     audio = await context.decodeAudioData(await blob.arrayBuffer())
   } catch {
     throw Error('Could not read this recording. Try a WAV or MP3 file that plays on your device.')
-  } finally {
-    await context.close()
   }
   if (signal.aborted) return
   if (audio.duration > 900 || audio.numberOfChannels > 2 || audio.duration < 0.05)
@@ -41,10 +45,10 @@ async function mountAudio(el, blob, signal, { saved, describe } = {}) {
   el.innerHTML = `<div class="mf-wave"></div><div class="mf-bars">
  <button data-play>Play selection</button><button data-all>All</button><output></output></div>
  <div class="mf-bars mf-range"><label>Start (s)<input type="number" min="0" step="any"></label>
- <label>End (s)<input type="number" min="0" step="any"></label><label>Volume (dB)<input type="number" min="-36" max="12" step="1" value="0"></label></div>
+ <label>End (s)<input type="number" min="0" step="any"></label><label>Export dB<input type="number" min="-36" max="12" step="1" value="0"></label></div>
  <div class="mf-bars"><label><input data-fade type="checkbox"> Fade both ends</label>
  <button data-undo>Undo</button><button data-redo>Redo</button><button data-export>Download WAV</button></div>
- <small data-notice role="status"></small>`
+ <small data-format></small><small data-notice role="status"></small>`
   const $ = (s) => el.querySelector(s)
   const [left, right, gain] = el.querySelectorAll('[type=number]')
   const fade = $('[data-fade]')
@@ -73,6 +77,7 @@ async function mountAudio(el, blob, signal, { saved, describe } = {}) {
     resize: true,
     minLength: 0.04,
   })
+  $('[data-format]').textContent = [audio.numberOfChannels === 1 ? 'Mono' : 'Stereo', audio.sampleRate + ' Hz', '16-bit WAV'].join(' · ')
   const state = () => ({
     start: region.start,
     end: region.end,
@@ -95,7 +100,11 @@ async function mountAudio(el, blob, signal, { saved, describe } = {}) {
     labels()
   }
   const history = editHistory({ initial: state(), saved: saved?.history, apply, toolbar: el, signal })
-  if (saved) ws.setTime(saved.position)
+  if (saved?.state && !saved.history) {
+    apply(saved.state)
+    history.commit(state())
+  }
+  if (saved) ws.setTime(saved.position ?? saved.state?.cursor ?? 0)
   labels()
   const commit = (value) => {
     apply(value)
@@ -116,9 +125,9 @@ async function mountAudio(el, blob, signal, { saved, describe } = {}) {
       notice.textContent = 'Choose a range inside the recording at least 0.04 seconds long.'
       return
     }
-    if (!(value.db >= -36 && value.db <= 12)) {
+    if (!gain.checkValidity() || !(value.db >= -36 && value.db <= 12)) {
       gain.value = history.snapshot().value.db
-      notice.textContent = 'Use a volume between −36 and +12 dB.'
+      notice.textContent = 'Use a whole number between −36 and +12 dB.'
       return
     }
     commit(value)
@@ -165,6 +174,7 @@ async function mountAudio(el, blob, signal, { saved, describe } = {}) {
   }
   selection.snapshot = () => ({
     blob,
+    state: { ...state(), cursor: ws.getCurrentTime() },
     history: history.snapshot(),
     position: ws.getCurrentTime(),
     rate: audio.sampleRate,

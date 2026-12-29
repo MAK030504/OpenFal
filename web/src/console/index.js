@@ -11,8 +11,10 @@ import {
   Workflow,
   HardDrive,
   Images,
+  Coins,
   Webhook,
   Terminal,
+  Braces,
   Sparkles,
   Scissors,
   GraduationCap,
@@ -46,6 +48,8 @@ const groups = [
   [
     'Manage',
     ['usage', 'Usage & analytics', ChartNoAxesCombined, overview],
+    ['platform', 'Hosted API', Braces, async ctx => (await import('./platform.js')).platform(ctx)],
+    ['estimate', 'Estimate a request', Coins, operator],
     ['spending', 'Spending controls', Gauge, spending],
     ['keys', 'API keys', KeyRound, operator],
     ['hooks', 'Webhooks', Webhook, operator],
@@ -62,8 +66,6 @@ export function createConsole(services, overrides = {}) {
         throw Error('Incompatible console module ' + id)
       modules.set(id, { ...plug, label })
     }
-  // Older bookmarks open spending controls without putting pricing in navigation.
-  modules.set('pricing', modules.get('spending'))
   let current
   function show(view, id) {
     current?.abort()
@@ -88,7 +90,7 @@ export function createConsole(services, overrides = {}) {
               .value=${view}
               @change=${(e) => (location.hash = e.target.value)}
             >
-              ${Array.from([...modules].filter(([id]) => id !== 'pricing' || id === view), ([id, item]) => html`<option value=${id} ?selected=${view === id}>${item.label}</option>`)}
+              ${Array.from(modules, ([id, item]) => html`<option value=${id} ?selected=${view === id}>${item.label}</option>`)}
             </select>
             <button @click=${services.runner.open}>
               ${services.runner.status ? 'Connected' : 'Connect runner'}

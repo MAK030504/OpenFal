@@ -41,7 +41,7 @@ for (const width of [390, 1440]) {
       name: 'own-track.wav', mimeType: 'audio/wav', buffer: Buffer.from(await fixture.arrayBuffer()),
     })
     await expect(el.locator('output')).toHaveText('2.00 s')
-    for (const [label, value] of [['Start (s)', '0.25'], ['End (s)', '1.25'], ['Volume (dB)', '-6']]) {
+    for (const [label, value] of [['Start (s)', '0.25'], ['End (s)', '1.25'], ['Export dB', '-6']]) {
       await el.getByLabel(label).fill(value)
       await el.getByLabel(label).press('Tab')
     }
@@ -76,7 +76,7 @@ for (const width of [390, 1440]) {
     await el.locator('[data-open]').click()
     await expect(el.locator('.mf-note')).toContainText('Opened')
     await expect(el.locator('[data-fade]')).toBeChecked()
-    await expect(el.getByLabel('Volume (dB)')).toHaveValue('-6')
+    await expect(el.getByLabel('Export dB')).toHaveValue('-6')
     await expect(el.locator('output')).toHaveText('1.00 s')
     expect((await exported(page, '[data-export]')).equals(bytes)).toBe(true)
     await page.keyboard.press('Control+Shift+z')

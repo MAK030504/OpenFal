@@ -1,3 +1,4 @@
+import { editSession } from './edit-session.js'
 import { framing, encoded, fileInfo } from './framing.js'
 import { layout, fillOutside } from './fill.js'
 import { processImage } from '../console/edit.js'
@@ -38,7 +39,33 @@ export async function transform(src, op, options) {
           canvas.getContext('2d').drawImage(image, 0, 0)
           return canvas.toDataURL('image/jpeg', 0.97)
         })()
-    return (await options.runner.upscale(data)).image
+    const { signal, runner } = options
+    const info = await runner.setupUpscaler('inspect', signal)
+    signal?.throwIfAborted()
+    if (!info.ready) {
+      if (info.bytes !== 67061725) throw Error('Update the local app, then try again.')
+      if (!confirm('Download and verify Real-ESRGAN (67 MB) on this computer before upscaling?'))
+        throw Error('Download skipped. Choose a browser option or press Apply to try again.')
+      options.status?.('Downloading and checking Real-ESRGAN…')
+      await runner.setupUpscaler('install', signal)
+    }
+    signal?.throwIfAborted()
+    options.status?.('Enhancing on this computer…')
+    const result = (await runner.upscale(data, signal)).image
+    if (data.startsWith('data:image/jpeg;')) return result
+    // Most upscalers return RGB. Restore the source opacity at the new size.
+    const output = new Image()
+    output.src = result
+    await output.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = output.naturalWidth
+    canvas.height = output.naturalHeight
+    const ctx = canvas.getContext('2d')
+    ctx.drawImage(output, 0, 0)
+    ctx.globalCompositeOperation = 'destination-in'
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/png')
   }
   if (op === 'background-remover' || op === 'image-upscaler') {
     const scale = op === 'image-upscaler' ? Number(options.factor) : 1
@@ -99,7 +126,7 @@ function mount(host, tool, runner, signal) {
       <div class="ft-options"><button class="ft-go">${trial}</button><button type="button" class="ft-adjust">Adjust</button><button type="reset" hidden>Reset</button>
       <button type="button" data-undo hidden>Undo</button><button type="button" data-redo hidden>Redo</button>
       <button type="button" data-projects aria-expanded="false">Projects</button>
-      <button type="button" data-stop hidden>Cancel</button>
+      <button type="button" class="ft-stop" data-stop hidden>Cancel</button>
       <a download="openfal.png" class="button" hidden>Download PNG</a><button class="ft-save" hidden type="button">Save to Assets</button><button type="button" class="ft-again" hidden>Back to editing</button></div>
       <small class="ft-requirements" hidden></small>
       <p role="status">${op === 'background-remover' ? 'Try the sample with a 4.6 MB download. Your photo stays in this browser.' : 'Use the sample or choose an image. Processing stays in your browser.'}</p>
@@ -135,18 +162,20 @@ function mount(host, tool, runner, signal) {
   const sample = before.src
   const fields = () => Object.fromEntries([...settings.querySelectorAll('[name]')].map((el) => [el.name, el.value]))
   const defaults = { source: sample, fields: fields(), editing: false }
-  let edits = imageHistory(defaults), source = sample, version = 0, processing, projectBusy = false
+  let edits = imageHistory(defaults), source = sample, version = 0, processing, projectBusy = false, opening = false
   const frame = op === 'resize-image' ? framing(photo, form.elements, signal, (finished) => {
     if (finished) return edits.commit()
     change(frame)
   }) : null
 
   function historyControls() {
+    session.refresh()
     undo.hidden = redo.hidden = settings.hidden && !edits.canUndo && !edits.canRedo
     undo.disabled = !edits.canUndo
     redo.disabled = !edits.canRedo
   }
   function change(field, patch = {}) {
+    session.changed()
     edits.change({
       ...edits.state, source, fields: fields(), editing: !settings.hidden, result: undefined, ...patch,
     }, field)
@@ -154,6 +183,7 @@ function mount(host, tool, runner, signal) {
   }
   function step(direction) {
     if (projectBusy || (direction === 'undo' ? !edits.canUndo : !edits.canRedo)) return
+    session.changed()
     edits[direction]()
     restore()
   }
@@ -168,27 +198,43 @@ function mount(host, tool, runner, signal) {
     reveal(projects.hidden)
     if (!projects.hidden) projects.querySelector('input').focus()
   }
+  const status = (message) => { note.textContent = message }
+  async function action(task) {
+    if (projectBusy || signal.aborted) return
+    if (processing || opening) {
+      note.textContent = 'Finish or cancel the current action first.'
+      return
+    }
+    projectBusy = form.inert = projects.inert = photo.inert = true
+    try {
+      await task(signal)
+    } catch (error) {
+      if (!signal.aborted) note.textContent = error.message
+    } finally {
+      projectBusy = form.inert = projects.inert = photo.inert = false
+    }
+  }
+  const snapshot = () => edits.snapshot()
+  function openSnapshot(data) {
+    edits = imageHistory(defaults, data)
+    restore()
+  }
   const resetName = projectPicker({
-    root: projects, tool: op,
-    status: (message) => { note.textContent = message },
-    async action(task) {
-      if (projectBusy) return
-      if (processing) {
-        note.textContent = 'Wait for the picture to finish or stop it before using projects.'
-        return
-      }
-      projectBusy = form.inert = projects.inert = true
-      try {
-        await task(signal)
-      } catch (error) {
-        if (!signal.aborted) note.textContent = error.message
-      } finally {
-        projectBusy = form.inert = projects.inert = false
-      }
+    root: projects, tool: op, status, action, snapshot,
+    restore(data) {
+      session.changed()
+      openSnapshot(data)
     },
-    snapshot: () => edits.snapshot(),
-    restore: (data) => {
-      edits = imageHistory(defaults, data)
+  })
+  const session = editSession({
+    key: op, host: form, action, read: snapshot, notice: status,
+    editing: () => !settings.hidden,
+    restore(data) {
+      resetName()
+      if (data.states) return openSnapshot(data)
+      // Earlier quick saves held a single flat frame without command history.
+      const { source, output: result, editing, position, ...fields } = data
+      edits = imageHistory({ source, result, editing, position, fields })
       restore()
     },
   })
@@ -248,7 +294,7 @@ function mount(host, tool, runner, signal) {
       : generate
         ? 'Requires a local picture model. Your computer receives this photo and description and may save them.'
         : gpu
-          ? 'Requires Real-ESRGAN on your connected computer. It receives your photo and may keep it. Up to 8 MB.'
+          ? 'Requires Real-ESRGAN (67 MB) on your connected computer. It receives your photo and may keep it. Up to 8 MB.'
           : 'Runs in this browser. Choose an image up to 2.2 megapixels.'
     return setup
   }
@@ -267,6 +313,7 @@ function mount(host, tool, runner, signal) {
   function clear() {
     processing?.abort()
     processing = null
+    opening = false
     frame?.hide()
     again.hidden = play.hidden = stop.hidden = true
     animate(false)
@@ -308,8 +355,9 @@ function mount(host, tool, runner, signal) {
   }
   async function upload(f) {
     if (!f || projectBusy) return
-    const ticket = ++version
-    processing?.abort()
+    clear()
+    const ticket = version
+    opening = go.disabled = true
     note.textContent = 'Checking your picture…'
     try {
       if (f.size > 30000000) throw Error('Choose a PNG, JPEG or WebP under 30 MB.')
@@ -348,6 +396,7 @@ function mount(host, tool, runner, signal) {
   }
   form.onreset = (event) => {
     event.preventDefault()
+    session.changed()
     edits.change({ ...defaults })
     restore()
   }
@@ -370,7 +419,10 @@ function mount(host, tool, runner, signal) {
     after.style.clipPath = 'inset(0 0 0 ' + wipe.value + '%)'
     handle.style.left = wipe.value + '%'
     wipe.setAttribute('aria-valuetext', wipe.value + '% original')
-    if (!download.hidden) edits.state.position = wipe.value
+    if (!download.hidden) {
+      if (String(edits.state.position) !== wipe.value) session.changed()
+      edits.state.position = wipe.value
+    }
   }
   function compare(result, text, position = 50) {
     after.src = result
@@ -440,7 +492,7 @@ function mount(host, tool, runner, signal) {
   preview()
   form.onsubmit = async (e) => {
     e.preventDefault()
-    if (processing || projectBusy) return
+    if (processing || projectBusy || opening) return
     if (describe()) {
       runner.open()
       note.textContent = 'Finish setup, then return here to apply your edit.'
@@ -456,11 +508,11 @@ function mount(host, tool, runner, signal) {
     go.disabled = true
     const local = form.elements.fill?.value === 'Generate' || form.elements.factor?.value === 'GPU 2×'
     stop.hidden = false
-    stop.textContent = local ? 'Stop waiting' : 'Cancel'
+    stop.textContent = 'Cancel'
     stop.onclick = () => {
       restore()
       note.textContent = local
-        ? 'Stopped waiting. The job may still finish on your connected computer.'
+        ? 'Stop requested. Check the local queue before starting again.'
         : 'Stopped. Your previous picture and settings are unchanged.'
     }
     note.textContent = local ? 'Working on your computer…'
@@ -470,6 +522,7 @@ function mount(host, tool, runner, signal) {
         ...fields(),
         runner,
         signal: processing.signal,
+        status: (message) => { if (ticket === version) status(message) },
         cancelled: () => ticket !== version || !host.isConnected,
         progress: (n, total, stage) => {
           if (ticket === version)

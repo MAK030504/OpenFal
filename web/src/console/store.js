@@ -1,5 +1,8 @@
 import Dexie from 'dexie'
-import { addEvent } from '../history/lifecycle.js'
+import { validPrice } from '../sandbox/engine.js'
+import { outputCount } from '../models/charges.js'
+import { addEvent, validRequest } from '../history/lifecycle.js'
+import { admit, recoveryState, submissionKey } from '../history/submissions.js'
 import { videoRecorder } from './video-history.js'
 
 export const db = new Dexie('openfal-console-v1')
@@ -38,8 +41,9 @@ export function usage(p, rows) {
 async function record(row) {
   return db.transaction('rw', db.runs, db.policies, async () => {
     const policies = (await db.policies.toArray()).filter((p) => row.provider === p.provider)
-    if (row.billable && policies.length) {
+    if (row.billable) {
       const all = await db.runs.where('provider').equals(row.provider).toArray()
+      admit(row, all)
       for (const p of policies) {
         if (row.estimate !== p.reserve) throw Error('Spending rules changed. Review them before trying again.')
         if (p.lock && micros(usage(p, all) + row.estimate) > micros(p.limit))
@@ -49,6 +53,29 @@ async function record(row) {
     await db.runs.add(row)
   })
 }
+export async function reconcileSubmission(id, external) {
+  return db.transaction('rw', db.runs, async () => {
+    const row = await db.runs.get(id)
+    if (!row) throw Error('This request has been removed.')
+    const next = recoveryState(row, external)
+    if (external) {
+      if (row.provider !== 'fal' || !validRequest(row.endpoint, external)) throw Error('Check the request ID.')
+      const linked = await db.runs.where('provider').equals(row.provider).filter(
+        (item) => item.endpoint === row.endpoint && item.external === external,
+      ).first()
+      if (linked && !linked.recovered) throw Error('That ID is already linked to another request.')
+      if (linked) {
+        row.events.push(...linked.events || [])
+        await db.runs.delete(linked.id)
+      }
+      row.external = external
+    } else if (next === 'not submitted') row.billable = false
+    delete row.error
+    addEvent(row, next)
+    await db.runs.put(row)
+  })
+}
+
 export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
   if (!/^data:image\/(?:png|webp|jpeg);base64,/.test(data)) throw Error('Use a PNG, JPEG or WebP image.')
   const id = crypto.randomUUID()
@@ -56,7 +83,8 @@ export async function saveAsset(data, name, folder = 'Generated', extra = {}) {
   return id
 }
 export function createRecorder(client, landscape, warn = console.warn) {
-  async function job(provider, endpoint, input, fn) {
+  const quotes = new Map()
+  async function job(provider, endpoint, input, fn, direct = false) {
     const id = crypto.randomUUID(),
       at = Date.now()
     const billable = !['browser', 'comfyui', 'editor'].includes(provider)
@@ -72,6 +100,14 @@ export function createRecorder(client, landscape, warn = console.warn) {
       state: 'running',
       events: [{ at, state: 'running' }],
     }
+    if (billable) {
+      row.submission = await submissionKey(provider, endpoint, input)
+      const quote = quotes.get(row.submission)
+      if (quote && quote.connection === client.status && at - quote.at < 15 * 60000)
+        row.quote = { at: quote.at, total: quote.total }
+    }
+    if (endpoint === 'fal-ai/flux-lora-fast-training')
+      row.training = { trigger: input.trigger, steps: input.steps }
     if (!billable || endpoint === provider)
       row.input = {
         prompt: input.prompt,
@@ -98,20 +134,24 @@ export function createRecorder(client, landscape, warn = console.warn) {
     let result
     try {
       result = await fn()
+      if (billable && !direct && !result?.image && !validRequest(endpoint, result?.request_id || ''))
+        throw Error('Missing provider request ID.')
     } catch (e) {
       await db.runs
         .where('id')
         .equals(id)
         .modify((r) => {
-          addEvent(r, 'failed')
-          r.error = e.message
+          addEvent(r, billable ? 'unconfirmed' : 'failed')
+          r.error = billable ? 'The provider did not confirm this request. Check its history before retrying.' : e.message
         })
         .catch(() => warn('This error could not be saved in History. Check browser storage.'))
+      if (billable) throw Error(e.message + ' Check Requests before trying again. The provider may still charge for this run.')
       throw e
     }
     const patch = {
-      state: result.request_id ? 'queued' : 'completed',
-      external: result.request_id,
+      state: !direct && result.request_id ? 'queued' : 'completed',
+      external: direct ? result.requestId : result.request_id,
+      ...(direct && { direct: true, outputs: outputCount(result.data) }),
       ended: Date.now(),
     }
     if (result.image) {
@@ -146,7 +186,7 @@ export function createRecorder(client, landscape, warn = console.warn) {
       const endpoint = 'fal-ai/flux-lora-fast-training'
       const call = () => client.media({ ...body, kind: 'train' })
       if (body.action === 'submit')
-        return job('fal', endpoint, {}, async () => {
+        return job('fal', endpoint, body, async () => {
           const { requestId } = await call()
           if (!requestId) throw Error('No training ID received. Check your provider history before trying again.')
           return { request_id: requestId }
@@ -154,15 +194,30 @@ export function createRecorder(client, landscape, warn = console.warn) {
       const result = await call()
       await db.runs
         .filter((row) => row.endpoint === endpoint && row.external === body.requestId)
-        .modify(row => addEvent(row, body.action === 'cancel' ? 'cancel requested' : result.status))
+        .modify(row => addEvent(row, body.action === 'cancel' || result.status === 'Cancellation requested' ? 'cancel requested' : result.status))
         .catch(() => { result.warning = 'The request log could not be updated. Keep the training ID.' })
       return result
     },
+    sdkGrants: client.sdkGrants,
+    gpu: client.gpu,
     deviceStatus: client.deviceStatus,
     localVideo: videoRecorder(client, db.runs, warn),
     upscale: client.upscale,
+    setupUpscaler: client.setupUpscaler,
     checkComfy: client.checkComfy,
-    estimate: client.estimate,
+    async estimate(body) {
+      const key = await submissionKey('fal', body.endpoint, body.input)
+      quotes.delete(key)
+      const connection = client.status
+      const response = await client.estimate(body)
+      const total = validPrice(response)
+      if (total !== null) {
+        if (quotes.size >= 50) quotes.delete(quotes.keys().next().value)
+        quotes.set(key, { at: Date.now(), total, connection })
+      }
+      return response
+    },
+    platform: client.platform,
     assetLinks: client.assetLinks,
     workflows: client.workflows,
     realtime: client.realtime,
@@ -174,15 +229,16 @@ export function createRecorder(client, landscape, warn = console.warn) {
       if (body.provider === 'sprite' || body.model === 'mini-pixel-art/l-p1') {
         const { spriteData } = await import('../pixel/client.js')
         const result = await job('browser', 'mini-pixel-art/l-p1', body, async () => ({
-            image: await spriteData({ ...body, ...options }),
-          }))
+          image: await spriteData({ ...body, ...options }),
+        }))
         return options.withAsset ? result : result.image
       }
       const result = await job('browser', 'browser', body, async () => ({ image: await landscape(body) }))
       return options.withAsset ? result : result.image
     },
-    generate: (body) => job(body.provider, body.provider, body, () => client.generate(body)),
-    async inference(body) {
+    generate: (body, signal) => job(body.provider, body.provider, body, () => client.generate(body, signal)),
+    async inference(body, signal) {
+      if (body.action === 'run') return job('fal', body.endpoint, body.input, () => client.inference(body, signal), true)
       if (body.action === 'submit') return job('fal', body.endpoint, body.input, () => client.inference(body))
       const res = await client.inference(body)
       const state =
@@ -196,6 +252,7 @@ export function createRecorder(client, landscape, warn = console.warn) {
           .filter((r) => r.external === body.requestId && r.endpoint === body.endpoint)
           .modify((r) => {
             addEvent(r, state)
+            if (body.action === 'result') r.outputs = outputCount(res.data)
           })
           .catch(() => warn('Could not update History. Keep your request ID to check progress in Queue.'))
       return res

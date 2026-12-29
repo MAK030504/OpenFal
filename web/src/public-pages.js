@@ -17,6 +17,7 @@ const products = [
 const resources = [
   ['Free tools', '#tools'],
   ['Dashboard', '#dashboard'],
+  ['Usage', '#usage'],
   ['API keys', '#keys'],
   ['MCP', '#connectors'],
   ['Changelog', '#release-notes'],

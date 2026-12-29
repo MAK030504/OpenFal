@@ -3,7 +3,8 @@ import { compatibleFields, fieldSpec, parseField } from '../models/schema.js'
 import { cropSettings, photoTask } from './photos.js'
 
 // A shared prompt and reference set can never be replaced with a hidden per-model URL.
-const shared = new Set(['prompt', 'seed', 'width', 'height', 'image_size', 'aspect_ratio', 'image', 'images'])
+export const promptKeys = ['prompt', 'edit_prompt', 'instruction', 'text', 'description']
+const shared = new Set([...promptKeys, 'seed', 'width', 'height', 'image_size', 'aspect_ratio', 'image', 'images'])
 export function editableFields(schema) {
   return Object.entries(schema.properties || {}).filter(([key, value]) => {
     const spec = fieldSpec(value)

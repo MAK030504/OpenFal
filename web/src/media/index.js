@@ -2,7 +2,9 @@ import { openModel } from '../gallery.js'
 import { take, readResult, handOff } from './bridge.js'
 import { speechEngine } from './speech.js'
 import { recordingText, speechInput } from './speech-input.js'
-import { projectPicker } from './projects.js'
+import { projectShelf } from './projects.js'
+import { transcript } from './transcribe.js'
+import { mediaRequest } from './provider.js'
 import { download } from '../console/store.js'
 import './media.css'
 export function mountMedia(host, route, id, runner, overrides = {}) {
@@ -10,7 +12,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   const input = take(id ? route + '/' + id : route)
   const tts = route === 'speech',
     mesh = route === 'mesh'
-  const model = tts ? 'fal-ai/kokoro/' + lang + '-english' : mesh ? 'fal-ai/trellis' : 'fal-ai/whisper'
+  const model = tts ? 'fal-ai/kokoro/' + lang + '-english' : mesh ? 'fal-ai/trellis' : 'fal-ai/wizper'
   const modelLink = '#detail/' + encodeURIComponent(model)
   const engine = overrides.speech || speechEngine()
   if (engine.contract !== 1 || !engine.version) throw Error('Incompatible speech engine')
@@ -130,6 +132,15 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         },
       })
       if (next.signal.aborted) return
+      if (!tts) {
+        const saveCaptions = transcript(stage, { runner, selection, action, status, draft: saved?.state?.captions })
+        const snapshot = selection.snapshot
+        selection.snapshot = () => {
+          const project = snapshot()
+          project.state.captions = saveCaptions()
+          return project
+        }
+      }
       asset?.abort()
       asset = next
       out.replaceChildren(stage)
@@ -202,14 +213,12 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       out.prepend(caption)
       out.append(save, edit)
     }
-    newProject = projectPicker({
-      root: controls,
-      tool: 'speech/' + lang,
+    newProject = projectShelf(controls, lang + ' speech', {
       action,
       status,
-      snapshot: () => ({ ...script.snapshot(), params: args, recording: getSelection?.snapshot() }),
+      snapshot: () => ({ ...script.snapshot(), args, take: getSelection?.snapshot() }),
       restore: async (saved, signal) => {
-        if (saved.recording) await recording(saved.recording.blob, saved.params, signal, saved.recording)
+        if (saved.take) await recording(saved.take.blob, saved.args, signal, saved.take)
         else example()
         if (!signal.aborted) script.restore(saved)
       },
@@ -217,11 +226,9 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     example()
     script.show(input)
     $('[data-reset]').onclick = () => {
-      newProject()
-      example()
-      script.restore({ draft: {}, format: 'form', expanded: false })
+      script.reset()
       preview(true)
-      status('Ready')
+      status(getSelection ? 'Script reset. Run again to replace the current recording.' : 'Ready')
     }
     run.onclick = () =>
       action(async (signal) => {
@@ -232,7 +239,37 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       })
   } else if (!mesh) {
     controls.innerHTML =
-      '<label>Audio file<input type="file" accept="audio/*"></label><p>MP3, WAV, Ogg or another browser-supported recording. Up to 64 MiB, 15 minutes, mono or stereo.</p><button data-example>Open voice sample</button><p><a href="#speech">Generate speech →</a></p>'
+      `<label>Audio file<input type="file" accept="audio/*"></label><p>MP3, WAV, Ogg or another browser-supported recording. Up to 64 MiB, 15 minutes, mono or stereo.</p><button data-example>Open voice sample</button><p><a href="#speech">Generate speech →</a></p>
+      <details data-sound><summary>Music and effects</summary>
+        <p>Make a new take with your paid provider key. Save current edits first.</p>
+        <label>Generate<select data-kind><option value="effect">Sound effect · Stable Audio</option><option value="music">Instrumental · ACE Step</option></select></label>
+        <label>Describe the sound<textarea rows="3" data-description placeholder="Wind through dry grass, distant church bell"></textarea></label>
+        <label>Duration (seconds)<select data-duration><option>10</option><option>15</option><option>30</option></select></label>
+        <div class="mf-bars"><button data-generate>Generate · paid key</button><a href="#jobs">Queue</a></div>
+      </details>`
+    const sound = $('[data-sound]')
+    const kind = $('[data-kind]')
+    const description = $('[data-description]')
+    const duration = $('[data-duration]')
+    kind.onchange = () => {
+      description.placeholder = kind.value === 'music' ? 'Jazz, slow tempo, warm bass, brushed drums' : 'Wind through dry grass, distant church bell'
+    }
+    $('[data-generate]').onclick = () => action(async (signal) => {
+      const music = kind.value === 'music'
+      const prompt = description.value.trim()
+      if (!prompt) throw Error('Describe the sound you want to make.')
+      const data = await mediaRequest(runner, {
+        endpoint: music ? 'fal-ai/ace-step' : 'fal-ai/stable-audio-3/small/sfx/text-to-audio',
+        input: {
+          ...(music ? { tags: prompt, lyrics: '[instrumental]' } : { prompt, output_format: 'wav' }),
+          duration: Number(duration.value),
+        },
+        signal, status,
+      })
+      if (!data || signal.aborted) return
+      if (!data.audio?.url) throw Error('Missing audio file. Check the result in Queue.')
+      await showAudio(await readResult(data.audio.url, signal), signal)
+    })
     $('[data-example]').onclick = () =>
       action(async (signal) => {
         const result = await fetch('./examples/openfal-voice.wav', { signal })
@@ -240,7 +277,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
         await showAudio(await result.blob(), signal)
         if (!signal.aborted) status('Example · Kokoro voice · ' + getSelection.duration.toFixed(2) + ' seconds')
       })
-    $('[data-hosted]').textContent = 'Send to Whisper ↗'
+    $('[data-hosted]').textContent = 'Send to Whisper · paid key ↗'
     const file = $('[type=file]')
     run.onclick = loadFile
     file.onchange = () => {
@@ -250,10 +287,22 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
     }
     $('[data-info]').textContent =
       'Play to hear your edits. Download WAV and Send to Whisper use the same selection.'
-    newProject = projectPicker({
-      root: controls, tool: 'audio', action, status,
-      snapshot: () => getSelection?.snapshot(),
-      restore: (saved, signal) => showAudio(saved.blob, signal, { saved }),
+    newProject = projectShelf(controls, 'Audio', {
+      action, status,
+      snapshot: () => {
+        if (!getSelection) throw Error('Open a recording before saving.')
+        return { ...getSelection.snapshot(), sound: { open: sound.open, kind: kind.value, description: description.value, duration: duration.value } }
+      },
+      restore: async (saved, signal) => {
+        const settings = saved.sound
+        await showAudio(saved.blob, signal, { saved })
+        if (signal.aborted || !settings) return
+        sound.open = settings.open
+        kind.value = settings.kind
+        kind.onchange()
+        description.value = settings.description
+        duration.value = settings.duration
+      },
     })
     const reset = () => {
       asset?.abort()

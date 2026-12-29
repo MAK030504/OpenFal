@@ -20,6 +20,8 @@ export async function agent({ paint, runner, handle, note, signal, samples, root
   let projects = await list('projects'), project = projects[0], busy = '', offset = 0
   let engine = 'browser', attachment, plan, checkpoint, models = [], model = '', count = 1, stop = false
   if (signal.aborted) return
+  let currentRender
+  signal.addEventListener('abort', () => currentRender?.abort(), { once: true })
   const save = async () => {
     project.at = Date.now()
     await db.projects.put(project)
@@ -79,7 +81,10 @@ export async function agent({ paint, runner, handle, note, signal, samples, root
         if (engine === 'comfyui') {
           turn.model = body.model = checkpoint
           if (attachment) body.image = attachment
-          const result = await runner.generate(body)
+          currentRender = new AbortController()
+          show()
+          const result = await runner.generate(body, currentRender.signal)
+          currentRender = undefined
           turn.image = result.image
           turn.asset = result.assetId
         } else if (engine === 'browser') {
@@ -96,6 +101,7 @@ export async function agent({ paint, runner, handle, note, signal, samples, root
       plan = attachment = null
       if (!signal.aborted) draft().value = ''
     } finally {
+      currentRender = undefined
       busy = ''
       show()
     }
@@ -201,6 +207,11 @@ export async function agent({ paint, runner, handle, note, signal, samples, root
           ${!needsSetup ? html`<button class="oc-main" ?disabled=${!!busy || local && !checkpoint} @click=${run}>
             ${paid ? 'Review paid request' : 'Approve & run'}</button>` : nothing}
           <button ?disabled=${!!busy} @click=${() => updatePrompt(plan)}>Revise plan</button>
+          ${currentRender ? html`<button ?disabled=${currentRender.signal.aborted} @click=${() => {
+            stop = true
+            currentRender.abort()
+            show()
+          }}>Cancel render</button>` : nothing}
           ${count > 1 && busy.startsWith('Making picture') ? html`<button ?disabled=${stop} @click=${() => {
             stop = true
             show()

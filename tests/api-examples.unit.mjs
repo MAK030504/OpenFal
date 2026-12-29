@@ -127,7 +127,7 @@ test('Bash cURL examples quote inputs literally, follow returned URLs and reject
     return out.stdout.trim().split('\n')
   }
   const request = run(submit)
-  assert.equal(request[0], 'https://queue.fal.run/' + id)
+  assert.deepEqual(request.slice(0, 2), ['--fail-with-body', 'https://queue.fal.run/' + id])
   assert.ok(request.includes('Authorization: Key unused'))
   assert.deepEqual(JSON.parse(request.slice(request.indexOf('@-') + 1).join('\n')), input)
   for (const [script, suffix] of [[status, '/status'], [result, ''], [cancel, '/cancel']]) {

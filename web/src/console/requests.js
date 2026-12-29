@@ -1,10 +1,13 @@
 import { liveQuery } from 'dexie'
 import { html, nothing } from 'lit-html'
+import { safeLog, unresolved } from '../history/submissions.js'
 import { validRequest } from '../history/lifecycle.js'
 import { charts } from './charts.js'
 import { videoReview } from './video-review.js'
+import { chargePanel } from './charges.js'
+import { quoted, telemetry } from '../models/charges.js'
 import { tile } from './activity.js'
-import { db, list, when, periodStart, day, usd, exportJSON } from './store.js'
+import { db, reconcileSubmission, list, when, periodStart, day, usd, exportJSON } from './store.js'
 import './requests.css'
 
 const active = ['queued', 'in_queue', 'in_progress', 'running', 'cancel requested']
@@ -13,8 +16,8 @@ const duration = (row) =>
   row.ended && !active.includes(row.state) ? ((row.ended - row.at) / 1000).toFixed(2) + 's' : '—'
 const estimate = (row) =>
   row.billable
-    ? row.estimate
-      ? usd.format(row.estimate)
+    ? quoted(row) !== null
+      ? usd.format(quoted(row))
       : 'Unpriced'
     : row.provider === 'fal' && row.recovered
       ? 'Unknown'
@@ -28,6 +31,7 @@ export function requests(ctx) {
   const dashboard = view === 'dashboard'
   const plot = view === 'usage' || dashboard ? charts(ctx) : null
   const video = videoReview(ctx, show)
+  const billing = chargePanel(ctx, show)
   const filters = { period: '', query: '', provider: '', status: '', endpoint: '' }
   let selected = ctx.id,
     rows = [],
@@ -70,7 +74,7 @@ export function requests(ctx) {
   }
   function details(row) {
     const recoverable =
-      ['fal', 'local'].includes(row.provider) &&
+      !row.direct && ['fal', 'local'].includes(row.provider) &&
       row.endpoint !== 'fal-ai/flux-lora-fast-training' &&
       row.external &&
       validRequest(row.endpoint, row.external)
@@ -83,6 +87,8 @@ export function requests(ctx) {
       <dl>
         <dt>Request ID</dt>
         <dd>${row.external || row.id}</dd>
+        <dt>Attempt</dt>
+        <dd>${row.attempt || '—'}</dd>
         <dt>Provider</dt>
         <dd>${row.provider}</dd>
         <dt>Started</dt>
@@ -92,6 +98,7 @@ export function requests(ctx) {
         <dt>Estimate</dt>
         <dd>${estimate(row)}</dd>
       </dl>
+      ${billing(row)}
       ${
         row.input?.prompt
           ? html`<h3>Prompt</h3>
@@ -99,16 +106,40 @@ export function requests(ctx) {
           : nothing
       }
       ${row.input?.usedReference ? html`<p>Attach the original reference again before running.</p>` : nothing}
+      ${unresolved(row) ? html`<div class="or-alert">
+          <strong>Check before sending again</strong>
+          <p>Look for this model and start time in your provider history. The same inputs are on hold in this browser until you check. Closing this page leaves the hold in place.</p>
+          ${row.provider === 'fal' && validRequest(row.endpoint, 'test') ? html`<form class="oc-form" @submit=${handle(async (e) => {
+            const id = e.target.elements.requestId.value.trim()
+            if (!validRequest(row.endpoint, id)) throw Error('Enter the ID from your provider history.')
+            await reconcileSubmission(row.id, id)
+            if (row.endpoint === 'fal-ai/flux-lora-fast-training') location.hash = 'training/' + id
+            else ctx.recover(row.endpoint, id)
+          })}>
+            <label>Provider request ID<input required name="requestId" maxlength="128" /></label>
+            <button>Link existing request</button>
+          </form>` : nothing}
+          <button @click=${handle(async () => {
+            if (confirm('Did your provider accept the request without a recoverable ID? This keeps the spending reserve.'))
+              await reconcileSubmission(row.id, null)
+          })}>Accepted without a recoverable ID</button>
+          <button @click=${handle(async () => {
+            if (confirm('Did you verify the provider did not accept this request? This releases the hold without submitting anything.'))
+              await reconcileSubmission(row.id, '')
+          })}>I verified it was never accepted</button>
+        </div>` : nothing}
       ${row.state === 'failed' ? html`<p class="or-alert">This run failed. ${row.error || 'Check the model and inputs before trying again.'}</p>` : nothing}
       ${row.error && row.state !== 'failed' ? html`<p>${row.error}</p>` : nothing}
       ${expired.includes(row.state) ? html`<p class="or-alert">The result is unavailable or has expired. Look in <a href="#assets">Assets</a> for a saved copy.</p>` : nothing}
       ${picture ? html`<img alt=${picture.name} src=${picture.data} />` : picture === null ? html`<p>The image is no longer in Assets.</p>` : nothing}
       ${row.localVideo ? video.details(row, pending) : nothing}
       <div class="oc-actions">
-        ${row.endpoint === 'fal-ai/flux-lora-fast-training' && row.external && validRequest(row.endpoint, row.external)
-          ? html`<a href=${'#training/' + row.external}>Open training job →</a>` : nothing}
         ${picture ? html`<a class="oc-main" href=${'#assets/' + row.asset}>View asset →</a>` : nothing}
         ${canReopen ? html`<button @click=${() => ctx.prefill({ ...row.input, ...(row.provider === 'browser' ? picture?.landscape : {}), provider: row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider })}>Open in Playground</button>` : nothing}
+        ${row.endpoint === 'fal-ai/flux-lora-fast-training' && row.external && validRequest(row.endpoint, row.external)
+          ? html`<a class="oc-main" href=${'#training/' + row.external}>Open training job</a>`
+          : nothing}
+        ${row.external && ['fal', 'local'].includes(row.provider) ? html`<a href=${'#hooks/' + encodeURIComponent(row.external)}>Delivery history →</a>` : nothing}
         ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
       </div>
       ${recoverable && pending ? html`<p>Use Queue to check progress or request cancellation. Checking will not submit a new run.</p>` : nothing}
@@ -122,7 +153,9 @@ export function requests(ctx) {
       </details>
       <div class="oc-actions">
         <button @click=${() => exportJSON(row, 'openfal-request')}>Download log</button>
+        <button @click=${() => exportJSON(safeLog(row), 'openfal-request-redacted')}>Download without inputs</button>
         <button
+          ?disabled=${unresolved(row)}
           @click=${handle(async () => {
             if (
               !confirm(
@@ -161,8 +194,7 @@ export function requests(ctx) {
     const done = data.filter((row) => row.state === 'completed')
     const timed = done.filter((row) => row.ended >= row.at)
     const total = timed.reduce((sum, row) => sum + row.ended - row.at, 0)
-    const priced = data.filter((row) => row.billable && row.estimate)
-    const unknown = data.filter((row) => ['Unpriced', 'Unknown'].includes(estimate(row))).length
+    const costs = telemetry(data)
     const pages = Math.max(1, Math.ceil(data.length / pageSize))
     page = Math.min(page, pages - 1)
     const visible = data.slice(page * pageSize, (page + 1) * pageSize)
@@ -210,7 +242,10 @@ export function requests(ctx) {
           ${tile('Requests', data.length, 'This browser')}
           ${tile('Completed', done.length, data.filter((r) => r.state === 'failed').length + ' failed')}
           ${tile('Mean time', timed.length ? (total / timed.length / 1000).toFixed(2) + 's' : '—', 'Completed runs')}
-          ${tile('Estimated spend', unknown && !priced.length ? 'Unknown' : usd.format(priced.reduce((sum, r) => sum + r.estimate, 0)), unknown + ' unpriced · manual rates')}
+          ${tile('Estimated spend', costs.estimated === null ? '—' : usd.format(costs.estimated), costs.count - costs.priced + ' unpriced · quotes and reserves')}
+          ${plot ? tile('Confirmed charges', costs.total === null ? '—' : usd.format(costs.total),
+            !costs.count ? 'No paid activity' : !costs.charged ? 'No billing records' :
+              costs.charged < costs.count ? 'Partial · ' + costs.charged + ' of ' + costs.count : 'All paid requests') : nothing}
         </div>
         ${plot ? plot(data, show) : nothing}
         ${plot ? html`<div class="oc-title"><h3>Request history</h3><a href="#spending">Review limits →</a></div>` : nothing}

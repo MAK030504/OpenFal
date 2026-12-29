@@ -110,6 +110,7 @@ export function mountLibrary(root) {
             <a class="fp-btn" href=${'#' + path}>${action} ↗</a>
           </article>
         `)}
+        <a class="fp-btn" href="#models">Browse models →</a>
       </section>`,
       root,
     )

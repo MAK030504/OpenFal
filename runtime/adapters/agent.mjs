@@ -1,9 +1,17 @@
-// The browser can only reach this fixed local Ollama service through the paired runner.
+// Local requests use only loopback. Hosted Agent requests opt into a separate SDK module.
 export default {
   id: 'agent',
   contract: 'local-chat/1',
   version: '1.0.0',
-  async run({ model, messages }) {
+  async run(input, env = process.env) {
+    if (input.hosted === true) {
+      if (!env.FAL_KEY) throw Error('Set up a provider key with Agent permission on this computer.')
+      const { createFalClient } = await import('@openfal/agent-sdk')
+      const { hostedAgent } = await import('./hosted-agent.mjs')
+      const client = createFalClient({ credentials: env.FAL_KEY, retry: { maxRetries: 0 } })
+      return hostedAgent(input, client)
+    }
+    const { model, messages } = input
     const call = async (path, data) => {
       const response = await fetch('http://127.0.0.1:11434/api/' + path, {
         method: data ? 'POST' : 'GET',

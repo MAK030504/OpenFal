@@ -38,7 +38,7 @@ for (const width of [1440, 390]) {
     await entries.first().getByText('+ Compare').click()
     await search.fill('fal-ai/codeformer')
     await expect(entries).toHaveCount(1)
-    await directory.getByText('Clear selection').click()
+    await directory.getByText('Clear comparison').click()
     await expect(directory.locator('.directory-compare')).toHaveCount(0)
     await search.fill('')
     await openFilters()
