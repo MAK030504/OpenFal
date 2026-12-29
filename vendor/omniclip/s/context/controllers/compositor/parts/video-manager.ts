@@ -1,5 +1,5 @@
 import {generate_id} from "@benev/slate"
-import {FabricImage} from "fabric/dist/index.mjs"
+import {FabricImage} from "fabric"
 
 import {Compositor} from "../controller.js"
 import {Actions} from "../../../actions.js"
@@ -15,7 +15,7 @@ export class VideoManager extends Map<string, FabricImage> {
 	}
 
 	create_and_add_video_effect(video: Video, state: State) {
-		const adjusted_duration_to_timebase = Math.floor(video.duration / (1000/state.timebase)) * (1000/state.timebase) - 200
+		const adjusted_duration_to_timebase = Math.floor(video.duration / (1000/state.timebase)) * (1000/state.timebase)
 		const effect: VideoEffect = {
 			frames: video.frames,
 			id: generate_id(),
@@ -38,7 +38,10 @@ export class VideoManager extends Map<string, FabricImage> {
 				scaleY: 1
 			}
 		}
-		const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
+		const r = effect.rect
+        r.scaleX = r.scaleY = Math.min(state.settings.width/r.width, state.settings.height/r.height)
+        r.position_on_canvas = {x: (state.settings.width-r.width*r.scaleX)/2, y: (state.settings.height-r.height*r.scaleY)/2}
+        const {position, track} = find_place_for_new_effect(state.effects, state.tracks)
 		effect.start_at_position = position!
 		effect.track = track
 		this.add_video_effect(effect, video.file)
@@ -47,11 +50,14 @@ export class VideoManager extends Map<string, FabricImage> {
 	add_video_effect(effect: VideoEffect, file: File, recreate?: boolean) {
 		const element = document.createElement('video')
 		const obj = URL.createObjectURL(file)
+		element.playsInline = true
+		element.volume = effect.volume ?? 1
 		element.src = obj
 		element.load()
 		element.width = effect.rect.width
 		element.height = effect.rect.height
 		const video = new FabricImage(element, {
+			angle: effect.rect.rotation,
 			top: effect.rect.position_on_canvas.y,
 			left: effect.rect.position_on_canvas.x,
 			scaleX: effect.rect.scaleX,

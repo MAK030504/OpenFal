@@ -59,29 +59,8 @@ export const MediaPlayer = shadow_view(use => () => {
 		}
 	}
 
-	const [renameDisabled, setRenameDisabled] = use.state(true)
-	const toggleProjectRename = (e: PointerEvent) => {
-		e.preventDefault()
-		setRenameDisabled(!renameDisabled)
-	}
-
-	const confirmProjectRename = () => {
-		const projectName = use.shadow.querySelector(".input-name") as HTMLInputElement
-		use.context.actions.set_project_name(projectName.value)
-	}
-
-	return StateHandler(Op.all(
-		use.context.helpers.ffmpeg.is_loading.value,
-		use.context.is_webcodecs_supported.value), () => html`
+	return StateHandler(use.context.is_webcodecs_supported.value, () => html`
 		<div class="flex">
-			<div class="project-name">
-				<span class="box">
-					<input class="input-name" ?disabled=${renameDisabled} .value=${use.context.state.projectName}>
-					<span class="icons" @click=${toggleProjectRename}>
-						${renameDisabled ? html`${pencilSquareSvg}` : html`<span @click=${confirmProjectRename} class="check">${checkSvg}</span>`}
-					</span>
-				</span>
-			</div>
 			<figure>
 				<div class="canvas-container">
 					${use.context.state.selected_effect?.kind === "text" && compositor.canvas.getActiveObject()
@@ -94,13 +73,13 @@ export const MediaPlayer = shadow_view(use => () => {
 			<div id="video-controls" class="controls">
 				<button
 					@click=${compositor.toggle_video_playing}
-					id="playpause"
+					title=${state.is_playing ? "Pause" : "Play"} id="playpause"
 					type="button"
 					data-state="${state.is_playing ? 'pause' : 'play'}"
 				>
 					${state.is_playing ? pauseSvg : playSvg}
 				</button>
-				<button @click=${toggle_fullScreen} class="fs" type="button" data-state="go-fullscreen">${fullscreenSvg}</button>
+				<button @click=${toggle_fullScreen} title="Full screen" class="fs" type="button" data-state="go-fullscreen">${fullscreenSvg}</button>
 			</div>
 		</div>
 	`)

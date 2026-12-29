@@ -1,4 +1,4 @@
-import {Canvas, Point, FabricObject, util, BasicTransformEvent, TPointerEvent, FabricObjectProps, SerializedObjectProps, ObjectEvents} from "fabric/dist/fabric.mjs"
+import {Canvas, Point, FabricObject, util, BasicTransformEvent, TPointerEvent, FabricObjectProps, SerializedObjectProps, ObjectEvents} from "fabric"
 import {Keys} from "./util.js"
 
 type VerticalLineCoords = {

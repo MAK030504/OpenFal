@@ -1,178 +1,33 @@
 import {pub} from "@benev/slate"
-import {quick_hash} from "@benev/construct"
-import type { ReadChunkFunc, VideoTrack, MediaInfo } from 'mediainfo.js'
-//@ts-ignore
-import {mediaInfoFactory} from 'mediainfo.js/dist/esm-bundle/index.min.js'
-
-import {Actions} from "../../actions.js"
 import {Video, VideoFile, AnyMedia, ImageFile, Image, AudioFile, Audio} from "../../../components/omni-media/types.js"
 
-function makeReadChunk(file: File): ReadChunkFunc {
-	return async (chunkSize: number, offset: number) =>
-		new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer())
-}
-
-async function getMediaInfo() {
-	return await new mediaInfoFactory({
-		locateFile: () => `${window.location.origin}/assets/MediaInfoModule.wasm` // Path to the wasm file
-	})
-}
-
-const mediainfo = await getMediaInfo() as MediaInfo
-
+// The host owns each project's source files. Deleted media stays available
+// to the undo history while the project is open.
 export class Media extends Map<string, File> {
-	#database_request = window.indexedDB.open("database", 3)
-	#opened = false
-	#files_ready = false
-	on_media_change = pub<{files: AnyMedia[], action: "removed" | "added" | "placeholder"}>()
+    on_media_change = pub<{files: AnyMedia[], action: "removed" | "added" | "placeholder"}>()
 
-	constructor(private actions: Actions) {
-		super()
-		this.#database_request.onerror = (event) => {
-			console.error("Why didn't you allow my web app to use IndexedDB?!")
-		}
-		this.#database_request.onsuccess = (event) => {
-			console.log("success")
-		}
-		this.#database_request.onupgradeneeded = (event) => {
-			const database = (event.target as IDBRequest).result as IDBDatabase
-			const objectStore = database.createObjectStore("files", {keyPath: "hash"})
-			objectStore!.createIndex("file", "file", { unique: true })
-			objectStore!.transaction.oncomplete = (event) => {
-				console.log("complete")
-			}
-		}
-		this.#database_request.onsuccess = async (e) => {
-			this.#opened = true
-		}
-	}
-
-	#is_db_opened() {
-		return new Promise((resolve) => {
-			if(this.#opened) {
-				resolve(true)
-			} else {
-				const interval = setInterval(() => {
-					if(this.#opened) {
-						resolve(true)
-						clearInterval(interval)
-					}
-				}, 100)
-			}
-		})
-	}
-
-	are_files_ready() {
-		return new Promise((resolve) => {
-			if(this.#files_ready) {
-				resolve(true)
-			} else {
-				const interval = setInterval(() => {
-					if(this.#files_ready) {
-						resolve(true)
-						clearInterval(interval)
-					}
-				}, 100)
-			}
-		})
-	}
-
-	async get_file(file_hash: string) {
-		await this.are_files_ready()
-		return this.get(file_hash)
-	}
-
-	async get_imported_files(): Promise<AnyMedia[]> {
-		return new Promise(async (resolve, reject) => {
-			await this.#is_db_opened()
-			const transaction = this.#database_request.result.transaction(["files"])
-			const files_handles_store = transaction.objectStore("files")
-			const request = files_handles_store.getAll()
-
-			request.onsuccess = async () => {
-				try {
-					const files: AnyMedia[] = request.result || []
-					for(const {hash, file} of files) {
-						this.set(hash, file)
-					}
-					this.#files_ready = true
-					resolve(files)
-				} catch (error) {
-					reject(error)
-				}
-			}
-
-			request.onerror = () => {
-				reject(new Error("Failed to retrieve files from the database"));
-			}
-		})
-	}
-
-	delete_file(file: AnyMedia) {
-		const request = this.#database_request.result
-			.transaction(["files"], "readwrite")
-			.objectStore("files")
-			.delete(file.hash)
-		request.onsuccess = (event) => {
-			this.on_media_change.publish({files: [file], action: "removed"})
-		}
-	}
-
-	async import_file(input: HTMLInputElement) {
-		this.#files_ready = false
-		this.on_media_change.publish({files: [], action: "placeholder"})
-		const imported_file = input.files?.[0]
-		const video_info = imported_file?.type.startsWith('video')
-			? await mediainfo.analyzeData(
-					imported_file.size,
-					makeReadChunk(imported_file)
-				)
-			: null
-		if(imported_file) {
-			const hash = await quick_hash(imported_file)
-			const transaction = this.#database_request.result.transaction(["files"], "readwrite")
-			const files_store = transaction.objectStore("files")
-			const check_if_duplicate = files_store.count(hash)
-			this.set(hash, imported_file)
-			check_if_duplicate!.onsuccess = () => {
-				const not_duplicate = check_if_duplicate.result === 0
-				if(not_duplicate) {
-					if(imported_file.type.startsWith("image")) {
-						files_store.add({file: imported_file, hash, kind: "image"})
-						this.on_media_change.publish({files: [{file: imported_file, hash, kind: "image"}], action: "added"})
-					}
-					else if(imported_file.type.startsWith("video")) {
-						const track = video_info!.media?.track[0] as VideoTrack
-						const duration = track?.Duration! * 1000
-						const frames = track.FrameCount!
-						files_store.add({file: imported_file, hash, kind: "video", frames, duration})
-						this.on_media_change.publish({files: [{file: imported_file, hash, kind: "video", frames, duration}], action: "added"})
-					}
-					else if(imported_file.type.startsWith("audio")) {
-						files_store.add({file: imported_file, hash, kind: "audio"})
-						this.on_media_change.publish({files: [{file: imported_file, hash, kind: "audio"}], action: "added"})
-					}
-				}
-				this.#files_ready = true
-			}
-			check_if_duplicate!.onerror = (error) => console.log("error")
-		}
-	}
+    constructor(public files: AnyMedia[], public import_file: (input: HTMLInputElement) => void, public delete_file: (item: AnyMedia) => void) {
+        super(files.map(({hash, file}) => [hash, file]))
+    }
+    async are_files_ready() {return true}
+    async get_file(hash: string) {return this.get(hash)}
+    async get_imported_files() {return this.files}
 
 	create_video_thumbnail(video: HTMLVideoElement): Promise<string> {
 		const canvas = document.createElement("canvas")
 		canvas.width = 150
 		canvas.height = 50
 		const ctx = canvas.getContext("2d")
-		video.currentTime = 1000/60
+		video.currentTime = 0
 		const f = (resolve: (url: string) => void) => {
 			ctx?.drawImage(video, 0, 0, 150, 50)
 			const url = canvas.toDataURL()
 			resolve(url)
 			removeEventListener("seeked", () => f(resolve))
 		}
-		return new Promise((resolve) => {
-			video.addEventListener("seeked", () => f(resolve))
+		return new Promise<string>((resolve, reject) => {
+			video.addEventListener("error", () => reject(Error("Could not load the video.")), {once:true})
+			video.addEventListener("loadeddata", () => f(resolve), {once:true})
 		})
 	}
 
@@ -202,6 +57,8 @@ export class Media extends Map<string, File> {
 		for(const {file, hash, frames, duration} of files) {
 			const video = document.createElement('video')
 			video.src = URL.createObjectURL(file)
+			video.playsInline = true
+			video.muted = true
 			video.load()
 			const url = await this.create_video_thumbnail(video)
 			videos.push({element: video, file, hash, kind: "video", thumbnail: url, frames, duration})

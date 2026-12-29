@@ -15,6 +15,7 @@ export const TextUpdater = shadow_view(use => (selected_effect: TextEffect) => {
 	use.watch(() => use.context.state)
 	const effect = use.context.state.effects.find(effect => effect.id === selected_effect.id)! as TextEffect
 
+	if (!effect) return null
 	const text_manager = use.context.controllers.compositor.managers.textManager
 	const compositor = use.context.controllers.compositor
 
@@ -41,7 +42,7 @@ export const TextUpdater = shadow_view(use => (selected_effect: TextEffect) => {
 
 	const update_compositor = () => use.context.controllers.compositor.compose_effects(use.context.state.effects, use.context.state.timecode)
 
-	return StateHandler(use.context.helpers.ffmpeg.is_loading.value, () => html`
+	return StateHandler(use.context.is_webcodecs_supported.value, () => html`
 		<div
 			style="
 				transform:
@@ -55,9 +56,9 @@ export const TextUpdater = shadow_view(use => (selected_effect: TextEffect) => {
 			<div class=flex>
 				<div class="flex-hover">
 					<select @change=${(e: Event) => text_manager.set_text_font(effect, (e.target as HTMLSelectElement).value as Font, update_compositor)} name="fonts" id="font-select">
-						<option value="Arial">Arial</option>
+						${["Arial","Inter Variable","Georgia","monospace"].map(font => html`<option ?selected=${font === effect.font}>${font}</option>`)}
 					</select>
-					<input @change=${(e: Event) => text_manager.set_font_size(effect, +(e.target as HTMLInputElement).value, update_compositor)} class="font-size" value=${effect.size}>
+					<input type="number" min="8" max="600" @change=${(e: Event) => text_manager.set_font_size(effect, Math.max(8, Math.min(600, +(e.target as HTMLInputElement).value)), update_compositor)} class="font-size" value=${effect.size}>
 				</div>
 				<div data-opened=${opened.font_style} @click=${() => setOpened({text_align: false, font_style: !opened.font_style})}  class="flex-hover expandable">
 					<div ?data-selected=${effect.style === "bold"} @click=${() => text_manager.set_font_style(effect, effect.style === "bold" ? "normal" : "bold", update_compositor)} class="bold">${boldSvg}</div>
@@ -82,8 +83,8 @@ export const TextUpdater = shadow_view(use => (selected_effect: TextEffect) => {
 			</div>
 			<textarea
 				@input=${(e: InputEvent) => text_manager.set_text_content(effect, (e.target as HTMLInputElement).value, update_compositor)}
-				class="content"
-			>${effect.content.trim()}</textarea>
+				class="content" .value=${effect.content}
+			></textarea>
 		</div>
 	`)
 })

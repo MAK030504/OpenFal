@@ -9,8 +9,8 @@ export const styles = css`
 	}
 
 	.text-selector {
-		position: fixed;
-		z-index: 999;
+		position: fixed; bottom: 8px; left: 8px; max-width: calc(100vw - 16px); transform:none !important; background: #151618 !important;
+		z-index: 2000;
 		display: flex;
 		border-radius: 5px;
 		background: #00000059;

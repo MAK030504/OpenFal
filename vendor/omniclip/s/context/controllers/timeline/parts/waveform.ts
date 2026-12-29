@@ -1,5 +1,4 @@
 import WaveSurfer from 'wavesurfer.js'
-import {fetchFile} from "@ffmpeg/util/dist/esm/index.js"
 
 import {Media} from '../../media/controller.js'
 import {AudioEffect, State} from '../../../types.js'
@@ -37,9 +36,7 @@ export class Waveform {
 		this.#wavesurfer.setOptions({width: calculate_effect_width(this.effect, state.zoom)})
 		const file = await this.media.get_file(this.effect.file_hash)!
 		if(file) {
-			const uint = await fetchFile(file)
-			const blob = new Blob([uint])
-			const url = URL.createObjectURL(blob)
+			const url = URL.createObjectURL(file)
 			await this.#wavesurfer.load(url)
 			this.update_waveform(state)
 		}

@@ -174,8 +174,8 @@ export class Timeline {
 		const normalized_timecode = this.#normalize_to_timebase(state)
 		const is_between = get_effects_at_timestamp([effect], normalized_timecode)
 		const if_split_effect_is_atleast_one_frame = 
-			normalized_timecode - effect.start_at_position >= state.timebase &&
-			(effect.start_at_position + effect.end) - normalized_timecode >= state.timebase
+			normalized_timecode - effect.start_at_position >= 1000/state.timebase &&
+			(effect.start_at_position + effect.end - effect.start) - normalized_timecode >= 1000/state.timebase
 		if(is_between.length !== 0 && if_split_effect_is_atleast_one_frame) {
 			const end = normalized_timecode - (effect.start_at_position - effect.start)
 			this.actions.set_effect_end(effect, end)

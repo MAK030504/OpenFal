@@ -1,7 +1,7 @@
 import {css} from "@benev/slate"
 
 export const styles = css`
-	:host {}
+	:host {display:block; position:relative; height:100%;}
 
 	.flex {
 		display: flex;
@@ -47,16 +47,16 @@ export const styles = css`
 
 	canvas {
 		height: 100% !important;
-		width: 100% !important;
+		width: 100% !important; position:absolute !important; inset:0; touch-action:none;
 	}
 
 	.lower-canvas {
-		background: rgb(32, 31, 31);
+		background: black;
 	}
 
 	.canvas-container {
 		position: relative;
-		aspect-ratio: 16/9;
+		aspect-ratio: var(--film-ratio, 16/9);
 		height: 100%;
 	}
 
@@ -66,8 +66,8 @@ export const styles = css`
 
 	figure {
 		position: relative;
-		overflow: hidden;
-		aspect-ratio: 16/9;
+		overflow: visible; min-height: 0; margin: auto; max-width: 100%; max-height: calc(100% - 48px);
+		aspect-ratio: var(--film-ratio, 16/9);
 		display: flex;
 		justify-content: center;
 	}
@@ -125,15 +125,6 @@ export const styles = css`
 	.controls button:focus {
 		opacity: 0.5;
 	}
-
-	.controls button[data-state="play"] {
-		background-image: url("data:image/png;base64,iVBORw0KGgoAAA…");
-	}
-
-	.controls button[data-state="pause"] {
-		background-image: url("data:image/png;base64,iVBORw0KGgoAAA…");
-	}
-
 	.controls progress {
 		display: block;
 		width: 100%;

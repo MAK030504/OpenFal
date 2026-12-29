@@ -76,9 +76,7 @@ export const OmniTimeline = shadow_component(use => {
 		}
 	})
 
-	return StateHandler(Op.all(
-		use.context.helpers.ffmpeg.is_loading.value,
-		use.context.helpers.ffmpeg.is_loading.value), () => html`
+	return StateHandler(use.context.is_webcodecs_supported.value, () => html`
 		<div
 			class="timeline"
 		>
