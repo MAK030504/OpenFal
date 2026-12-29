@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test'
+
+for (const width of [1440, 390]) {
+  test('filter changes, follow an update, return and reset at ' + width, async ({ page }) => {
+    await page.route('https://**', (route) => route.abort())
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('/#release-notes')
+    const notes = page.locator('.pg-library')
+    const search = notes.getByRole('searchbox')
+    const entries = notes.locator('article')
+    await expect(entries).toHaveCount(6)
+    await notes.getByRole('button', { name: 'Compute' }).click()
+    await expect(entries).toHaveCount(2)
+    await search.fill('assistant MCP')
+    await expect(entries).toHaveCount(1)
+    await entries.getByRole('link').click()
+    await expect(page.locator('#mc-guide')).toBeVisible()
+    await page.goBack()
+    await expect(search).toHaveValue('assistant MCP')
+    await expect(entries).toHaveCount(1)
+    await page.reload()
+    await expect(notes.getByRole('button', { name: 'Compute' })).toHaveAttribute('aria-pressed', 'true')
+    await search.fill('missing category')
+    await expect(notes.getByRole('status')).toContainText('No updates match')
+    await notes.getByText('Clear filters').click()
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('')
+    await expect(entries).toHaveCount(6)
+    await expect(page).toHaveURL(/#release-notes$/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  })
+}

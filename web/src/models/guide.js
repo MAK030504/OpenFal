@@ -1,168 +1,115 @@
-import { html, render } from 'lit-html'
-const tasks = [
-  [
-    'Browser',
-    'Create two campaign sizes',
-    'Choose Campaign sizes, run the graph and download both images. Change the crop and choose Run changes to reuse the render.',
-    'workflows',
-    'Open Workflows',
-  ],
-  [
-    'Browser',
-    'Enhance a photo offline',
-    'Drop a small image, choose 3× · Browser AI and press Apply. Compare the detail and download a PNG. The model runs on your device.',
-    'tools/image-upscaler',
-    'Try the upscaler',
-  ],
-  [
-    'Browser',
-    'Compare model inputs',
-    'Pick two models for the same task and select Compare. Review their inputs and transfer both into Sandbox.',
-    'models',
-    'Find models',
-  ],
-  [
-    'Local',
-    'Check a GPU before downloading',
-    'Pair the runner and choose Test ComfyUI. Check the available memory and review the suggested model terms.',
-    'compute',
-    'Test a GPU',
-  ],
-  [
-    'Local',
-    'Publish a local endpoint',
-    'Create a CPU or ComfyUI deployment. Record its name and use the local queue to send a first prompt.',
-    'deployments',
-    'Set up an endpoint',
-  ],
-  [
-    'Local',
-    'Use an agent with the catalog',
-    'Download the local MCP configuration. Ask a trusted client to search the index, then connect to your own queue when ready.',
-    'connectors',
-    'Configure MCP',
-  ],
-  [
-    'Colab',
-    'Render in a notebook',
-    'Choose a model, review the file sizes and export a notebook. Run the cells in Colab, download the result and bring it back.',
-    'colab',
-    'Prepare notebook',
-  ],
-  [
-    'API',
-    'Review a quote before generation',
-    'Choose a model and fill its required fields. Pair your runner with a fal key and use Estimate cost. A render needs separate approval.',
-    'detail/fal-ai%2Fflux%2Fschnell',
-    'Open Playground',
-  ],
-  [
-    'API',
-    'Recover a submitted job',
-    'Bring a previous request ID and its endpoint. Check the result before retrying a paid request.',
-    'jobs',
-    'Visit Queue',
-  ],
-]
-const releases = [
+import { html, render, nothing } from 'lit-html'
+import { live } from 'lit-html/directives/live.js'
+import './release-notes.css'
+
+const entries = [
   [
     'Tools',
-    'Browser AI and local GPU upscaling',
-    'Use a tiled 3× ONNX network in the browser or send an image to a paired ComfyUI with Real-ESRGAN.',
+    'Enlarge photos on your computer',
+    'Compare your photo with the enlarged version before saving it. Use the browser model or connect a local graphics processor.',
     'tools/image-upscaler',
-    'Enlarge this picture',
+    'Open the upscaler',
   ],
   [
     'Models',
-    'Model inspection and quotes',
-    'See the final response schema, review related models and request an estimate. Focus the result pane for a larger preview.',
+    'Review models before spending',
+    'Filter the catalog by provider and task. Check what each model needs and request a cost estimate with your own provider key.',
     'models',
     'Browse the catalog',
   ],
   [
     'Models',
-    'Image and video comparisons',
-    'Compare up to four compatible endpoints and reopen a recent comparison from browser storage.',
+    'Compare image and video results',
+    'Try up to four models on one idea. Save the comparison in this browser to revisit it later.',
     'sandbox',
     'Compare models',
   ],
   [
     'Tools',
-    'Branching workflows',
-    'Run independent branches, send outputs to the editor and reuse unchanged steps.',
+    'Make several sizes in a single workflow',
+    'Use separate branches to crop a picture for different formats. When you change a crop, reuse the earlier steps.',
     'workflows',
-    'Open the graph',
+    'Open Workflows',
   ],
   [
     'Compute',
-    'Notebook preparation',
-    'Transfer a prompt and task from Sandbox to the Google GPU notebook.',
+    'Prepare a notebook for Google Colab',
+    'Carry a description and a task from Sandbox into a notebook. Run it in your own Google account and import the result.',
     'colab',
     'Prepare notebook',
   ],
   [
     'Compute',
-    'Offline discovery for MCP',
-    'Search the model snapshot from a trusted client with the bundled stdio server.',
+    'Search from your chat app',
+    'Connect a compatible assistant to OpenFal with MCP. Search the local catalog without an account.',
     'connectors',
-    'View connector guide',
+    'Connect an assistant',
   ],
 ]
-export function mountLibrary(root, route) {
-  const changes = route === 'release-notes',
-    entries = changes ? releases : tasks
-  let query = '',
-    scope = 'All'
-  const filters = ['All', ...new Set(entries.map((row) => row[0]))]
-  const draw = () => {
-    const matches = entries.filter(
-      (row) =>
-        (scope === 'All' || row[0] === scope) &&
-        row.slice(0, 3).join(' ').toLowerCase().includes(query.trim().toLowerCase()),
-    )
+const scopes = ['All', ...new Set(entries.map(([scope]) => scope))]
+
+export function mountLibrary(root) {
+  const initial = new URLSearchParams(location.hash.split('/')[1])
+  let query = initial.get('q') || ''
+  let scope = scopes.includes(initial.get('scope')) ? initial.get('scope') : 'All'
+
+  function update(text, category) {
+    query = text
+    scope = category
+    const params = new URLSearchParams()
+    if (scope !== 'All') params.set('scope', scope)
+    if (query) params.set('q', query)
+    history.replaceState(null, '', '#release-notes' + (params.size ? '/' + params : ''))
+    draw()
+  }
+
+  function draw() {
+    const words = query.toLowerCase().trim().split(/\s+/)
+    const matches = entries.filter(([category, title, body, , action]) => {
+      if (scope !== 'All' && scope !== category) return false
+      const text = [category, title, body, action].join(' ').toLowerCase()
+      return words.every((word) => text.includes(word))
+    })
     render(
       html`<section class="fp-block pg-library">
-        <span class="fp-label">${changes ? 'Release notes · 29 December 2026' : 'Learn · OpenFal'}</span>
-        <h1>${changes ? 'Changelog' : 'Start building'}</h1>
+        <span class="fp-label">OpenFal release notes · <time datetime="2026-12-29">29 December 2026</time></span>
+        <h1>Changelog</h1>
         <div class="pg-row">
           <input
             type="search"
-            placeholder="Search"
+            placeholder="Search updates"
             aria-label="Search articles"
-            .value=${query}
-            @input=${(e) => {
-              query = e.target.value
-              draw()
-            }}
+            .value=${live(query)}
+            @input=${(e) => update(e.target.value, scope)}
           />
-          ${filters.map(
-            (label) =>
-              html`<button
-                aria-pressed=${scope === label}
-                @click=${() => {
-                  scope = label
-                  draw()
-                }}
-              >
-                ${label}
-              </button>`,
-          )}
+          <div role="group" aria-label="Filter updates">
+            ${scopes.map((label) => html`<button
+              aria-pressed=${scope === label}
+              @click=${() => update(query, label)}
+            >${label}</button>`)}
+          </div>
         </div>
-        <p role="status">${matches.length} ${matches.length === 1 ? 'article' : 'articles'}</p>
-        ${matches.map(
-          ([kind, title, body, path, action]) =>
-            html` <article>
-              <span>${kind}</span>
-              <div>
-                <h3>${title}</h3>
-                <p>${body}</p>
-              </div>
-              <a class="fp-btn" href=${'#' + path}>${action} ↗</a>
-            </article>`,
-        )}
-        <a class="fp-btn" href=${changes ? '#catalog-guide' : '#release-notes'}
-          >${changes ? 'Learn' : 'Changelog'} →</a
-        >
+        <div class="release-total">
+          <p role="status">${matches.length
+            ? matches.length + (matches.length === 1 ? ' update' : ' updates')
+            : 'No updates match. Try a different term or clear the filters.'}</p>
+          ${scope !== 'All' || query
+            ? html`<button @click=${() => {
+                update('', 'All')
+                root.querySelector('input').focus()
+              }}>Clear filters</button>`
+            : nothing}
+        </div>
+        ${matches.map(([kind, title, body, path, action]) => html`
+          <article>
+            <span>${kind}</span>
+            <div>
+              <h3>${title}</h3>
+              <p>${body}</p>
+            </div>
+            <a class="fp-btn" href=${'#' + path}>${action} ↗</a>
+          </article>
+        `)}
       </section>`,
       root,
     )

@@ -113,10 +113,10 @@ test('Browser AI runs tiled ONNX upscaling with no provider, preserves alpha and
   await expect(page).toHaveURL(/#assets\//)
 })
 
-test('Learn and Changelog filter entries and deep link to a workflow', async ({ page }) => {
-  await page.goto('/#catalog-guide')
+test('Changelog filters entries and deep links to a workflow', async ({ page }) => {
+  await page.goto('/#release-notes')
   const guide = page.locator('.pg-library')
-  await guide.getByText('Browser', { exact: true }).first().click()
+  await guide.getByRole('button', { name: 'Tools', exact: true }).click()
   await guide.getByRole('searchbox').fill('sizes')
   await expect(guide.locator('article')).toHaveCount(1)
   await guide.getByText('Open Workflows ↗').click()
