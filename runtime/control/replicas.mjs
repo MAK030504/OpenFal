@@ -38,7 +38,7 @@ async function send({ port, token }, message, signal) {
   return response.json()
 }
 
-export function replicas({ workers, drained, wake, change, request = send }) {
+export function replicas({ workers, drained, wake, change, heartbeat, request = send }) {
   const controller = new AbortController()
   const slots = new Map(workers.map((peer) => {
     const queue = new PQueue({ concurrency: 1, autoStart: !drained.includes(peer.name) })
@@ -47,6 +47,7 @@ export function replicas({ workers, drained, wake, change, request = send }) {
   }))
   const status = (slot) => {
     if (slot.queue.isPaused) return slot.queue.pending ? 'draining' : 'drained'
+    if (slot.queue.pending && slot.state === 'offline') return 'stalled'
     if (slot.queue.pending) return slot.task
     return slot.state
   }
@@ -68,6 +69,7 @@ export function replicas({ workers, drained, wake, change, request = send }) {
         const check = health.parse(await call(slot, { action: 'workerCheck' }, 12000))
         slot.models = check.models
         setState(slot, check.busy ? 'busy' : 'ready')
+        if (!controller.signal.aborted) heartbeat?.(slot.peer.name)
       } catch {
         setState(slot, 'offline')
       } finally {
@@ -95,7 +97,7 @@ export function replicas({ workers, drained, wake, change, request = send }) {
     return slot.queue.add(async () => {
       try {
         const reply = await call(slot, {
-          action: 'workerRun', config: { ...config, workers: [] }, input, ticket,
+          action: 'workerRun', dispatchId: ticket ? undefined : id, config: { ...config, workers: [] }, input, ticket,
         }, 20 * 60 * 1000)
         if (typeof reply.image === 'string' && reply.image.length <= 48 * 1024 * 1024 &&
           /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(reply.image)) return reply.image
@@ -115,6 +117,11 @@ export function replicas({ workers, drained, wake, change, request = send }) {
   return {
     refresh,
     summary,
+    receipt(name, id) {
+      const slot = slots.get(name)
+      if (!slot) throw Error('Reconnect the original worker.')
+      return call(slot, { action: 'workerReceipt', id }, 30000)
+    },
     drain(name, value) {
       const slot = slots.get(name)
       if (!slot) throw Error('Unknown worker.')

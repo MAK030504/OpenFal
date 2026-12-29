@@ -6,6 +6,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { z } from 'zod'
+import { workerReceipts, recoveryChecks } from './worker-receipts.mjs'
 import { replicas, workerName } from './replicas.mjs'
 
 const slug = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/)
@@ -52,13 +53,16 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
     hooks.event(id, kind)
     if (id.length === 36) updates.emit('job:' + id)
   }
+  const receipts = workerReceipts(db)
   const pool = replicas({
+    heartbeat: worker => recovery.heartbeat(worker),
     workers,
     drained: all('SELECT name FROM drained_workers').map(r => r.name),
     wake: () => schedule(),
     change: (name, state) => event('worker/' + name, state),
     request: workerRequest,
   })
+  const recovery = recoveryChecks(db, pool, event)
   function schedule(delay = 0) {
     if (closed) return
     clearTimeout(wake)
@@ -167,7 +171,8 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
           config: JSON.parse(r.config),
         })),
         jobs: all(
-          'SELECT id,name,rev,submitted,started,finished,status,error,worker FROM jobs ORDER BY submitted DESC,rowid DESC LIMIT 200',
+          `SELECT j.id,name,rev,submitted,started,finished,status,error,worker,c.state AS recovery,c.checked
+           FROM jobs j LEFT JOIN recovery_checks c USING(id) ORDER BY submitted DESC,j.rowid DESC LIMIT 200`,
         ),
         events: all('SELECT * FROM events ORDER BY idx DESC LIMIT 100'),
         webhook: hooks.enabled,
@@ -260,6 +265,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
         !run("DELETE FROM jobs WHERE id=? AND status NOT IN ('queued','running')", z.uuid().parse(id)).changes
       )
         throw Error('Finish or cancel the request first.')
+      run('DELETE FROM recovery_checks WHERE id=?', id)
       return { id }
     },
     issue({ name, label }) {
@@ -286,7 +292,9 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       const models = await installed()
       return { models, busy: drained || active || !available() }
     },
-    async workerRun({ config: raw, input, ticket }) {
+    workerReceipt: ({ id }) => receipts.receipt(id),
+    checkReceipt: ({ id }) => recovery.check(id),
+    async workerRun({ config: raw, input, ticket, dispatchId }) {
       const c = config.parse(raw)
       if (c.workers.length) throw Error('Workers cannot forward another worker request.')
       if (drained || active || !available()) throw Error('Worker busy or drained.')
@@ -299,7 +307,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       active = true
       try {
         await check(c)
-        return { image: await execute(c.engine, releaseInput(c, body)) }
+        return { image: await receipts.render(dispatchId, () => execute(c.engine, releaseInput(c, body))) }
       } finally {
         active = false
         schedule()
@@ -345,6 +353,7 @@ export function platform({ file = ':memory:', execute, installed, verifySample, 
       closed = true
       trial?.controller.abort()
       clearTimeout(wake)
+      receipts.close()
       hooks.close()
       pool.close()
       db.close()
