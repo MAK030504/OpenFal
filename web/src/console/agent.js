@@ -15,6 +15,7 @@ const running = new Map()
 
 export async function agent(context) {
   const { paint, runner, handle, note, signal, samples } = context
+  if (context.id === 'hosted') return (await import('./agent-hosted.js')).hosted(context)
   let projects = (await list('projects')).map(projectFrom)
   let project = projects[0] || projectFrom()
   let chat = project.chats.find((c) => c.id === project.active)
@@ -35,6 +36,7 @@ export async function agent(context) {
   }
   const flush = () => { if (timer) persist().catch(storeError) }
   signal.addEventListener('abort', flush, { once: true })
+  document.querySelector('body > dialog')?.addEventListener('close', show, { signal })
   window.addEventListener('pagehide', flush, { signal })
   const act = (fn) => handle(async (event) => {
     if (waiting || running.has(project.id)) return
@@ -139,6 +141,7 @@ export async function agent(context) {
     const current = chat.plan
     paint(html`<div class="oc-agent">
       <div class="oc-title"><h1>Agent</h1>
+        <a href="#agent/hosted">Hosted chat · paid key</a>
         <select aria-label="Project" ?disabled=${busy} @change=${choose}>
           <option value="">New project</option>
           ${projects.map((p) => html`<option value=${p.id} ?selected=${p.id === project.id}>${p.name}</option>`)}

@@ -52,17 +52,23 @@ export async function hostedAgent(body, { agent, storage }) {
     fork: () => agent.conversations.fork(chat(), { createProject: true }, changed()),
     memory: () => agent.projects.memory.retrieve(project(), read),
     addMemory: () => agent.projects.memory.create(project(), { kind: 'preference', content: text(2000).parse(body.text) }, changed()),
+    updateMemory: () => agent.projects.memory.update(project(), resource(), { content: text(2000).parse(body.text) }, changed()),
+    pinMemory: () => agent.projects.memory.update(project(), resource(), { pinned: z.boolean().parse(body.pinned) }, changed()),
     removeMemory: () => agent.projects.memory.update(project(), resource(), { status: 'deleted' }, changed()),
     documents: () => agent.projects.documents.list(project(), read),
     document: () => agent.projects.documents.upload(project(), new File(
       [text(500000).parse(body.text)], text(100).regex(/^[^/\\]+\.(md|txt)$/i).parse(body.name),
       { type: 'text/plain' },
     ), changed()),
+    previewDocument: () => agent.projects.documents.preview(project(), resource(), read),
+    retryDocument: () => agent.projects.documents.retry(project(), resource(), changed()),
     removeDocument: () => agent.projects.documents.remove(project(), resource(), changed()),
     skills: () => agent.skills.list({}, read),
-    skill: () => agent.skills.create({
-      name: text(80).parse(body.name), description: text(500).parse(body.description), body: text(12000).parse(body.text),
-    }, changed()),
+    skill: () => {
+      const content = { name: text(80).parse(body.name), description: text(500).parse(body.description), body: text(12000).parse(body.text) }
+      return body.id ? agent.skills.save(resource(), content, changed()) : agent.skills.create(content, changed())
+    },
+    removeSkill: () => agent.skills.uninstall(resource(), changed()),
     queue: () => agent.queue.retrieve(chat(), read),
     edit: () => agent.queue.edit(chat(), resource(), text(6000).parse(body.text), changed()),
     remove: () => agent.queue.cancel(chat(), resource(), changed()),
