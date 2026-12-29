@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
@@ -20,6 +21,7 @@ export const inputSchema = z.toJSONSchema(params)
 export function platform({ file = ':memory:', execute, installed, notify, available = () => true }) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(file)
+  const updates = new EventEmitter()
   const keys = new Map()
   const all = (q, ...a) => db.prepare(q).all(...a)
   const one = (q, ...a) => db.prepare(q).get(...a)
@@ -45,6 +47,7 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
       at,
       notify ? 'sending' : 'local',
     )
+    if (id.length === 36) updates.emit('job:' + id)
     if (notify) deliver({ id, kind, at, idx })
   }
   async function deliver(entry) {
@@ -224,6 +227,10 @@ export function platform({ file = ':memory:', execute, installed, notify, availa
   }
   schedule()
   return {
+    watch(id, fn) {
+      updates.on('job:' + id, fn)
+      return () => updates.off('job:' + id, fn)
+    },
     position(id){
       return all("SELECT id FROM jobs WHERE status='queued' ORDER BY submitted,rowid").findIndex(row=>row.id===id)
     },

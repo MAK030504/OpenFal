@@ -1,3 +1,4 @@
+import { realtime, streamFrames } from './console/live.js'
 import { setupChooser } from './chooser'
 const sessionInfo =
   globalThis.location?.protocol === 'http:' && globalThis.location?.hostname === '127.0.0.1'
@@ -154,6 +155,8 @@ export function setupRunner(onStatus) {
     estimate: (body) => request(token, '/estimate', body),
     assetLinks: (body) => request(token, '/asset-links', body),
     workflows: (path, body, signal) => request(token, '/workflows' + path, body, signal),
+    realtime: (...args) => realtime(origin, token, ...args),
+    streamFrames: (options) => streamFrames(origin, token, options),
     control: (body) => request(token, '/control', body),
     refresh,
     inference: (body) => request(token, '/inference', body),

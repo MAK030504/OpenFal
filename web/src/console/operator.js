@@ -1,3 +1,4 @@
+import { livePanel } from './live.js'
 import { html } from 'lit-html'
 import { when, saveAsset } from './store'
 import { tile } from './activity'
@@ -317,6 +318,7 @@ export async function operator(ctx) {
           </div>`,
       )}`
   }
+  const live = view === 'local' && livePanel(ctx, show, refresh)
   function show() {
     if (signal.aborted) return
     const queue = html`<div class="oc-title">
@@ -438,7 +440,7 @@ ${result.error || ''}</pre>
                 view === 'deployments'
                   ? deployments()
                   : view === 'local'
-                    ? queue
+                    ? html`${live(data.apps)}${queue}`
                     : html`<div class="oc-panel">
                           <h2>Local inference service</h2>
                           <p>

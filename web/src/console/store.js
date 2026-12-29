@@ -156,6 +156,8 @@ export function createRecorder(client, landscape) {
     estimate: client.estimate,
     assetLinks: client.assetLinks,
     workflows: client.workflows,
+    realtime: client.realtime,
+    streamFrames: client.streamFrames,
     control: client.control,
     refresh: client.refresh,
     open: client.open,

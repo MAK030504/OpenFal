@@ -8,7 +8,8 @@ export function localClient(token = process.env.STUDIO_TOKEN, port = 8789) {
     credentials: 'local-only',
     fetch: async (url, init) => {
       const remote = new URL(url)
-      if (remote.origin !== 'https://queue.fal.run' || !remote.pathname.startsWith('/local/'))
+      const streaming = remote.origin === 'https://fal.run' && remote.pathname.endsWith('/stream')
+      if ((!streaming && remote.origin !== 'https://queue.fal.run') || !remote.pathname.startsWith('/local/'))
         throw Error('Use a local/<deployment> queue endpoint.')
       const headers = new Headers(init?.headers)
       headers.set('authorization', 'Bearer ' + token)

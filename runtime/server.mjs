@@ -1,3 +1,4 @@
+import { attachRealtime } from './control/streams.mjs'
 import { localClient } from './local-client.mjs'
 import { assetLinks } from './control/asset-links.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
@@ -115,6 +116,11 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
     },
   })
+  const trusted = ({ headers: { host, origin }, socket: { localPort } }) =>
+    ['127.0.0.1:' + localPort, 'localhost:' + localPort].includes(host) &&
+    (!origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
+      origin === 'https://imagine-art.github.io' ||
+      (origin !== 'null' && origin === env.STUDIO_ORIGIN))
   const server = createServer(async (req, res) => {
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -122,14 +128,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
     const origin = req.headers.origin
     const port = req.socket.localPort
-    if (!['127.0.0.1:' + port, 'localhost:' + port].includes(req.headers.host))
-      return reply(403, { error: 'Use the loopback address.' })
+    if (!trusted(req)) return reply(403, { error: 'Use a trusted studio and the loopback address.' })
     if (origin) {
-      const allowed =
-        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) ||
-        origin === 'https://imagine-art.github.io' ||
-        (origin !== 'null' && origin === env.STUDIO_ORIGIN)
-      if (!allowed) return reply(403, { error: 'Unrecognized studio origin.' })
       res.setHeader('Access-Control-Allow-Origin', origin)
       res.setHeader('Vary', 'Origin')
       res.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
@@ -317,6 +317,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       return reply(400, { error: e.message || 'Request failed.' })
     }
   })
+  attachRealtime(server, control, token, trusted)
   server.once('close', () => {
     templates.close()
     sharedImages.close()
