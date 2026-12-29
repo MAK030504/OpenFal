@@ -42,7 +42,7 @@ export async function settings(root, { items, schema, mode, values, apply }) {
     items.map(async (item) => {
       const local = item.provider === 'comfyui' && mode === 'image-to-image'
       try {
-        const config =
+        const config = item.provider === 'imagineart' ? item.schema :
           item.provider === 'fal'
             ? (await schema.load(item.id)).input
             : mode === photoTask

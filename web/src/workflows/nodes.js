@@ -64,6 +64,16 @@ export function createNodes({ runner, modules, overrides = {} }) {
     const url = await engine.execute(args, (patch) => progress(patch.requestId || patch.state), stopped, context)
     return readRemote(url)
   })
+  const imagine = moduleFor(async ({ node, input, frames, signal, progress, approval, ...context }) => {
+    const { executeOfficial, prepareOfficial } = await import('../models/imagineart.js')
+    if (!approval || approval.model !== node.model || approval.item.category !== kinds[node.type].category)
+      throw Error('Review the ImagineArt model and price before running this step.')
+    const prepared = prepareOfficial(approval.item, { prompt: input, images: frames, ratio: node.ratio })
+    const job = await jobTracker('imagineart', node.model, prepared.input, context)
+    return executeOfficial(runner, prepared, {
+      job, signal, approval, onProgress: progress, videoBlob: kinds[node.type].out === 'video',
+    })
+  })
   const transform = moduleFor(async ({ node, input, stopped, progress }) => {
     const edit = await import('../tools/image.js')
     const [x, y] = node.model.split(':').map(Number)
@@ -146,7 +156,10 @@ export function createNodes({ runner, modules, overrides = {} }) {
     comfyui: image,
     fal: image,
     replicate: image,
-    imagineart: image,
+    imagineart: imagine,
+    imagineEdit: imagine,
+    imagineVideo: imagine,
+    imagineAnimate: imagine,
     deployment: image,
     pair: moduleFor(({ input, frames }) => pairPictures(input, frames[0])),
     asset: moduleFor(async ({ node }) => {

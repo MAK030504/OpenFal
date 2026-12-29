@@ -37,6 +37,8 @@ const items = [
     'Redraw a scene with a second description on your computer.',
   ],
   ['comfyui', 'First picture', 'Image', 'figurine', 'Start with a prompt and the recommended local model.'],
+  ['imagineRemix', 'Lantern reflections', 'Image', 'after-hours', 'Choose an ImagineArt model to add reflected lights to a landscape.'],
+  ['imagineMovie', 'Drift across a lake', 'Video', 'animate', 'Choose an ImagineArt video model to animate a scene.'],
   [
     'remix',
     'Morning to evening',
@@ -61,6 +63,8 @@ const engines = {
   ltx: 'LTX 2.5',
   comfyui: 'Local images',
   localEdit: 'Local images',
+  imagineEdit: 'ImagineArt edit',
+  imagineAnimate: 'ImagineArt video',
   falAnimate: 'fal video',
   falEdit: 'fal image edit',
   clip: 'Browser encoder',

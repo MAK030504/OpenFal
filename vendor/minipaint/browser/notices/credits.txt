@@ -1,0 +1,30 @@
+The editor is based on miniPaint by ViliusL and contributors.
+https://github.com/viliusle/miniPaint/tree/e5aa8781fd2f9cb043ab9541ca60b6dfdea48eab
+See ../LICENSE for the MIT license.
+
+miniPaint's ImageFilters.js includes the Stack Blur algorithm by Mario
+Klingemann and an algorithm based on BoxBlurFilter.java by Huxtable.com.
+Copyright 2005 Huxtable.com. All rights reserved.
+http://www.jhlabs.com/ip/blurring.html
+See ImageFilters.js-LICENSE and StackBlur-LICENSE.
+
+The glfx.js vignette was modified in miniPaint to take a canvas position.
+The GIF worker includes miniPaint changes to dithering, transparency and
+palette sampling. See gif.js-credits.txt and the worker header.
+
+Additional credits from the editor source
+
+Color conversions by Michael Jackson
+https://gist.github.com/mjackson/5311256
+
+Throttling
+https://stackoverflow.com/questions/27078285/simple-throttle-in-js
+
+Bounded pan and zoom
+https://stackoverflow.com/questions/44009094/how-to-bound-image-pan-when-zooming-html-canvas/44015705#44015705
+
+French translation by Toad06
+
+Toastify by Varun A P provides notifications. Its MIT license accompanies
+the scripts in ../toastify/. The editor uses a local copy of Inter from
+@fontsource-variable/inter 6.0.1. See inter-6.0.1-LICENSE.

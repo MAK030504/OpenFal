@@ -1,6 +1,6 @@
 // Only the explicitly chosen desktop launcher loads the terminal prompt.
 // Keep values in the API instance. Never pass them to the browser or a child process.
-const providers = { fal: 'fal', replicate: 'Replicate', imagineart: 'ImagineArt' }
+const providers = { imagineart: 'ImagineArt', fal: 'fal', replicate: 'Replicate' }
 function valid(value) {
   return typeof value === 'string' && /^[\x21-\x7e]{1,4096}$/.test(value.trim()) && !/[\r\n]/.test(value)
 }
@@ -11,6 +11,7 @@ export async function chooseProvider({ select, password, isCancel }) {
   })
   if (isCancel(provider)) return
   if (!Object.hasOwn(providers, provider)) throw Error('Choose one of the listed providers.')
+  if (provider === 'imagineart') console.log('Get your API key at https://platform.imagine.art/')
   const value = await password({
     message:
       'Paste your ' + providers[provider] + ' API key and press Enter. It lasts until you close this window.',

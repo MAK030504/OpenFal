@@ -1,6 +1,7 @@
 import { html, render, nothing } from 'lit-html'
 import { db, exportJSON, saveAsset } from '../console/store.js'
 import { workflowContract, bindRelease, releaseDefaults } from './release.js'
+import { kinds } from './graph.js'
 import './versions.css'
 
 function localSave(name, contract) {
@@ -84,6 +85,8 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
     if (!/^[a-z][a-z0-9-]{0,47}$/.test(name))
       throw Error('Use a short name starting with a letter. Use lowercase letters, numbers or dashes.')
     const graph = snapshot()
+    if (graph.nodes.some(node => kinds[node.type].provider === 'imagineart' && !node.model))
+      throw Error('Select a model on each ImagineArt step before publishing.')
     const release = workflowContract(graph, registry)
     results = null
     current = remote
@@ -96,6 +99,15 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
     const release = current
     const tick = generation
     if (remote) {
+      const steps = release.approvals.filter(item => item.provider === 'imagineart')
+      const nodes = steps.map(item => release.graph.nodes.find(node => node.id === item.step))
+      const review = steps.length ? await (await import('./imagineart.js')).review(runner, nodes) : undefined
+      if (tick !== generation || !dialog.open) return
+      const approve = release.approvals.map(item => {
+        if (item.provider !== 'imagineart') return item
+        const { model, credits, usd } = review.approvals.get(item.step)
+        return { ...item, model, credits, usd }
+      })
       if (
         release.approvals.length &&
         !confirm(
@@ -103,7 +115,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
             release.approvals.map((p) => p.endpoint).join(', ') +
             '? This starts ' +
             release.approvals.length +
-            ' paid requests.',
+            ' paid requests.' + (review?.summary || ''),
         )
       )
         return
@@ -113,7 +125,7 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
       draw()
       let response
       try {
-        response = await runner.workflows(path(release), { input, approve: release.approvals }, job.signal)
+        response = await runner.workflows(path(release), { input, approve }, job.signal)
       } catch (error) {
         if (job.signal.aborted)
           throw Error(
@@ -222,8 +234,13 @@ export function versions(root, { snapshot, runner, registry, load, start }) {
                                   ></textarea>
                                 </label>`,
                             )}
-                            ${current.approvals.length ? html`<p>Paid steps · ${current.approvals.map((p) => p.endpoint).join(', ')}</p>` : nothing}
-                            <button class="primary">Run this version</button>
+                            ${current.approvals.length ? html`<p>Paid steps · ${current.approvals.map((p) => p.endpoint).join(', ')}
+                              · <a href="#rates" @click=${close}>Compare rates</a></p>` : nothing}
+                            ${current.approvals.some(item => item.provider === 'imagineart')
+                              ? runner.localApp
+                                ? html`<button class="primary">Review price and run</button>`
+                                : html`<a href="https://github.com/imagine-art/OpenFal/releases/latest">Open the app to use your key</a>`
+                              : html`<button class="primary">Run this version</button>`}
                             <button
                               type="button"
                               @click=${() => {

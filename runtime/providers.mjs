@@ -5,9 +5,9 @@ export { graph } from './adapters/comfyui.mjs';
 
 // The runner owns credential selection and the allowed API origin for each key.
 const hosted = {
+  imagineart: { key: 'IMAGINEART_API_KEY', origin: 'https://api.imagine.art', scheme: 'Bearer' },
   fal: { key: 'FAL_KEY', origin: 'https://fal.run', scheme: 'Key' },
-  replicate: { key: 'REPLICATE_API_TOKEN', origin: 'https://api.replicate.com', scheme: 'Bearer' },
-  imagineart: { key: 'IMAGINEART_API_KEY', origin: 'https://api.imagine.art', scheme: 'Bearer' }
+  replicate: { key: 'REPLICATE_API_TOKEN', origin: 'https://api.replicate.com', scheme: 'Bearer' }
 };
 export const keys = Object.freeze(Object.fromEntries(Object.entries(hosted).map(([id, value]) => [id, value.key])));
 

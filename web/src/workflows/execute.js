@@ -31,7 +31,7 @@ export async function execute(
   steps,
   cache,
   modules,
-  { report = () => {}, stopped = () => false, signal, requests = new Map(), checkpoint = () => {} } = {},
+  { report = () => {}, stopped = () => false, signal, requests = new Map(), approvals = new Map(), checkpoint = () => {} } = {},
 ) {
   const keep = new Set(steps.filter((s) => s.reuse).map((s) => s.node.id))
   for (const id of cache.keys()) if (!keep.has(id)) cache.delete(id)
@@ -59,6 +59,7 @@ export async function execute(
           frames: frames.map((id) => cache.get(id)?.value),
           stopped,
           signal,
+          approval: approvals.get(node.id),
           request: requests.get(node.id),
           track: async (request) => {
             if (request) requests.set(node.id, request)

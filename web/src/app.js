@@ -7,6 +7,7 @@ import { mountPlayground } from './playground/index.js'
 import { mountHistory } from './history/index.js'
 import { displayName, readyName } from './model-choice'
 import { mountSandbox } from './sandbox/index.js'
+import { handOff, take } from './media/bridge.js'
 import { publicRouter } from './public-router.js'
 import { createConsole } from './console/index.js'
 import { createRecorder } from './console/store.js'
@@ -97,9 +98,9 @@ const models = {
     'Local GPU',
     'Use a model on your computer to turn words or a picture into a new image.',
   ],
+  imagineart: ['ImagineArt', 'Official · Cloud', 'Make and edit images, animate a portrait, or upscale a video. Review the price before you run.'],
   fal: ['fal.ai', 'Your provider key', 'Use FLUX.1 Schnell on fal.ai with your key.'],
   replicate: ['Replicate', 'Your provider key', 'Use FLUX.1 Schnell on Replicate with your key.'],
-  imagineart: ['ImagineArt', 'Your provider key', 'Use ImagineArt 1.5 with your key.'],
 }
 const artwork = Object.fromEntries(
   Object.keys(models).map((id, i) => [
@@ -116,7 +117,7 @@ let provider = 'browser',
   example = 0,
   history = [],
   busy = false
-let workspace, sandbox
+let workspace, sandbox, imaginePanel
 const rawRunner = setupRunner((status) => {
   const select = $('#checkpoint')
   const previous = select.value
@@ -131,6 +132,7 @@ const rawRunner = setupRunner((status) => {
   update()
   catalog()
   sandbox?.refresh()
+  imaginePanel?.refresh()
   reconnectQueue()
   if (workspace && document.body.classList.contains('operator')) {
     if (['#agent', '#training', '#assets', '#editor'].includes(location.hash.split('/')[0])) {
@@ -333,6 +335,7 @@ function setReference(image) {
 }
 function restore(item) {
   const p = item.body
+  if (p.provider === 'imagineart') return openImagine(p)
   location.hash = 'playground/' + p.provider
   select(p.provider)
   $('#prompt').value = p.prompt
@@ -383,7 +386,7 @@ function catalog() {
         name,
         description,
         () => {
-          location.hash = 'playground/' + id
+          location.hash = id === 'imagineart' ? 'imagineart' : 'playground/' + id
         },
         cover,
       ),
@@ -407,11 +410,40 @@ function historyList() {
 const savedRuns = mountHistory($('#history'), { models, restore })
 const showPublic = publicRouter({}, runner)
 let lastRoute, colabView
+function openImagine(body) {
+  const model = body.model?.replace(/^imagineart\//, '') || (body.image ? 'edit' : 'image')
+  handOff('imagineart/' + encodeURIComponent(model), body)
+}
+async function showImagine(fragment) {
+  const host = $('#imagineart')
+  const [choice, query] = fragment.split('?')
+  const draft = take(fragment) || {}
+  const id = new URLSearchParams(query).get('id')
+  if (id) draft.id = id
+  try {
+    if (!imaginePanel) {
+      host.textContent = 'Opening ImagineArt…'
+      const { mountImagineArt } = await import('./imagineart/index.js')
+      if (location.hash.slice(1) !== fragment) return
+      host.replaceChildren()
+      imaginePanel ??= mountImagineArt(host, { runner, downloadUrl: $('#providerApp').href })
+    }
+    await imaginePanel.select(decodeURIComponent(choice.split('/')[1] || 'image'), draft)
+  } catch (err) {
+    if (location.hash.slice(1) !== fragment) return
+    if (!imaginePanel) host.replaceChildren()
+    const warning = document.createElement('p')
+    warning.setAttribute('role', 'alert')
+    warning.textContent = 'Could not open this model. ' + err.message + ' Check your connection and reload.'
+    host.prepend(warning)
+  }
+}
 function navigate() {
+  if (location.hash === '#playground/imagineart') window.history.replaceState(null, '', '#imagineart')
   const [route, id, tab] = location.hash.slice(1).split('/')
   // Send old bookmarks straight to the corresponding interactive tool.
   const shortcuts = new Map([
-    ['rates', 'spending'], ['pricing', 'estimate'], ['infrastructure', 'serverless'],
+    ['pricing', 'estimate'], ['infrastructure', 'serverless'],
     ['enterprise-hub', 'dashboard'], ['catalog-guide', 'release-notes'],
   ])
   if (shortcuts.has(route)) {
@@ -426,6 +458,7 @@ function navigate() {
   lastRoute = route
   const view = [
     'explore',
+    'imagineart',
     'models',
     'colab',
     'history',
@@ -456,6 +489,10 @@ function navigate() {
   }
   document.title = view.charAt(0).toUpperCase() + view.slice(1) + ' · OpenFal'
   if (view === 'workflows' && id) openWorkflow(id)
+  if (view === 'imagineart') {
+    document.title = 'ImagineArt · OpenFal'
+    showImagine(location.hash.slice(1))
+  }
   if (view === 'explore') browseCollections()
   if (view === 'models') directoryView(id)
   if (view === 'detail') detail(id, tab)
@@ -705,6 +742,7 @@ workspace = createConsole({
   runner,
   samples,
   prefill(body) {
+    if (body.provider === 'imagineart') return openImagine(body)
     select(body.provider)
     $('#prompt').value = body.prompt || ''
     $('#seed').value = body.seed ?? 42

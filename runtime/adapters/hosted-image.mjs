@@ -3,7 +3,8 @@ import { readImage } from '../transport.mjs'
 import { prepareFiles } from '../control/attachments.mjs'
 import { createQueue } from './fal-queue.mjs'
 
-import { models, checkRoute, replicateClient, imagineClient } from './image-routes.mjs'
+import { models, checkRoute, replicateClient } from './image-routes.mjs'
+import { imagineClient, uploadImagineFile } from './imagineart-api.mjs'
 
 const secret = { fal: 'FAL_KEY', replicate: 'REPLICATE_API_TOKEN', imagineart: 'IMAGINEART_API_KEY' }
 const requestId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/)
@@ -96,8 +97,7 @@ async function imagineart(key, action, model, prompt, file, id) {
   if (action === 'submit') {
     const input = { prompt }
     if (file) {
-      const upload = await client.files.upload(file)
-      if (upload.status !== 'finished' || !upload.url) throw Error()
+      const upload = await uploadImagineFile(client, file, file.type)
       input.image_urls = [upload.url]
     }
     const job = await client.image.generate({ model, input }, { wait: false })

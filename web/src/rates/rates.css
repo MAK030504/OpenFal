@@ -1,0 +1,58 @@
+#rates {
+  --accent: #6235dc;
+  max-width: 1100px;
+  margin: clamp(18px,5vw,66px) auto;
+  font-variant-numeric: tabular-nums;
+}
+#rates :is(.rt-intro,.rt-title,.rt-company) { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+#rates h1 { font-size:clamp(36px,5vw,62px); margin:0 0 6px; letter-spacing:-.055em; line-height:1.08 }
+#rates h2 { font-size:20px; margin:32px 0 12px; font-weight:600; letter-spacing:-.035em }
+#rates h3 { margin:2px 0; font-size:21px; line-height:1.24; letter-spacing:-.03em }
+#rates .rt-intro p { font-size:16px; color:var(--muted) }
+#rates .rt-intro .rt-date { font-size:13px; margin-top:8px }
+#rates .rt-date button { padding:3px 10px; margin-left:8px }
+#rates .rt-open { border-radius:7px; padding:9px 16px; font-weight:600; background:var(--ink); color:white; text-decoration:none }
+#rates .rt-title .rt-open { font-size:13px; color:var(--accent); background:#f0ebff }
+#rates .rt-open:hover, #rates .rt-open:focus-visible { background:var(--accent); color:white }
+#rates .rt-controls, #rates .rt-calculator {
+  display:grid; grid-template-columns:1.5fr repeat(3,1fr); gap:14px; margin:26px 0 14px;
+}
+#rates label { display:grid; min-width:0; gap:6px; font-size:13px; font-weight:550 }
+#rates :is(select,input) { min-width:0; width:100%; padding:10px; font-size:14px; font-weight:450; background:white; border:1px solid #d7d5df }
+#rates .rt-calculator { background:#eee9ff; border-radius:12px; margin-top:0; padding:18px; grid-template-columns:1fr 1fr 1.35fr 2fr; align-items:end }
+#rates .rt-calculator p { align-self:center }
+#rates small { display:block; font-size:12px; color:#57525f; line-height:1.45 }
+#rates .rt-help, #rates .rt-sources { color:var(--muted); font-size:13px }
+#rates .rt-card { border:1px solid var(--line); border-radius:12px; margin:0 0 16px; overflow:hidden }
+#rates .rt-title { padding:18px 22px; background:var(--wash) }
+#rates .rt-title span { font-weight:500; color:var(--muted); font-size:12px }
+#rates .rt-grid {
+  display:grid; grid-template-columns:1fr 1fr 1.25fr 1fr; padding:8px 22px;
+  gap:8px 14px; align-items:baseline; overflow-wrap:anywhere;
+}
+#rates .rt-grid > :last-child { text-align:right }
+#rates .rt-head { font-weight:550; font-size:12px; color:var(--muted); background:var(--wash); padding-top:0 }
+#rates .rt-vendor { border-top:1px solid #e7e6ec; padding:5px 0 }
+#rates .rt-company { font-weight:600; justify-content:flex-start; gap:6px }
+#rates .rt-company a { text-decoration:none }
+#rates .rt-company a:hover, #rates .rt-tier:hover { text-decoration:underline }
+#rates .rt-tier { color:var(--accent); font-size:14px; white-space:normal; text-align:left; border:none; background:transparent; padding:0 }
+#rates .rt-badge { display:inline-block; background:#ece5ff; color:#5328b2; font-size:11px; padding:2px 7px; border-radius:5px; font-weight:650 }
+#rates .rt-low { background:#e3f6d3; color:#285217 }
+#rates .rt-mobile { display:none }
+#rates .rt-local { display:block; background:#f1f8eb; color:#264c19; padding:12px 22px; font-weight:550 }
+#rates .rt-sources { border-top:1px solid var(--line); margin-top:28px; padding-bottom:20px }
+#rates .rt-sources p { margin:10px 0 }
+#rates .rt-sources a { display:inline-block; margin:2px 12px 2px 0; color:var(--accent); overflow-wrap:anywhere; max-width:100% }
+@media (max-width:790px) {
+  #rates .rt-controls, #rates .rt-calculator { grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:10px }
+  #rates .rt-controls { padding:0 }
+  #rates .rt-grid { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); padding:8px 14px }
+  #rates .rt-grid > :last-child { grid-column:1/-1; text-align:left; font-size:13px }
+  #rates .rt-company { grid-column:1/-1 }
+  #rates .rt-company:empty, #rates .rt-head { display:none }
+  #rates .rt-mobile { display:inline; color:var(--muted); font-weight:450 }
+  #rates .rt-title { padding:14px }
+  #rates .rt-badge { margin-left:0 }
+  #rates .rt-intro .rt-date { font-size:12px }
+}

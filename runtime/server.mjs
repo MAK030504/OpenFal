@@ -45,6 +45,8 @@ async function body(req) {
 }
 
 export function runner(token, { modules, env = process.env, ...overrides } = {}) {
+  if (!env.IMAGINEART_API_KEY && env.IMAGINE_API_KEY)
+    env = { ...env, IMAGINEART_API_KEY: env.IMAGINE_API_KEY }
   const selected = selectModules(modules)
   const gpu = lambdaCloud(env, overrides.lambda)
   const videos = new Set()
@@ -56,6 +58,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     hardware,
     checkpointDir,
     ...createProviders(selected, env),
+    imagineWorkflow: async context => {
+      const { workflowImage } = await import('./adapters/imagineart-api.mjs')
+      return workflowImage(env.IMAGINEART_API_KEY, context)
+    },
     inference: (input, signal) => inference(input, undefined, selected['fal-queue'], env, signal),
     install: (model, directory, report, signal) => install(model, directory, report, selected.huggingface.download, signal),
     ...overrides,
@@ -79,6 +85,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       result.imageCatalog = 1
       result.imageConnection = imageConnection
     }
+    if (providers.includes('imagineart')) result.imagineart = 1
     if (providers.includes(deps.preferredProvider)) result.preferredProvider = deps.preferredProvider
     if (gpu.configured) result.lambda = { writable: gpu.writable }
     if (deps.desktop) {
@@ -132,7 +139,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       origin === 'https://imagine-art.github.io' ||
       (origin !== 'null' && origin === env.STUDIO_ORIGIN))
   const server = createServer(async (req, res) => {
-    // Abort only this request's local image job when its browser stops listening.
+    // Abort only this request's work when its browser stops listening.
     const imageSignal = () => {
       const controller = new AbortController()
       if (res.destroyed) controller.abort()
@@ -166,6 +173,12 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       return await sdk.handle({ secret, method: req.method, url: req.url, port, read: () => body(req), reply, res })
     if (!owner && !(req.url === '/control' && control.hasKey(secret)))
       return reply(401, { error: 'Enter the pairing token printed by the local runner.' })
+    // Public Pages can read prices, but only the paired local app can use the key.
+    const localApp = !origin || (deps.desktop?.origin
+      ? origin === deps.desktop.origin()
+      : /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
+    const openApp = () => reply(403, { error: 'Open the local app to use your ImagineArt key.', notSubmitted: true })
+    const reviewPrice = () => reply(409, { error: 'Choose an ImagineArt model and confirm its current price in the app.', notSubmitted: true })
     try {
       if (owner && req.method === 'POST' && req.url === '/sdk/grants')
         return reply(200, sdk.manage(await body(req), port))
@@ -196,6 +209,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         if (req.method === 'GET') return reply(200, workflows.get(key))
         if (req.method === 'POST') {
           const payload = await body(req)
+          if (!localApp && workflows.get(key).approvals.some(step => step.provider === 'imagineart')) return openApp()
           if (busy || control.active || state.installing)
             return reply(409, { error: 'Wait for the current job to finish.' })
           const controller = new AbortController()
@@ -222,8 +236,19 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         return reply(200, await control.call(await body(req), owner ? undefined : secret))
       if (owner && req.method === 'POST' && req.url === '/gpu')
         return reply(200, await gpu.call(await body(req)))
-      if (owner && req.url === '/hosted-image' && req.method === 'POST')
-        return reply(200, await hostedImage(await body(req), env))
+      if (owner && req.method === 'POST' && ['/imagineart', '/imagineart/upload', '/imagineart/result'].includes(req.url)) {
+        if (!localApp) return openApp()
+        const { serveImagineArt } = await import('./adapters/imagineart-api.mjs')
+        return await serveImagineArt({
+          key: env.IMAGINEART_API_KEY, req, res, signal: imageSignal(), read: () => body(req), reply,
+        })
+      }
+      if (owner && req.url === '/hosted-image' && req.method === 'POST') {
+        const input = await body(req)
+        if (!localApp && input.provider === 'imagineart') return openApp()
+        if (input.provider === 'imagineart' && input.action === 'submit') return reviewPrice()
+        return reply(200, await hostedImage(input, env))
+      }
       if (req.url === '/start-comfy' && req.method === 'POST')
         return await startDesktop(deps.desktop, origin, await body(req), status, reply)
       if (req.url === '/status' && req.method === 'GET') return reply(200, (await status()).result)
@@ -244,6 +269,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       )
         return reply(404, { error: 'Unknown route.' })
       const input = await body(req)
+      if (req.url === '/generate' && input.provider === 'imagineart') return localApp ? reviewPrice() : openApp()
       if (req.url === '/local-video' && input.model === 'wan-t2v') {
         const locked = () => busy || state.installing || control.active
         const submit = input.action === 'submit'

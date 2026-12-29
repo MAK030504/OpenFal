@@ -30,13 +30,13 @@ page.innerHTML=`
     <button class="fal-menu" aria-expanded="false" aria-controls="fal-links" aria-label="Toggle navigation">■</button>
     <div id="fal-links">
       <button class="fal-choose" type="button" aria-haspopup="dialog">Choose model</button>
-      <details><summary>Products</summary><div><a href="#explore">Model APIs</a><a href="#serverless">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
-      <a href="${docs}">Docs</a><a href="#tools">Tools</a><a href="#workflows">Workflows</a>
+      <details><summary>Products</summary><div><a href="#imagineart">ImagineArt</a><a href="#explore">Model APIs</a><a href="#serverless">Serverless</a><a href="#compute">Compute</a><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#workflows">Workflows</a><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a><a href="#worlds">Worlds</a><a href="#training">Training</a></div></details>
+      <a href="#rates">Rates</a><a href="${docs}">Docs</a><a href="#tools">Tools</a><a href="#workflows">Workflows</a>
       <details><summary>Resources</summary><div><a href="#connectors">MCP</a><a href="#playground">Playground</a><a href="#history">History</a><a href="#estimate">Estimate costs</a><a href="#keys">API keys</a><a href="#assets">Assets</a><a href="#templates">Workflow templates</a><a href="#release-notes">Changelog</a><a href="${repo}">GitHub</a><a href="${repo}/issues">Support</a></div></details>
     </div>
     <div class="fal-actions"><button type="button">Choose model</button><a href="#dashboard">Open console</a></div>
   </div>
-  <section class="fal-band"><div>${[0,1].map(i=>['OpenFal','ComfyUI','fal','Replicate','ImagineArt','Hugging Face','ONNX Runtime','MediaPipe'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
+  <section class="fal-band"><div>${[0,1].map(i=>['OpenFal','ComfyUI','ImagineArt','fal','Replicate','Hugging Face','ONNX Runtime','MediaPipe'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
     <p>Start in your browser, use your computer or connect a service you already pay for.</p></section>
   <section class="fal-inset fal-products">
     <h2>Where should <br>your model run?</h2>

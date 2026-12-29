@@ -12,7 +12,10 @@ const name = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/)
 const version = z.number().int().min(1).max(2147483647)
 const address = z.object({ name, revision: version }).strict()
 const approvals = z
-  .array(z.object({ step: z.number().int(), provider: z.string(), endpoint: z.string() }).strict())
+  .array(z.strictObject({
+    step: z.number().int(), provider: z.string(), endpoint: z.string(),
+    model: z.string().optional(), credits: z.number().nonnegative().optional(), usd: z.number().nonnegative().optional(),
+  }))
   .max(32)
 const invocation = z
   .object({ input: z.record(z.string(), z.string()), approve: approvals.default([]) })
@@ -111,7 +114,7 @@ export function serverNodes(deps, modules) {
     fal,
     falEdit: fal,
     replicate: hosted('replicate'),
-    imagineart: hosted('imagineart'),
+    imagineart: step(context => deps.imagineWorkflow(context), modules.imagineart.version),
     localEdit: local,
     comfyui: local,
     filter: surface,
@@ -163,8 +166,15 @@ export function workflowService(file, registry, configured) {
       const release = get(key)
       const { input, approve } = invocation.parse(data)
       const graph = bindRelease(release, registry, input)
-      if (JSON.stringify(approve) !== JSON.stringify(release.approvals))
+      const steps = approve.map(({ step, provider, endpoint }) => ({ step, provider, endpoint }))
+      if (JSON.stringify(steps) !== JSON.stringify(release.approvals))
         throw Error('Review and approve each paid step in this version before running.')
+      for (const item of approve) {
+        const node = graph.nodes.find(n => n.id === item.step)
+        if (item.provider === 'imagineart' && node?.model &&
+          (item.model !== node.model || item.credits == null || item.usd == null))
+          throw Error('Review the current ImagineArt model and price for every paid step.')
+      }
       if (approve.some((p) => !configured().includes(p.provider)))
         throw Error('Configure each approved service before starting.')
       const events = []
@@ -172,6 +182,7 @@ export function workflowService(file, registry, configured) {
       const cache = new Map()
       const result = await execute(schedule(graph, cache), cache, registry, {
         signal,
+        approvals: new Map(approve.map(item => [item.step, item])),
         stopped: () => signal.aborted,
         report: (node, state) => {
           if (state === 'Done' && node.type !== 'output') {

@@ -171,9 +171,30 @@ Once ComfyUI reports the recommended file, the playground selects it. Restart Co
 
 Open **Products → Google Colab** or follow the link from Sandbox. Keep **Z-Image Turbo** for a first picture or select another model. Review the size and memory estimate, then download the notebook with your prompt. Alternatively, use the [blank notebook](runtime/Studio-Colab.ipynb). Upload it to [Google Colab](https://colab.research.google.com/), review the terms, run the cells and download the result. Import pictures into Assets or [save a video in your browser](docs/colab/README.md). You can reopen clips, download the original MP4 or save a frame for editing. GPU availability varies. See the [notebook guide](runtime/README.md#google-gpu).
 
+## Models and rates
+
+ImagineArt makes OpenFal. [Compare models and calculate a batch](https://imagine-art.github.io/OpenFal/#rates) or [choose an ImagineArt model](https://imagine-art.github.io/OpenFal/#imagineart). The app reads the [model catalogue](https://api.imagine.art/v1/models), [credit formulas](https://api.imagine.art/v1/cost) and [dollar conversion](https://api.imagine.art/v1/cost/rate) without a key. Other providers’ quotes come from the linked [public tables](https://platform.imagine.art/pricing). A weekly update proposes changes for review.
+
+<!-- openfal-rates -->
+Ten lowest ImagineArt rates for one 1K image on 2026-12-29, in US dollars. A dash means no matching public quote was found.
+
+| Model | ImagineArt · Official | Other providers at 1K |
+| --- | ---: | --- |
+| GPT Image 2.5 Flare | $0.012 | — |
+| GPT Image 2.5 Sunburst | $0.012 | — |
+| Seedream 5.0 Flash | $0.018 | — |
+| Seedream 5.5 | $0.018 | fal $0.03 |
+| Grok Imagine 2.0 | $0.021 | — |
+| Nano Banana 2.1 | $0.024 | fal $0.0396 |
+| GPT Image 2.6 Flare | $0.042 | — |
+| GPT Image 2.6 Sunburst | $0.042 | — |
+| Nano Banana 3 | $0.045 | — |
+| GPT Image 2 | $0.048 | — |
+<!-- /openfal-rates -->
+
 ## Provider keys
 
-If your desktop download includes **Start with provider**, open it and choose fal, Replicate or ImagineArt with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Choose Run to review the rate and approve a paid request. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
+If your desktop download includes **Start with provider**, open it and choose ImagineArt, fal or Replicate with the arrow keys. Press Enter and paste your key into the masked prompt. OpenFal highlights that provider in **Choose a model**. Choose Run to review the rate and approve a paid request. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
 
 To open the same prompt from a source checkout, run these commands at the repository root.
 
@@ -184,13 +205,15 @@ npm run build
 node runtime/launch.mjs --with-provider
 ```
 
-Cloud text-to-image works without ComfyUI. For manual setup set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
+[Get your ImagineArt API key](https://platform.imagine.art/) and enter it only in the local launcher. In **Products → ImagineArt**, choose an image, edit, video, talking avatar, image enhancement or video upscale model. Review its inputs and USD total, then confirm. A failed ImagineArt generation is refunded. **Stop checks** stops local polling. The provider can finish an accepted job and charge for it. Use Requests to resume by ID.
+
+Cloud text-to-image works without ComfyUI. For manual ImagineArt setup, set `IMAGINE_API_KEY` or `IMAGINEART_API_KEY` in the environment of `node runtime/launch.mjs`. For the other providers, set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
 
 | Provider | Runner environment variable | Text to image | Image edit |
 |---|---|---|---|
+| ImagineArt | `IMAGINE_API_KEY` | [Image models](https://imagine-art.github.io/OpenFal/#imagineart/image) | [Edit models](https://imagine-art.github.io/OpenFal/#imagineart/edit) |
 | fal.ai | `FAL_KEY` | FLUX.1 Schnell | FLUX.1 Kontext Pro |
 | Replicate | `REPLICATE_API_TOKEN` | FLUX.1 Schnell | FLUX.1 Kontext Pro |
-| ImagineArt | `IMAGINEART_API_KEY` | ImagineArt 1.5 | ImagineArt 2.0 Edit |
 
 In Playground, add an optional PNG, JPEG or WebP up to 8 MiB. Review the model, rate and files before approving a request. Replicate uses December 2026 published rates. The other two providers supply rates at request time. Provider fees and data policies apply. **Recover a provider request** checks an existing job by ID. **Stop checks** leaves the job running. Only fal and Replicate offer cancellation here. Check the provider history before retrying a timed-out job.
 

@@ -1,22 +1,20 @@
 // Fixed text and edit adapters. SDK notices in this folder and ../control/LICENSE-zod.txt.
 import { z } from 'zod'
+import { findImagineModel, imagineClient } from './imagineart-api.mjs'
 
 export const models = {
   fal: ['fal-ai/flux/schnell', 'fal-ai/flux-pro/kontext'],
   replicate: ['black-forest-labs/flux-schnell', 'black-forest-labs/flux-kontext-pro'],
+  // Compatibility IDs for saved image receipts only. New runs use /imagineart.
   imagineart: ['imagineart-1.5', 'imagineart-2.0-edit'],
 }
 const references = { fal: 'image_url', replicate: 'input_image', imagineart: 'image_urls' }
 const field = z.object({
   name: z.string(), kind: z.string(), required: z.boolean().optional(),
   min_length: z.number().nullish(), max_length: z.number().nullish(),
+  min_items: z.number().nullish(), max_items: z.number().nullish(),
 })
 const imagineModel = z.object({ type: z.literal('image'), inputs: z.array(field) })
-
-export async function imagineClient(key) {
-  const { Imagine } = await import('@imagineartofficial/sdk')
-  return new Imagine({ apiKey: key, maxRetries: 0, baseURL: 'https://api.imagine.art/v1' })
-}
 
 export async function replicateClient(key) {
   const { default: Replicate } = await import('replicate')
@@ -72,27 +70,18 @@ async function lookup(provider, key, model, fields) {
     const schema = entry.latest_version?.openapi_schema?.components?.schemas?.Input
     return inputLimits(schema, fields)
   }
-  const client = await imagineClient(key)
-  // This list belongs to the current key. Do not reuse another connection's result.
-  const signal = AbortSignal.timeout(20000)
-  const seen = new Set()
-  let cursor
-  do {
-    seen.add(cursor)
-    const { data, pagination } = await client.models.list({ cursor }, { signal })
-    cursor = pagination?.has_more && pagination.next_cursor
-    const entry = data.find(item => item.id === model)
-    if (!entry) continue
-    const { inputs } = imagineModel.parse(entry)
-    if (!fields.every(name => inputs.some(input => input.name === name))) return null
-    if (inputs.some(input => input.required && !fields.includes(input.name))) return null
-    const prompt = inputs.find(input => input.name === 'prompt')
-    if (prompt.kind !== 'string') return null
-    const reference = inputs.find(input => input.name === 'image_urls')
-    if (reference && fields.includes('image_urls') && (reference.min_length > 1 || (reference.max_length ?? 1) < 1))
-      return null
-    return { minLength: prompt.min_length, maxLength: prompt.max_length }
-  } while (cursor && !seen.has(cursor))
+  const entry = await findImagineModel(await imagineClient(key), model, AbortSignal.timeout(20000))
+  if (!entry || Date.parse(entry.deprecated_at) <= Date.now()) return null
+  const { inputs } = imagineModel.parse(entry)
+  if (!fields.every(name => inputs.some(input => input.name === name))) return null
+  if (inputs.some(input => input.required && !fields.includes(input.name))) return null
+  const prompt = inputs.find(input => input.name === 'prompt')
+  if (prompt.kind !== 'string') return null
+  const reference = inputs.find(input => input.name === 'image_urls')
+  if (reference && fields.includes('image_urls') &&
+    ((reference.min_items ?? reference.min_length) > 1 || (reference.max_items ?? reference.max_length ?? 1) < 1))
+    return null
+  return { minLength: prompt.min_length, maxLength: prompt.max_length }
 }
 
 // Check only on explicit inspection or a new request. A catalog change should

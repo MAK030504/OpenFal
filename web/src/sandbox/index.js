@@ -3,6 +3,8 @@ import { settings } from './controls.js'
 import { editorHistory } from '../workflows/edits.js'
 import { photoTask } from './photos.js'
 import { fileData } from '../console/file-data.js'
+import { connected } from '../imagineart/run.js'
+import { handOff } from '../media/bridge.js'
 import { download } from '../console/store.js'
 import { readyName } from '../model-choice'
 import { html, render, nothing } from 'lit-html'
@@ -60,9 +62,13 @@ export function mountSandbox(
     <div class="sb-line"><select aria-label="Task" id="sb-mode"></select>
     <label class="sb-attach" hidden>＋ Images<input hidden multiple type="file" accept="image/jpeg,image/png,image/webp" aria-label="Input images"></label>
     <select id="sb-ratio" aria-label="Aspect ratio"></select></div></div>
-    <div class="sb-line sb-picks"><details><summary>Models</summary><div class="sb-menu"><input aria-label="Find model" type="search" placeholder="Search models and providers"><div id="compareModels"></div></div></details>
+    <div class="sb-line sb-picks"><details><summary>Models</summary><div class="sb-menu">
+    <p><a data-official href="#imagineart/image">ImagineArt · Official ↗</a> · <a href="#rates">Compare rates</a></p>
+    <p data-app hidden><a href="https://github.com/imagine-art/OpenFal/releases/latest">Open the app to use your key</a></p>
+    <input aria-label="Find model" type="search" placeholder="Search models and providers"><div id="compareModels"></div></div></details>
     <label>Seed<input type="number" aria-label="Seed" min="0" max="2147483647" value="42" required></label>
     </div>
+    <div class="sb-official" hidden></div>
     <div class="sb-line sb-submit"><span id="charges"></span><select aria-label="Runs per model" id="sb-count"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select><button class="primary">Run　⌘ ↵</button></div>
   </form>
   <ul class="sb-quote" hidden></ul>
@@ -100,6 +106,9 @@ export function mountSandbox(
     })),
   }
   let catalog = [],
+    official = [],
+    pricing,
+    controller,
     endpoints = [],
     adjustments = {},
     selected = new Set(['browser']),
@@ -111,9 +120,51 @@ export function mountSandbox(
     reading = false,
     quote
   const all = () => [
+    ...official.filter(item => item.category === mode.value),
     ...choicesFor(mode.value, runner.status, catalog),
     ...(runner.status && mode.value === 'text-to-image' ? endpoints : []),
   ]
+  $('[data-app]').hidden = !!runner.localApp
+  $('[data-official]').onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    handOff(event.currentTarget.hash.slice(1), {
+      prompt: prompt.value.trim(), aspect_ratio: ratio.value, image: images[0],
+    })
+  }
+  async function loadOfficial(ticket) {
+    if (!runner.localApp) return
+    try {
+      const module = await import('../models/imagineart.js')
+      const rates = await module.loadRates()
+      if (ticket !== opening || busy) return
+      const items = Object.keys(modes).flatMap(category => module.officialModels(rates, category))
+      official = items.map(model => module.optionFor(rates, model))
+      pricing = module.officialPrice
+      clearPrice()
+      showChoices()
+    } catch {
+      notice('Could not load the ImagineArt models. Open ImagineArt to review the catalog.')
+    }
+  }
+  function prices(chosen) {
+    const quotes = new Map()
+    for (const item of chosen) {
+      if (item.provider !== 'imagineart') continue
+      quotes.set(item.id, {
+        ...pricing(item.catalog, item.definition, adjustments[item.id]),
+        account: runner.status?.imageConnection || runner.status,
+      })
+    }
+    return quotes
+  }
+  function summary(quotes) {
+    const entries = [...quotes.values()]
+    if (!entries.length) return ''
+    const sum = entries.reduce((total, item) => total + item.usd, 0) * Number(count.value)
+    return entries.map(item => item.label).join('\n') +
+      '\nImagineArt total · ' + count.value + '× · ' + usd.format(sum)
+  }
   let lookup = 0
   async function localOptions() {
     const ticket = ++lookup
@@ -191,6 +242,8 @@ export function mountSandbox(
     $('[data-open]').hidden = !draft
     $('[data-open]').disabled = $('[data-save]').disabled = busy || reading || saving
     edits.lock(busy || reading)
+    $('[data-official]').href = '#imagineart/' + (mode.value.endsWith('video') ? 'video' :
+      photos || mode.value === 'image-to-image' ? 'edit' : 'image')
     seed.max = String(2147483648 - Number(count.value))
     const chosen = picks(),
       q = selected.size,
@@ -199,7 +252,7 @@ export function mountSandbox(
     $('#composer summary').textContent = q + (photos ? ' look' : ' model') + (q === 1 ? '' : 's') + '　⌄'
     const paid = chosen.filter(isPaid).length * Number(count.value)
     const setup = chosen.some((item) =>
-      (isPaid(item) && !runner.status?.providers?.includes(item.provider)) ||
+      (item.provider === 'imagineart' ? !connected(runner) : isPaid(item) && !runner.status?.providers?.includes(item.provider)) ||
       (item.provider === 'comfyui' && !item.model),
     )
     $('#composer button').textContent = setup ? 'Set up' : photos ? 'Apply edits' : 'Run　⌘ ↵'
@@ -220,7 +273,16 @@ export function mountSandbox(
           (paid ? paid + ' paid request' + (paid === 1 ? '' : 's') : 'Local processing')
         : 'Choose models'
     if (setup && !missing) $('#charges').textContent += paid ? ' · Key required' : ' · Model required'
-    $('#composer button').disabled = busy || reading || !q || !!missing || n > 16
+    const pricesBox = $('.sb-official')
+    let blocked = false
+    try {
+      pricesBox.textContent = summary(prices(chosen))
+    } catch (error) {
+      pricesBox.textContent = error.message
+      blocked = true
+    }
+    pricesBox.hidden = !pricesBox.textContent
+    $('#composer button').disabled = busy || reading || !q || !!missing || n > 16 || blocked
     $('.sb-attach').hidden = !mode.value.startsWith('image-')
     upload.multiple = !photos
     $('#sb-options').disabled = busy || reading || !q || !!missing
@@ -244,7 +306,8 @@ export function mountSandbox(
       }
     }
     const items = options.filter((x) => [x.title, x.id, x.provider].join(' ').toLowerCase().includes(q))
-    items.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
+    items.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)) ||
+      Number(b.provider === 'imagineart') - Number(a.provider === 'imagineart'))
     if (!$('#composer details').open) {
       update()
       return
@@ -274,7 +337,7 @@ export function mountSandbox(
                   />
                   <span
                     >${x.title}<small
-                      >${x.provider === 'fal' ? x.id : x.provider === 'deployment' ? 'On this computer' : x.provider}</small
+                      >${x.provider === 'imagineart' ? 'Official · ' + x.model : x.provider === 'fal' ? x.id : x.provider === 'deployment' ? 'On this computer' : x.provider}</small
                     ></span
                   >
                   <small
@@ -376,6 +439,7 @@ export function mountSandbox(
         adjustments = next
         edits.record()
         clearPrice()
+        update()
         notice('Model settings updated.')
       },
     }).catch(() => notice('Could not open settings. Reopen Sandbox.'))
@@ -383,6 +447,7 @@ export function mountSandbox(
   $('#sb-stop').onclick = () => {
     if (!confirm('Stop unsent runs and request cancellation for active queued jobs? Already started work may still finish and be billed.')) return
     stopped = true
+    controller?.abort()
     notice('Stopping. Already submitted work may finish and incur charges. Check Queue.')
   }
   const upload = $('.sb-attach input')
@@ -629,6 +694,7 @@ export function mountSandbox(
       <p>${tile.requestId || tile.localId || tile.id}</p>
       <details><summary>Advanced</summary><pre>${JSON.stringify(fields, null, 2)}</pre></details>
       <div class="sb-actions">
+        ${tile.provider === 'imagineart' && tile.requestId ? html`<a href=${'#imagineart/' + encodeURIComponent(tile.endpoint.slice('imagineart:'.length)) + '?id=' + encodeURIComponent(tile.requestId)} @click=${() => dialog.close()}>Check original request</a>` : nothing}
         ${tile.provider === 'fal' && tile.requestId && !url ? html`<button ?disabled=${busy} @click=${() => { dialog.close(); recover(round, tile) }}>
           ${modules.operations.ready(tile.endpoint) ? 'Check original request' : 'Connect to check request'}</button>` : nothing}
         ${tile.endpoint ? html`<button ?disabled=${busy} @click=${() => {
@@ -672,7 +738,7 @@ export function mountSandbox(
         </div>
         <div class="sb-details">
           <span
-            >${tile.requestId ? html`<a href="#jobs" title=${tile.requestId}># ${tile.requestId.slice(0, 8)}</a>` : tile.elapsed == null || tile.seed == null ? tile.state : 'Seed ' + tile.seed}</span
+            >${tile.requestId ? html`<a href=${tile.provider === 'imagineart' ? '#requests' : '#jobs'} title=${tile.requestId}># ${tile.requestId.slice(0, 8)}</a>` : tile.elapsed == null || tile.seed == null ? tile.state : 'Seed ' + tile.seed}</span
           >
           <span>${tile.elapsed == null ? '' : tile.elapsed.toFixed(1) + 's'}</span>
           <span
@@ -781,6 +847,10 @@ export function mountSandbox(
       return notice('A selected model is unavailable. Choose models again.')
     const repeat = Number(count.value),
       paid = chosen.filter(isPaid)
+    if (paid.some(x => x.provider === 'imagineart') && !connected(runner)) {
+      notice('Connect ImagineArt in the local app before comparing these models.')
+      return runner.open(true)
+    }
     if (
       chosen.some(
         (x) =>
@@ -811,6 +881,7 @@ export function mountSandbox(
     }
     if (round.mode.startsWith('image-') && !images.length) return notice('Attach an input picture first.')
     const fees = paid.length * repeat
+    const approvals = prices(chosen)
     if (
       estimate &&
       !confirm(
@@ -827,7 +898,8 @@ export function mountSandbox(
           ' paid requests to ' +
           paid.map(modelName).join(', ') +
           '? Your prompt and attached images will be sent. ' +
-          (quote && quote.every((v) => v != null)
+          (approvals.size ? '\n' + summary(approvals) + '\nStopping checks cannot cancel a submitted ImagineArt job.\n' : '') +
+          (approvals.size === paid.length ? '' : quote && quote.every((v) => v != null)
             ? 'Estimated total ' + usd.format(quote.reduce((sum, price) => sum + price, 0))
             : 'A complete price is unavailable.'),
       )
@@ -836,6 +908,7 @@ export function mountSandbox(
     if (estimate) clearPrice()
     busy = true
     stopped = false
+    controller = new AbortController()
     update()
     $('#composer details').open = false
     try {
@@ -878,17 +951,19 @@ export function mountSandbox(
           }
           tile.input = requestFields(prepared.input)
           tile.warnings = prepared.warnings
+          if (item.provider === 'imagineart') tile.price = prepared.price.usd
           if (estimate) {
             tile.price = await engine.estimate(prepared)
             return
           }
           updateTile({ state: 'Running…' })
-          const url = await engine.execute(prepared, updateTile, () => stopped)
+          const url = await engine.execute(prepared, updateTile, () => stopped, {
+            signal: controller.signal, approval: approvals.get(item.id),
+          })
           if (
             (item.provider === 'browser' && round.mode !== photoTask) ||
             item.provider === 'comfyui' ||
-            item.provider === 'replicate' ||
-            item.provider === 'imagineart'
+            item.provider === 'replicate'
           )
             remember({
               image: url,
@@ -985,6 +1060,7 @@ export function mountSandbox(
           notice('Could not reopen your saved draft. Check browser storage.')
         }
       }
+      void loadOfficial(ticket)
       if (!catalog.length)
         try {
           catalog = await modules.catalog.index()

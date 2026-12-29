@@ -14,9 +14,24 @@ export const kinds = {
   pair: { title: 'Side by side', in: 'image', out: 'image', frames: 1, required: 1 },
   asset: { title: 'Saved image', out: 'image' },
   suffix: { title: 'Prompt suffix', in: 'text', out: 'text' },
+  imagineart: {
+    title: 'ImagineArt', provider: 'imagineart', paid: true, category: 'text-to-image',
+    in: 'text', out: 'image',
+  },
+  imagineEdit: {
+    title: 'ImagineArt edit', provider: 'imagineart', paid: true, category: 'image-to-image',
+    in: 'text', frames: 1, required: 1, out: 'image',
+  },
+  imagineVideo: {
+    title: 'ImagineArt text to video', provider: 'imagineart', paid: true, category: 'text-to-video',
+    in: 'text', out: 'video',
+  },
+  imagineAnimate: {
+    title: 'ImagineArt image to video', provider: 'imagineart', paid: true, category: 'image-to-video',
+    in: 'text', frames: 1, required: 1, out: 'video',
+  },
   fal: { title: 'fal model', in: 'text', out: 'image', paid: true },
   replicate: { title: 'Replicate', in: 'text', out: 'image', paid: true },
-  imagineart: { title: 'ImagineArt', in: 'text', out: 'image', paid: true },
   deployment: { title: 'Local endpoint', in: 'text', out: 'image' },
   crop: { title: 'Crop', in: 'image', out: 'image' },
   extend: { title: 'Extend', in: 'image', out: 'image' },
@@ -93,6 +108,8 @@ export const mediaTemplates = {
   talk: ['Spoken message'],
   story: ['Narrated picture'],
   clip: ['Caption film', 'clip', 'A ridge in the morning light\nOne quiet moment'],
+  imagineMovie: ['Image to video · ImagineArt', 'imagineAnimate', 'Glide over the water toward the trees, with a gentle breeze.'],
+  imagineRemix: ['Edit with ImagineArt', 'imagineEdit', 'Light up the water with reflections of lanterns.'],
   movie: ['Image to video · fal', 'falAnimate', 'A slow move forward. Mist rises from the lake.'],
   wan: ['Animate locally · Wan 2.1', 'wan', 'A flock of birds rises together above the lake.'],
   ltx: ['Animate locally · LTX', 'ltx', 'A slow move forward. Mist rises from the lake.'],
@@ -214,7 +231,7 @@ export function template(key) {
 export function starter(engine = 'browser') {
   return {
     version: 1,
-    name: engine === 'browser' ? 'Golden hour' : 'Local generation',
+    name: engine === 'browser' ? 'Golden hour' : kinds[engine]?.paid ? kinds[engine].title + ' image' : 'Local generation',
     nodes: [
       {
         id: 1,

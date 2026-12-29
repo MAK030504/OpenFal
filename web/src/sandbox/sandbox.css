@@ -780,6 +780,17 @@ main > #sandbox {
   overflow: auto;
   list-style: none;
 }
+#sandbox .sb-official {
+  padding: 6px 0;
+  font-size: 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 16vh;
+  overflow: auto;
+}
+#sandbox .sb-menu p {
+  margin: 0 0 8px;
+}
 #sandbox .sb-quote li {
   display: flex;
   justify-content: space-between;

@@ -111,7 +111,7 @@ export function spending(ctx) {
         · Updated ${when(updated)}
       </div>
       <p>Each recorded submission, including training, uses your reserve or the saved provider estimate, whichever is higher.
-        Failed attempts count. Deleting a log keeps the reserve. Actual charges may differ.
+        Failed attempts count unless the provider confirms a refund. Deleting a log keeps the reserve. Actual charges may differ.
         <a href="#usage">Compare with billing →</a></p>
       <p><a href="#teams/alerts">Team, member and key limits</a> count local app requests.
         <a href="#agent">Agent approvals</a> control when a plan needs your permission.
@@ -137,7 +137,7 @@ export function spending(ctx) {
         <form class="oc-form" @submit=${save}>
           <h2 id="oc-alert-title">${editing.id ? 'Edit spending alert' : 'Add a spending alert'}</h2>
           <label>Provider<select name="provider">
-            ${['fal','replicate','imagineart'].map(name => html`<option ?selected=${editing.provider === name}>${name}</option>`)}
+            ${['imagineart','fal','replicate'].map(name => html`<option ?selected=${editing.provider === name}>${name}</option>`)}
           </select></label>
           <label>Period · resets at midnight UTC, weeks begin Monday<select name="period">
             ${['Daily','Weekly','Monthly'].map(name => html`<option ?selected=${editing.period === name}>${name}</option>`)}

@@ -1,0 +1,130 @@
+#imagineart .ia {
+  --border: 1px solid #dddde1;
+  color: #202022;
+  font-size: 14px;
+  letter-spacing: -.015em;
+  padding-bottom: 36px;
+  overflow-wrap: anywhere;
+}
+.ia :is(.ia-top, .ia-tabs, .ia-actions, .ia-bar, .mf-bars, [data-source], [data-selection]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ia-top { padding: 14px 0 6px; }
+.ia h1 {
+  margin: 0 auto 0 0;
+  font-size: 18px;
+  font-weight: 550;
+  letter-spacing: -.03em;
+}
+.ia h1 span {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 11px;
+  background: #edf6ea;
+  color: #385c31;
+  padding: 3px 7px;
+  margin-left: 4px;
+  border-radius: 4px;
+}
+.ia h2 { margin: 0; font-size: 16px; font-weight: 550; }
+.ia a { font-size: 13px; text-underline-offset: 3px; }
+.ia button, .ia a.button { font-size: 13px; padding: 6px 10px; margin: 0; white-space: normal; }
+.ia .black { padding: 10px 16px; }
+.ia-tabs { border-bottom: var(--border); }
+.ia-tabs a {
+  text-decoration: none;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+  padding: 9px;
+  font-size: 14px;
+}
+.ia-tabs a:hover { background: var(--wash); }
+.ia-tabs a[aria-current=page] { border-color: #171717; }
+.ia-workspace {
+  display: grid;
+  grid-template-columns: minmax(338px, 448px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 16px;
+}
+.ia-side {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  position: sticky;
+  top: 12px;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.ia-card {
+  min-width: 0;
+  border-radius: 7px;
+  border: var(--border);
+  background: white;
+}
+.ia-bar {
+  justify-content: space-between;
+  padding: 9px 16px;
+  min-height: 48px;
+  background: #f6f6f7;
+  border-bottom: var(--border);
+  border-radius: 7px 7px 0 0;
+}
+.ia [data-source] { color: var(--muted); font-size: 12px; }
+.ia-body { padding: 16px; }
+.ia :is(fieldset, input, select, textarea) { min-width: 0; max-width: 100%; }
+.ia :is(label, legend) { display: block; font-weight: 530; font-size: 14px; }
+.ia label, .ia .ia-media { margin: 14px 0 0; }
+.ia [type=checkbox] { width: auto; margin: 0 8px 0 0; vertical-align: middle; }
+.ia [data-schemapath] { background: transparent; min-width: 0; }
+.ia .ia-settings :is(.je-indented-panel, .je-object__container, .je-object__controls) {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.ia .ia-settings label { font: 530 14px/1.5 Inter, sans-serif; }
+.ia .ia-settings :is(input:not([type=checkbox]), textarea, select) { width: 100%; }
+.ia .ia-example { display: block; text-align: left; padding: 9px; background: #f8f6ff; color: #523793; border: none; margin-top: 12px; }
+.ia .ia-example:hover { background: #f2ebff; }
+.ia summary { cursor: pointer; font-size: 13px; font-weight: 550; }
+.ia [data-inputs] :is(details, .mf-projects, .ia-actions), .ia [data-recover] form { margin-top: 12px; }
+.ia .ia-actions input { flex: 1 1 140px; margin: 0; }
+.ia .ia-item { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.ia .ia-item :is(img, video) { max-width: 140px; max-height: 110px; border-radius: 5px; }
+.ia .ia-item audio { max-width: 100%; }
+.ia .ia-item label { margin-top: 0; max-width: 92px; }
+.ia :is([data-selection], [data-elements], [data-history], [data-recent], .ia-account-list):has(button) { margin-top: 14px; }
+.ia-account-list, .ia [data-recent] { display: grid; gap: 6px; max-height: 210px; overflow: auto; }
+.ia [data-quote] { margin-top: 16px; border-top: var(--border); padding-top: 12px; }
+.ia-price { margin-bottom: 10px; }
+.ia-price b { display: block; font-size: 16px; }
+.ia [data-progress] { display: grid; justify-items: start; gap: 8px; }
+.ia progress { width: 100%; accent-color: #713bfc; }
+.ia [role=alert] { color: #9e263a; }
+.ia [data-outputs] :is(img, video) {
+  display: block;
+  margin: 14px auto;
+  max-width: 100%;
+  max-height: 56dvh;
+  border-radius: 6px;
+  object-fit: contain;
+}
+.ia [data-outputs]:not(:has(img, video)) {
+  min-height: 300px;
+  margin-top: 16px;
+  border-radius: 6px;
+  background: radial-gradient(#dddde1 .8px, #fafafa .9px) 0 0 / 14px 14px;
+}
+@media (max-width: 760px) {
+  .ia .ia-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .ia-tabs a { padding: 9px 2px; font-size: 12px; text-align: center; }
+  .ia-workspace { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ia-side { max-height: none; position: static; overflow: visible; }
+  .ia [data-outputs]:not(:has(img, video)) { min-height: 140px; }
+  .ia .ia-top h1 { width: 100%; }
+  .ia-body { padding: 12px; }
+}

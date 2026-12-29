@@ -50,7 +50,7 @@ export function setupChooser($, install) {
     selected,
     manual = false,
     pending = false
-  const providers = { fal: 'fal', replicate: 'Replicate', imagineart: 'ImagineArt' }
+  const providers = { imagineart: 'ImagineArt', fal: 'fal', replicate: 'Replicate' }
   let usePreference = !location.hash,
     preferred
   function providerChoices() {
@@ -58,6 +58,7 @@ export function setupChooser($, install) {
     const keys = Object.keys(providers).filter(hasKey)
     const choices = Object.entries(providers).sort(
       ([a], [b]) =>
+        Number(b === 'imagineart') - Number(a === 'imagineart') ||
         Number(b === preferred) - Number(a === preferred) ||
         Number(hasKey(b) || false) - Number(hasKey(a) || false),
     )
@@ -77,9 +78,9 @@ export function setupChooser($, install) {
     $('#providerList').replaceChildren(
       ...choices.map(([id, title]) => {
         const a = document.createElement('a')
-        a.href = '#playground/' + id
+        a.href = id === 'imagineart' ? '#imagineart' : '#playground/' + id
         const label = document.createElement('span')
-        label.textContent = title
+        label.textContent = id === 'imagineart' ? title + ' · Official' : title
         const action = document.createElement('small')
         action.textContent = hasKey(id) ? 'Key added · Open →' : 'Explore →'
         if (id === preferred) a.setAttribute('aria-current', 'true')

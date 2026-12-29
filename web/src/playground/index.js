@@ -1,5 +1,6 @@
 import { html, render } from 'lit-html'
 import { saveAsset } from '../console/store.js'
+import { handOff } from '../media/bridge.js'
 import './playground.css'
 export function mountPlayground(root, { choose, example, samples, spritePrompts, landscape, send }) {
   const $ = (s) => root.querySelector(s)
@@ -18,6 +19,19 @@ export function mountPlayground(root, { choose, example, samples, spritePrompts,
   $('#pg-focus').onclick = () => focus(!root.classList.contains('pg-wide'))
   $('#pg-choose').onclick = choose
   $('#pg-send').onclick = send
+  const providers = document.createElement('small')
+  render(html`<a href="#imagineart/image" @click=${(event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    const image = root.dataset.engine === 'comfyui' && !$('#reference').hidden
+      ? $('#thumb').src : $('.hosted-controls:not([hidden]) img')?.src
+    const ratio = $('#input').elements.ratio.value
+    handOff(image ? 'imagineart/edit' : 'imagineart/image', {
+      image, prompt: $('#prompt').value.trim(),
+      aspect_ratio: $('#ratios').hidden ? undefined : { wide: '3:2', tall: '2:3', square: '1:1' }[ratio],
+    })
+  }}>ImagineArt · Official ↗</a> · <a href="#rates">Compare rates</a>`, providers)
+  $('#pg-fields').firstElementChild.after(providers)
   $('#pg-preview').onclick = () => {
     $('#preview').click()
     focus(false)

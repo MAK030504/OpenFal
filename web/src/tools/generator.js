@@ -1,4 +1,5 @@
 import { readyName } from '../model-choice'
+import { handOff } from '../media/bridge.js'
 import { html, render, nothing } from 'lit-html'
 import { falOperations, falSchema } from '../models/fal.js'
 import { resultActions, validateUpload } from '../models/attachments.js'
@@ -135,13 +136,13 @@ export function generator(root, tool, runner, openModel, signal, tools) {
             <div class="fg-engine">
               <label class="fg-target"
                 >Run with<select name="engine" aria-label="Generation engine">
-                  <option value="fal">fal · ${name} · paid</option>
+                  <option value="imagineart">ImagineArt · Official · paid</option>
+                  <option value="fal" ?selected=${!variants}>fal · ${name} · paid</option>
                   ${
                     !video
                       ? html`<option value="comfyui">My ComfyUI checkpoint</option>
                           <option value="browser">Browser · procedural landscape</option>
-                          <option value="replicate">Replicate · FLUX.1 Schnell · paid</option>
-                          <option value="imagineart">ImagineArt 1.5 · paid</option>`
+                          <option value="replicate">Replicate · FLUX.1 Schnell · paid</option>`
                       : html`<option value="wan">This computer · Wan 2.1</option>`
                   }
                 </select></label
@@ -158,6 +159,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
                 : nothing
             }
             <div class="fg-options">
+              <a href="#rates">Compare rates</a>
               ${tool.needsImage ? html`<label><input type="checkbox" name="textOnly" /> Use text only</label>` : nothing}
               <button type="button" data-advanced>Review in Playground</button>${colab}
             </div>
@@ -230,8 +232,14 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       checkpoint.insertBefore(new Option('Choose a model', '', true, true), checkpoint.firstChild)
     $('.fg-checkpoint').hidden = provider.value !== 'comfyui'
     $('[data-estimate]').hidden = $('[data-advanced]').hidden = provider.value !== 'fal'
-    if ($('.fg-model a')) $('.fg-model a').href = '#detail/' + encodeURIComponent(endpoint())
+    const official = provider.value === 'imagineart'
+    $('.fg-generate').textContent = official ? 'Review price ↗' : 'Generate ' + (video ? 'video' : 'image')
+    if ($('.fg-model a')) {
+      $('.fg-model a').textContent = (official ? 'ImagineArt' : name) + ' ↗'
+      $('.fg-model a').href = official ? '#imagineart/' + (source ? 'edit' : 'image') : '#detail/' + encodeURIComponent(endpoint())
+    }
     $('.fg-doc').href = '#detail/' + encodeURIComponent(endpoint()) + '/api'
+    if (official) return notice('Choose an ImagineArt model and review its price next. You need your key in the local app to generate.')
     if (provider.value === 'wan') return notice('Wan 2.1 · Local video · 3–5 seconds')
     if (!working)
       notice(
@@ -316,7 +324,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   form.oninput = (event) => {
     if (!working && !loading) {
       if (event.target === prompt) edits.capture()
-      if (runner.status?.providers?.includes(provider.value)) notice('')
+      if (provider.value !== 'imagineart' && runner.status?.providers?.includes(provider.value)) notice('')
     }
   }
   document.querySelector('body > dialog')?.addEventListener('close', refresh, { signal })
@@ -492,6 +500,12 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       mode = (source ? 'image' : 'text') + '-to-' + (video ? 'video' : 'image'),
       dest = provider.value
     if (!text) return notice('Enter a prompt first.')
+    if (dest === 'imagineart') {
+      const kind = video ? 'video' : source ? 'edit' : 'image'
+      return handOff('imagineart/' + kind, {
+        prompt: text, aspect_ratio: form.elements.ratio.value, image: inputFile || source,
+      })
+    }
     if (!source && tool.needsImage && !textOnly.checked && dest === 'fal')
       return notice('Choose a starting image or select Use text only in Model options.')
     if (dest === 'wan') {

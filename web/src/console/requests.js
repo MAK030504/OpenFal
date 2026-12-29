@@ -14,14 +14,12 @@ const active = ['queued', 'in_queue', 'in_progress', 'running', 'cancel requeste
 const expired = ['expired', 'unavailable']
 const duration = (row) =>
   row.ended && !active.includes(row.state) ? ((row.ended - row.at) / 1000).toFixed(2) + 's' : '—'
-const estimate = (row) =>
-  row.billable
-    ? quoted(row) !== null
-      ? usd.format(quoted(row))
-      : 'Unpriced'
-    : row.provider === 'fal' && row.recovered
-      ? 'Unknown'
-      : 'Local'
+function estimate(row) {
+  if (row.refunded) return 'Refunded'
+  if (row.state === 'not submitted') return 'No charge'
+  if (row.billable) return quoted(row) !== null ? usd.format(quoted(row)) : 'Unpriced'
+  return row.provider === 'fal' && row.recovered ? 'Unknown' : 'Local'
+}
 const state = (name) => html`<span class="oc-pill" data-state=${name}>${name.replaceAll('_', ' ')}</span>`
 const pageSize = 12
 
@@ -73,6 +71,7 @@ export function requests(ctx) {
       })
   }
   function details(row) {
+    const imagine = row.imagineart && '#imagineart/' + encodeURIComponent(row.input.model)
     const recoverable =
       !row.direct && ['fal', 'local'].includes(row.provider) &&
       row.endpoint !== 'fal-ai/flux-lora-fast-training' &&
@@ -97,6 +96,13 @@ export function requests(ctx) {
         <dd>${duration(row)}</dd>
         <dt>Estimate</dt>
         <dd>${estimate(row)}</dd>
+        ${imagine ? html`
+          <dt>Price at submission</dt>
+          <dd>${row.quote.credits} credits · ${usd.format(row.quote.total)}</dd>
+          ${row.credits != null && !row.refunded ? html`
+            <dt>Provider report</dt><dd>${row.credits} credits</dd>
+          ` : nothing}
+        ` : nothing}
       </dl>
       ${billing(row)}
       ${
@@ -109,8 +115,26 @@ export function requests(ctx) {
       ${unresolved(row) ? html`<div class="or-alert">
           <strong>Check before sending again</strong>
           <p>Look for this model and start time in your provider history. The same inputs are on hold in this browser until you check. Closing this page leaves the hold in place.</p>
-          ${row.provider === 'fal' && validRequest(row.endpoint, 'test') ? html`<form class="oc-form" @submit=${handle(async (e) => {
-            const id = e.target.elements.requestId.value.trim()
+          ${imagine ? html`<a href=${imagine}>Open ImagineArt history →</a>` : nothing}
+          ${(row.provider === 'fal' || imagine && ctx.runner.localApp) && validRequest(row.endpoint, 'test') ? html`<form class="oc-form" @submit=${handle(async (e) => {
+            const field = e.target.elements.requestId
+            const id = field.value.trim()
+            if (imagine) {
+              const button = e.target.querySelector('button')
+              const message = e.target.querySelector('[role=status]')
+              button.disabled = true
+              message.textContent = 'Checking ImagineArt history…'
+              try {
+                if (!validRequest(row.endpoint, id)) throw Error('Enter the generation ID from ImagineArt history.')
+                const receipt = await ctx.runner.imagineart({ action: 'status', id }, signal)
+                await reconcileSubmission(row.id, id, receipt)
+              } catch (error) {
+                message.textContent = error.message
+              } finally {
+                button.disabled = false
+              }
+              return
+            }
             if (!validRequest(row.endpoint, id)) throw Error('Enter the ID from your provider history.')
             await reconcileSubmission(row.id, id)
             if (row.endpoint === 'fal-ai/flux-lora-fast-training') location.hash = 'training/' + id
@@ -118,6 +142,7 @@ export function requests(ctx) {
           })}>
             <label>Provider request ID<input required name="requestId" maxlength="128" /></label>
             <button>Link existing request</button>
+            ${imagine ? html`<small role="status"></small>` : nothing}
           </form>` : nothing}
           <button @click=${handle(async () => {
             if (confirm('Did your provider accept the request without a recoverable ID? This keeps the spending reserve.'))
@@ -142,8 +167,12 @@ export function requests(ctx) {
           : nothing}
         ${row.external && ['fal', 'local'].includes(row.provider) ? html`<a href=${'#hooks/' + encodeURIComponent(row.external)}>Delivery history →</a>` : nothing}
         ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
+        ${imagine && row.external ? html`<a class="oc-main" href=${imagine + '?id=' + encodeURIComponent(row.external)}>
+          Open ImagineArt request →
+        </a>` : nothing}
       </div>
       ${recoverable && pending ? html`<p>Use Queue to check progress or request cancellation. Checking will not submit a new run.</p>` : nothing}
+      ${imagine && pending && row.external ? html`<p>Resume checks in ImagineArt without starting another run. Stopping checks leaves this generation running.</p>` : nothing}
       <h3>Recorded progress</h3>
       <ol>
         ${events.map((event) => html`<li><time>${when(event.at)}</time>${state(event.state)}</li>`)}

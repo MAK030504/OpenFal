@@ -510,6 +510,11 @@
   color: #524d5d;
   font-size: 14px;
 }
+#workflows :is([data-price], [data-model-page]) {
+  display: block;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}
 #workflows .drawflow_content_node :is([data-swap], [data-original]) {
   display: block;
   margin-top: 8px;

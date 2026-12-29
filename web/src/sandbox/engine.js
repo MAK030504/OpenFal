@@ -29,7 +29,6 @@ const imageSizes = {
 export const fixed = [
   { id: 'browser', title: 'Landscape Studio', provider: 'browser', category: 'text-to-image' },
   { id: 'replicate', title: 'FLUX.1 Schnell', provider: 'replicate', category: 'text-to-image' },
-  { id: 'imagineart', title: 'ImagineArt 1.5', provider: 'imagineart', category: 'text-to-image' },
 ]
 export function choicesFor(category, status, catalog) {
   if (!Object.hasOwn(modes, category)) return []
@@ -174,7 +173,11 @@ export function comparisonEngine({
       if (model.bundled) fields.warnings.push('Using the saved schema')
       return { ...fields, item }
     }
-    if (['replicate', 'imagineart'].includes(item.provider))
+    if (item.provider === 'imagineart') {
+      const { prepareOfficial } = await import('../models/imagineart.js')
+      return prepareOfficial(item, config)
+    }
+    if (item.provider === 'replicate')
       return {
         item,
         input: { provider: item.provider, prompt },
@@ -204,9 +207,17 @@ export function comparisonEngine({
     }
     return { item, input, warnings: [] }
   }
-  async function execute({ item, input }, onUpdate, stopped) {
+  async function execute(prepared, onUpdate, stopped, { signal, approval } = {}) {
+    const { item, input } = prepared
     if (stopped()) throw Error('Stopped before submission.')
     if (item.category === photoTask) return editPhoto(input, stopped)
+    if (item.provider === 'imagineart') {
+      const { executeOfficial } = await import('../models/imagineart.js')
+      return executeOfficial(runner, prepared, {
+        signal, approval,
+        onProgress: (state, requestId) => onUpdate(requestId ? { state, requestId } : { state }),
+      })
+    }
     if (item.provider === 'browser') return runner.render(input)
     if (item.provider === 'deployment') {
       const { id } = await runner.control({ action: 'submit', name: item.model, input })
@@ -259,8 +270,9 @@ export function comparisonEngine({
     version: '1.0.0',
     prepare,
     execute,
-    async estimate({ item, input }) {
+    async estimate({ item, input, price }) {
       if (!isPaid(item)) return 0
+      if (item.provider === 'imagineart') return price.usd
       if (item.provider !== 'fal') return null
       return validPrice(await runner.estimate({ endpoint: item.id, input }))
     },

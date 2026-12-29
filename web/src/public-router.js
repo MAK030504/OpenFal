@@ -3,6 +3,7 @@ import { generators } from './tools/generator-catalog.js'
 export const publicScreens = Object.freeze({
   connectors: 'MCP',
   'release-notes': 'Changelog',
+  rates: 'Models and rates',
   tools: 'Tools',
   templates: 'Workflow templates',
   worlds: 'Worlds',
@@ -24,13 +25,15 @@ export function publicRouter(overrides = {}, runner) {
         contract: 1,
         version: '1.0.0',
         load:
-          route === 'templates'
-            ? () => import('./workflows/templates.js').then((m) => m.mountTemplates)
-            : route === 'worlds'
-              ? loadWorld
-              : ['speech', 'audio', 'mesh'].includes(route)
-                ? loadMedia
-                : loadPage,
+          route === 'rates'
+            ? () => import('./rates/index.js').then(m => m.mountRates)
+            : route === 'templates'
+              ? () => import('./workflows/templates.js').then((m) => m.mountTemplates)
+              : route === 'worlds'
+                ? loadWorld
+                : ['speech', 'audio', 'mesh'].includes(route)
+                  ? loadMedia
+                  : loadPage,
       }
       if (screen.contract !== 1 || !screen.version || typeof screen.load !== 'function')
         throw Error('Incompatible public module ' + route)
@@ -51,9 +54,9 @@ export function publicRouter(overrides = {}, runner) {
     previous?.replaceChildren()
     previous = null
     const page = screens.get(route)
-    document.body.classList.toggle('public-page', !!page && !['speech', 'mesh', 'audio'].includes(route))
+    document.body.classList.toggle('public-page', !!page && !['speech', 'mesh', 'audio', 'rates'].includes(route))
     if (!page) return false
-    const host = document.getElementById(route === 'worlds' ? 'worlds' : 'public-pages')
+    const host = document.getElementById(['worlds', 'rates'].includes(route) ? route : 'public-pages')
     previous = host
     for (const section of document.querySelectorAll('main > section')) section.hidden = section !== host
     document.title = publicScreens[route] + ' · OpenFal'

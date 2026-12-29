@@ -9,6 +9,7 @@ import { mountClip } from './film-editor.js'
 import { mountVideo } from './video.js'
 import { mountWan } from './wan-panel.js'
 import { readReference } from './image-reference.js'
+import { handOff } from '../media/bridge.js'
 
 const titles = new Map([
   ['fal-ai/veo3.1', 'Veo 3.1'],
@@ -314,6 +315,7 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
     }
     const id = controls.model.value
     const file = controls.reference?.files[0]
+    if (id === 'imagineart') return handOff('imagineart/video', { prompt, image: file })
     const draft = { prompt }
     if (file) {
       const button = form.querySelector('.ft-go')
@@ -370,7 +372,11 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
             placeholder="What moves in this shot?"
             aria-label="Video prompt"
           ></textarea>
-          <select name="model" aria-label="Video model">
+          <select name="model" aria-label="Video model" @change=${event => {
+            event.target.form.querySelector('.ft-go').setAttribute('aria-label',
+              event.target.value === 'imagineart' ? 'Review ImagineArt settings' : 'Review in Playground')
+          }}>
+            <option value="imagineart">ImagineArt · Official</option>
             ${models.map((id, i) => html`<option value=${id}>${tool.labels[i]}</option>`)}
           </select>
           ${ugc ? html`<button type="button" class="fm-use">Use this idea · Tab</button>` : nothing}
@@ -408,7 +414,7 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
                   <output aria-live="polite"></output>`
               : nothing
           }
-          <button type="submit" class="ft-go" aria-label="Review in Playground">
+          <button type="submit" class="ft-go" aria-label="Review ImagineArt settings">
             ${ugc ? '↑' : 'Review ↗'}
           </button>
         </form>
@@ -427,6 +433,9 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
             panel.scrollIntoView({ block: 'start' })
           }}>Edit a clip here for free</button>
           <a href="#colab" @click=${notebook}>Prepare Google Colab notebook ↗</a>
+          <a href="#rates">Compare rates</a>
+          <a href="#imagineart/avatar">Talking avatar</a>
+          <a href="#imagineart/upscale">Upscale video</a>
         </div>
         ${ugc ? nothing : storyPreview()}
       </div>

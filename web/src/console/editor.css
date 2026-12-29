@@ -1,180 +1,51 @@
-#console .oe-editor .oc-title h1 {
+#console .oc-body:has(.oe-editor) {
+  max-width: none;
+  padding: clamp(12px, 2vw, 28px);
+}
+#console .oe-editor .oc-title {
+  margin: 0;
+  gap: 16px;
+}
+#console .oe-editor h1 {
   width: auto;
 }
-#console .oe-editor :is(button, .oe-actions a) {
+#console .oe-editor a {
+  color: #c8aeff;
+}
+.oe-actions {
+  min-inline-size: 0;
+  border: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: grid;
+  gap: 8px;
+}
+#console .oe-actions :is(button, select, input:not([hidden])) {
+  min-height: 36px;
+  flex: 0 1 auto;
+}
+.oe-actions button {
   display: inline-flex;
-  gap: 7px;
   align-items: center;
-  justify-content: center;
-  min-height: 38px;
+  gap: 6px;
 }
-.oe-editor :is(button, a) svg {
-  width: 16px;
-  height: 16px;
+.oe-actions svg {
+  width: 15px;
+  height: 15px;
 }
-#console .oe-editor :is(button:disabled, [aria-disabled='true']) {
-  opacity: 0.5;
-  cursor: default;
+#console .oe-actions :is([data-name], [data-source]) {
+  flex: 1 1 180px;
+  max-width: min(300px, 100%);
 }
 .oe-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 32%);
-  gap: 20px;
-}
-.oe-preview,
-.oe-settings,
-.oe-empty {
-  min-width: 0;
-  padding: 18px;
-  border-radius: 10px;
+  overflow: auto;
   border: 1px solid var(--line);
+  border-radius: 8px;
   background: #1e1e21;
 }
-.oe-empty {
-  display: grid;
-  place-items: center;
-  padding: 32px 20px;
-  text-align: center;
-  border-style: dashed;
-  min-height: clamp(375px, 55vh, 570px);
-  align-content: center;
-  gap: 12px;
-}
-.oe-empty > svg {
-  color: #c8aeff;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 8px;
-}
-#console .oe-empty p {
-  margin: 0 0 8px;
-}
-.oe-settings,
-.oe-settings fieldset {
-  display: grid;
-  gap: 15px;
-  align-content: start;
-  margin: 0;
-}
-.oe-settings fieldset {
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-#console .oe-settings small {
+.oe-workspace iframe {
   display: block;
-  font-size: 12px;
-}
-.oe-settings label + small {
-  margin-top: 5px;
-}
-#console .oe-settings label {
-  min-width: 0;
-}
-#console .oe-settings input[type='range'] {
-  padding: 0;
   width: 100%;
-  margin: 0;
-  accent-color: #c8aeff;
-}
-.oe-toolbar,
-.oe-switch {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 5px;
-}
-.oe-size,
-.oe-toolbar span {
-  color: #c2c2cb;
-  font-variant-numeric: tabular-nums;
-}
-#console .oe-toolbar button {
-  background: transparent;
-  border-color: transparent;
-  color: #c2c2cb;
-  min-height: 32px;
-  padding: 6px 9px;
-}
-#console .oe-toolbar button:is([aria-pressed='true'], :enabled:hover) {
-  background: #37373d;
-  color: #fff;
-}
-.oe-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-#console .oe-actions a {
-  color: #efeff3;
-  border-radius: 6px;
-  border: 1px solid #39393c;
-  background: #27272a;
-}
-#console .oe-actions a[href]:hover {
-  background: #39393e;
-}
-.oe-preview {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 12px;
-}
-.oe-stage {
-  position: relative;
-  border-radius: 6px;
-  background: repeating-conic-gradient(#1d1d20 0 25%, #18181b 0 50%) 0 0 / 24px 24px;
-}
-.oe-stage img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.oe-name {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-@media (max-width: 960px) {
-  .oe-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .oe-preview,
-  .oe-settings {
-    padding: 12px;
-    gap: 10px;
-  }
-  .oe-settings fieldset {
-    gap: 9px;
-  }
-  .oe-stage {
-    height: clamp(175px, 22dvh, 360px);
-  }
-  #console .oe-editor .oc-title {
-    margin-bottom: 12px;
-  }
-  #console .oe-settings :is(input:not([type='checkbox'], [type='range']), select) {
-    font-size: 16px;
-  }
-  #console .oe-settings label:has([name='cutout']:not(:checked)) + small {
-    display: none;
-  }
-  #console .oe-settings .oe-toolbar button {
-    min-height: 30px;
-    padding: 4px 8px;
-  }
-  .oe-size {
-    font-size: 12px;
-  }
-}
-.oe-settings .oe-toolbar {
-  flex-wrap: wrap;
-}
-#console .oe-settings h2 {
-  font-size: 15px;
-}
-#console .oe-settings .oe-toolbar button {
-  padding-inline: 5px;
+  border: none;
+  height: max(560px, calc(100dvh - 276px));
 }

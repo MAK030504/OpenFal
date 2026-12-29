@@ -9,14 +9,21 @@ if (local) Reflect.deleteProperty(globalThis, '__OPEN_STUDIO__')
 const origin = local ? sessionInfo.origin : 'http://127.0.0.1:8789'
 export const generateUrl = origin + '/generate'
 export async function request(token, path, body, signal) {
+  // A public page can be paired with a runner for other tools. Only the
+  // launcher session may use ImagineArt, including the older image routes.
+  const imagineart = path.startsWith('/imagineart') ||
+    (['/hosted-image', '/generate'].includes(path) && body?.provider === 'imagineart')
+  if (imagineart && (!local || !token))
+    throw Object.assign(Error('Open the local app and reconnect to use ImagineArt.'), { notSubmitted: true })
+  const upload = path === '/imagineart/upload'
   const response = await fetch(origin + path, {
     signal,
     method: body ? 'POST' : 'GET',
-    headers: { Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': 'application/json' }) },
+    headers: { Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': upload ? body.type : 'application/json' }) },
     mode: 'cors',
     redirect: 'error',
     cache: 'no-store',
-    body: body && JSON.stringify(body),
+    body: upload ? body : body && JSON.stringify(body),
   }).catch(() => {
     signal?.throwIfAborted()
     throw new Error(
@@ -25,10 +32,19 @@ export async function request(token, path, body, signal) {
   })
   if (response.ok && path === '/training' && response.headers.get('Content-Type') === 'application/octet-stream')
     return response.blob()
+  if (response.ok && path === '/imagineart/result') return response.blob()
   const result = await response.json()
-  if (!response.ok || (result.error && path !== '/status' && path !== '/control')) {
+  const failedJob = path === '/imagineart' && result.status === 'failed' && result.id
+  if (!response.ok || (result.error && path !== '/status' && path !== '/control' && !failedJob)) {
     const error = new Error(result.error || 'Runner error ' + response.status)
-    if (path === '/hosted-image' && result.notSubmitted === true) error.notSubmitted = true
+    if ((imagineart || path === '/hosted-image') && result.notSubmitted === true) error.notSubmitted = true
+    if (imagineart) {
+      error.status = response.status
+      if (result.code != null) error.code = result.code
+      if (result.replaced_by) error.replaced_by = result.replaced_by
+      const wait = result.retryAfter ?? response.headers.get('Retry-After')
+      if (wait != null && Number.isFinite(Number(wait)) && Number(wait) >= 0) error.retryAfter = Number(wait)
+    }
     throw error
   }
   return result
@@ -149,11 +165,15 @@ export function setupRunner(onStatus) {
   }
   return {
     open,
+    localApp: local,
     get status() {
       return status
     },
     media: (body) => request(token, '/media', body),
     hosted: (body) => request(token, '/hosted-image', body),
+    imagineart: (body, signal) => request(token, '/imagineart', body, signal),
+    imagineartUpload: (file, signal) => request(token, '/imagineart/upload', file, signal),
+    imagineartResult: (body, signal) => request(token, '/imagineart/result', body, signal),
     localTrain: (body, signal) => request(token, '/training', body, signal),
     agent: (body) => request(token, '/agent', body),
     sdkGrants: body => request(token, '/sdk/grants', body),
