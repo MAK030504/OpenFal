@@ -115,7 +115,7 @@ test('custom Colab notebook contains escaped prompt, selected model and empty ou
   expect(notebook.cells[3].source[1]).toContain(JSON.stringify(input))
   expect(notebook.cells[3].source[2]).toContain('True')
   for (const cell of notebook.cells.filter((c) => c.cell_type === 'code')) expect(cell.outputs).toEqual([])
-  await root.getByLabel('Import Colab result').setInputFiles('web/public/portrait.jpg')
+  await root.getByLabel('Import Colab result').setInputFiles('docs/real-runs/subjects/portrait.jpg')
   await expect(page).toHaveURL(/#assets\//)
 })
 test('compatible catalog comparisons open with both models already selected', async ({ page }) => {

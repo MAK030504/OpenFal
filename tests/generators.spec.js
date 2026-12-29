@@ -94,7 +94,7 @@ test('paid generator uses separate quote and generation approvals, then tracks t
   await page.goto('/#tools/kling-image-4')
   const form = page.locator('.fg-compose')
   await form.getByLabel('Image prompt').fill('Studio shot')
-  await form.getByLabel('Reference image').setInputFiles('web/public/portrait.jpg')
+  await form.getByLabel('Reference image').setInputFiles('docs/real-runs/subjects/portrait.jpg')
   await expect(form.getByText('Remove image')).toBeVisible()
   const submit = form.getByText('Generate image', { exact: true })
   await submit.click()
@@ -132,7 +132,7 @@ test('reference video protects the original file, fills local controls and trans
   await form.getByLabel('Video prompt').fill('Camera moves right')
   await form.getByText('Generate video').click()
   await expect(form).toContainText('Choose a starting image')
-  await form.getByLabel('Reference image').setInputFiles('web/public/portrait.jpg')
+  await form.getByLabel('Reference image').setInputFiles('docs/real-runs/subjects/portrait.jpg')
   await expect(form.getByText('Remove image')).toBeVisible()
   expect(
     await page
@@ -188,7 +188,7 @@ test('text-only video opens the actual text endpoint and a new reference locks f
   const reference = page.locator('.fg-doc')
   await expect(reference).toHaveAttribute('href', '#detail/' + encodeURIComponent(tool.endpoint) + '/api')
   await form.getByLabel('Use text only').uncheck()
-  await form.getByLabel('Reference image').setInputFiles('web/public/portrait.jpg')
+  await form.getByLabel('Reference image').setInputFiles('docs/real-runs/subjects/portrait.jpg')
   await expect(form.getByText('Remove image')).toBeVisible()
   await expect(reference).toHaveAttribute('href', '#detail/' + encodeURIComponent(tool.reference) + '/api')
   const files = (name) => page.locator('.ft-clip [name=' + name + ']').evaluate((el) => el.files.length)

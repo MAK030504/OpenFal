@@ -75,7 +75,7 @@ try {
     await page.getByLabel('Video prompt').fill('The subject turns slowly towards the window in warm light.')
     const panel = page.locator('.ft-local-video')
     await panel.locator('summary').click()
-    await panel.getByLabel('Start frame').setInputFiles('web/public/portrait.jpg')
+    await panel.getByLabel('Start frame').setInputFiles('docs/real-runs/subjects/portrait.jpg')
     await panel.getByLabel('Duration').selectOption('3')
     page.on('dialog', (d) => d.message().includes('local ComfyUI') ? d.accept() : d.dismiss())
     await panel.getByText('Generate locally', { exact: true }).click()

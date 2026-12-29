@@ -27221,7 +27221,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-The portrait example in the browser image tools is from Unsplash.
+The archived portrait test fixture under docs/real-runs/subjects is from Unsplash.
+The browser examples use original OpenFal studio illustrations.
 https://images.unsplash.com/photo-1534528741775-53994a69daeb
 https://unsplash.com/license
 

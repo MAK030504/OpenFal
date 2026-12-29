@@ -35,7 +35,8 @@ try {
   const note = work.getByRole('status')
   await work.locator('select[name=subject]').selectOption('auto')
   for (const name of ['portrait', 'product-shot', 'figurine', 'headshot']) {
-    const source = 'web/public/' + (name === 'portrait' ? '' : 'studio-art/') + name + '.jpg'
+    const source = (name === 'portrait' ? target : 'web/public/studio-art/') + name + '.jpg'
+    const fixture = name === 'portrait' ? target + name + '.png' : undefined
     await work.getByLabel('Upload image').setInputFiles(source)
     await note.filter({ hasText: name + '.jpg' }).waitFor()
     const start = performance.now()
@@ -63,10 +64,10 @@ try {
     })
     const [file] = await Promise.all([page.waitForEvent('download'), work.locator('a[download]').click()])
     const bytes = await readFile(await file.path())
-    const record = { source, seconds, ...metrics, sha256: createHash('sha256').update(bytes).digest('hex') }
+    const record = { source, fixture, seconds, ...metrics, sha256: createHash('sha256').update(bytes).digest('hex') }
     console.log(record)
     assert(metrics.solid > 500 && metrics.edge > 100 && metrics.removed > 500)
-    await writeFile('web/public/example-cuts/' + name + '.png', bytes)
+    await writeFile(fixture || 'web/public/example-cuts/' + name + '.png', bytes)
     records.push(record)
   }
   assert.deepEqual(errors, [])

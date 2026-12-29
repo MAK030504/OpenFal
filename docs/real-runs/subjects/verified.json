@@ -6,7 +6,8 @@
   "browser": "159.0.8154.113",
   "records": [
     {
-      "source": "web/public/portrait.jpg",
+      "source": "docs/real-runs/subjects/portrait.jpg",
+      "fixture": "docs/real-runs/subjects/portrait.png",
       "seconds": 1.96,
       "width": 1000,
       "height": 1250,
