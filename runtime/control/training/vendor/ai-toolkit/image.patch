@@ -1,0 +1,7 @@
+--- a/requirements_base.txt
++++ b/requirements_base.txt
+@@ -42,4 +42,3 @@
+ av==16.0.1
+ torchcodec==0.15.0
+ librosa==0.11.0
+-mutagen==1.47.0
