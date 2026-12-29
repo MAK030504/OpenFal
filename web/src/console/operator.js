@@ -272,6 +272,8 @@ export async function operator(ctx) {
             </form>
             <details>
               <summary>Revisions and API</summary>
+              <p>Each example submits one job. Set STUDIO_TOKEN privately to the pairing token on this computer.</p>
+              ${a.paused ? html`<p>Resume this endpoint before submitting jobs to any revision.</p>` : ''}
               ${data.releases
                 .filter((r) => r.name === a.name)
                 .map(
@@ -297,15 +299,15 @@ export async function operator(ctx) {
                         </details>` : ''}
                     </div>`,
                 )}
-              <p>The examples below use the active revision. Set STUDIO_TOKEN to the pairing token on this computer and keep it private.</p>
+              <p>The examples below use the active revision. The control request returns a job ID you can open in <a href="#local">Local queue</a>.</p>
               ${snippet('curl ' + runnerURL.origin + '/control -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ action: 'submit', name: a.name, input: { prompt: 'A pine forest' } }) + String.fromCharCode(39))}
               <h4>Local queue API</h4>
               <p>
-                Use the owner token on this computer. The submission returns authenticated status, cancel and
-                result URLs.
+                The submission returns status, cancel and result URLs. Send the same Authorization header
+                when checking status or fetching a result with GET. Use PUT to cancel a waiting job.
               </p>
               ${snippet('curl ' + runnerURL.origin + '/local/' + a.name + ' -H "Authorization: Key $STUDIO_TOKEN" -H "Content-Type: application/json" -d ' + String.fromCharCode(39) + JSON.stringify({ prompt: 'A pine forest' }) + String.fromCharCode(39))}
-              <p>Node.js from the repository root</p>
+              <p>For Node.js, save this as <code>example.mjs</code> in the OpenFal folder and run <code>node example.mjs</code>.</p>
               ${snippet('import { localClient } from "./runtime/local-client.mjs"\nconst client = localClient(process.env.STUDIO_TOKEN, ' + (runnerURL.port || 80) + ')\nconst { data } = await client.subscribe("local/' + a.name + '", { input: { prompt: "A pine forest" } })\nconsole.log(data.images[0].url)')}
               <pre>${JSON.stringify(data.inputSchema, null, 2)}</pre>
             </details>
