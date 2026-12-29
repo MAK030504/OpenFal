@@ -265,3 +265,19 @@
     min-height: 160px;
   }
 }
+.mc-remote {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mc-remote select {
+  display: block;
+  max-width: 100%;
+  margin: 6px 0;
+  padding: 6px;
+}
+.mc-remote details {
+  margin-top: 12px;
+}
+.mc-remote summary {
+  cursor: pointer;
+}

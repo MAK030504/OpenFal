@@ -1,9 +1,11 @@
 import { html, render } from 'lit-html'
 import { download } from '../console/store.js'
+import { relay } from './profiles.js'
+import { remoteSetup } from './remote.js'
 import './style.css'
 
 const docs = 'https://fal.ai/docs/documentation/setting-up/mcp'
-export const relay = 'https://mcp.fal.ai/mcp-relay'
+export { relay }
 export const clients = [
   ['OpenFal', '#mcp'],
   ['ChatGPT', 'https://chatgpt.com/plugins/fal'],
@@ -50,27 +52,10 @@ const examples = [
   ['submit', { name: 'landscape', prompt: 'Snow on tall pines at sunrise', seed: 27 }],
   ['result', { id: '<job id returned by submit>' }],
 ]
-export const guideQuestions = [
-  [
-    'Does this run on GitHub Pages?',
-    'You can explore this guide, prepare a configuration and use browser tools here. A desktop MCP client launches the local Node process on your computer.',
-  ],
-  [
-    'What can I do without a GPU?',
-    'Search the catalog with no credentials. Pair a runner and deploy a CPU endpoint to render procedural landscapes. Local AI generation requires ComfyUI and a checkpoint.',
-  ],
-  [
-    'Which tools can spend money?',
-    'The bundled MCP server searches offline and uses local endpoints. Hosted fal connectors use a separate service and may incur fees. Keep provider keys and the runner token private.',
-  ],
-  [
-    'How do I disconnect?',
-    'Remove the connector in your client and stop its local process. Restart the runner to revoke its temporary pairing token. Manage any hosted authorization separately in your account.',
-  ],
-]
 export function mountGuide(root) {
   let current = 0,
-    path = '/absolute/path/OpenFal/runtime/mcp.mjs',
+    path = '',
+    scope = 'generation',
     message = '',
     example = 0
   const validPath = () => /^(?:[A-Za-z]:[\\/]|\/)(?:[^\r\n]*[\\/])?runtime[\\/]mcp\.mjs$/.test(path)
@@ -78,6 +63,7 @@ export function mountGuide(root) {
   const call = () => JSON.stringify({ name: examples[example][0], arguments: examples[example][1] }, null, 2)
   const choose = (i, jump = false) => {
     current = i
+    scope = 'generation'
     message = ''
     draw()
     if (jump) root.querySelector('.mc-setup').scrollIntoView()
@@ -131,16 +117,15 @@ export function mountGuide(root) {
                           stdio support.
                         </li>
                         <li>
-                          Restart your client and try <code>search_models</code>. For generation, deploy a
-                          local endpoint and supply <code>STUDIO_TOKEN</code> privately in the client
-                          environment.
+                          Restart your client and try <code>search_models</code>. For generation, limit your client to one
+                          endpoint in <a href="#mcp">SDK access</a>. Use its scoped configuration and keep the token private.
                         </li>
                       </ol>
                       <a href="#mcp" class="fp-btn">Runner settings →</a>
                     </div>
                     <div>
                       <label
-                        >Server script path<input
+                        >Server script path<input placeholder="/path/to/OpenFal/runtime/mcp.mjs"
                           .value=${path}
                           @input=${(e) => {
                             path = e.target.value
@@ -165,20 +150,16 @@ export function mountGuide(root) {
                 : html` <div>
                       <h3>Hosted fal · ${label}</h3>
                       <ol>
-                        <li>Open the provider’s connector or setup guide.</li>
+                        <li>For media generation, open the connector or setup guide.</li>
                         <li>Review the account permissions and charges before authorizing the connection.</li>
                         <li>Ask your client to list the available models.</li>
                       </ol>
                       <a class="fp-btn" href=${url} target="_blank" rel="noreferrer">Open ${label} setup ↗</a>
                     </div>
                     <div>
-                      <h3>Remote server</h3>
-                      <pre>${relay}</pre>
-                      <button @click=${() => copy(relay)}>Copy URL</button>
-                      <p>
-                        This connects to fal’s hosted service. Never send a local pairing token to a hosted
-                        connector.
-                      </p>
+                      <h3>Manual connection</h3>
+                      ${remoteSetup(scope, (next) => { scope = next; message = ''; draw() },
+                        (value, label) => html`<button @click=${() => copy(value)}>${label}</button>`)}
                       <span role="status">${message}</span>
                     </div>`
             }
@@ -206,8 +187,9 @@ export function mountGuide(root) {
             <div>
               <h3>Examples</h3>
               <p>
-                Choose a tool to inspect its arguments. Use your own endpoint name or job ID. Copying an
-                example does not run it.
+                These examples use the local server. Search works offline. The other tools require STUDIO_TOKEN in
+                the private client environment and a local runner on port 8789. With a scoped token, use the
+                <a href="#mcp">SDK examples</a> instead.
               </p>
               ${examples.map(
                 ([name], i) =>

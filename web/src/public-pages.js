@@ -2,7 +2,7 @@ import { directoryFooter } from './directory-footer.js'
 import { mountLibrary } from './models/guide.js'
 import catalog from './catalog.json'
 import './public-pages.css'
-import { mountGuide, guideQuestions } from './connectors/index.js'
+import { mountGuide } from './connectors/index.js'
 
 const repo = 'https://github.com/imagine-art/OpenFal',
   docs = repo + '#quick-start'
@@ -187,9 +187,7 @@ export function mountPublic(host, route, id, runner) {
       : '') +
     nav +
     pages[route]() +
-    `<div class="fp-block"><h2>FAQ</h2>${(route === 'connectors'
-      ? guideQuestions
-      : [
+    (route === 'connectors' ? '' : `<div class="fp-block"><h2>FAQ</h2>${[
           [
             'Where are my workloads hosted?',
             'OpenFal connects to your provider or local hardware. Hosting and service guarantees depend on your own infrastructure agreement.',
@@ -202,10 +200,8 @@ export function mountPublic(host, route, id, runner) {
             'Which tool should I try first?',
             'Open the dashboard and connect your runner. Choose a model in Explore and review its inputs before submitting.',
           ],
-        ]
-    )
-      .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
-      .join('')}</div>` +
+        ].map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
+      .join('')}</div>`) +
     finish
   const announcement = host.querySelector('.ft-news')
   if (announcement) announcement.querySelector('button').onclick = () => announcement.remove()

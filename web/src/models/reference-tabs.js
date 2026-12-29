@@ -1,5 +1,8 @@
-import { html, render } from 'lit-html'
+import { html, render, nothing } from 'lit-html'
 import { relay, clients } from '../connectors/index.js'
+import { cliExamples } from '../connectors/profiles.js'
+import { remoteSetup } from '../connectors/remote.js'
+import { exampleInput } from './request-examples.js'
 import { promptsFor } from './starter-scenes.js'
 import './reference-tabs.css'
 
@@ -24,7 +27,9 @@ function copy(value, label = 'Copy') {
 export function modelExamples(root, { id, model, info, apply }) {
   root.className = 'model-examples'
   const suggested = promptsFor(model)
-  const examples = suggested.length ? suggested : [{ scene: 'studio-arc', prompt: '' }]
+  const textKey = ['text', 'script', 'description'].find((key) => model.input.properties?.[key]?.type === 'string')
+  const examples = suggested.length ? suggested : [{ scene: 'studio-arc',
+    prompt: textKey ? 'The last ferry leaves the island just before sunset.' : '' }]
   const clean = Object.fromEntries(
     Object.entries(model.input.properties || {})
       .map(([key, field]) => [key, field.default])
@@ -36,7 +41,8 @@ export function modelExamples(root, { id, model, info, apply }) {
       ),
   )
   const card = ({ scene, prompt }, i) => {
-    const data = prompt ? { ...clean, prompt } : clean
+    const data = prompt ? { ...clean, [suggested.length ? 'prompt' : textKey]: prompt } : clean
+    const missing = (model.input.required || []).filter((key) => !Object.hasOwn(data, key))
     const json = JSON.stringify(data, null, 2)
     return html`<article>
       <button class="ex-use" type="button" @click=${() => apply(data)} aria-label=${'Try example ' + (i + 1)}>
@@ -50,6 +56,7 @@ export function modelExamples(root, { id, model, info, apply }) {
           Try in Playground ↗
         </button>
       </div>
+      ${missing.length ? html`<p>Also required in Playground · ${missing.join(', ')}</p>` : nothing}
       <details>
         <summary>Input JSON</summary>
         <pre>${json}</pre>
@@ -69,7 +76,7 @@ export function modelExamples(root, { id, model, info, apply }) {
   )
 }
 
-export function modelSetup(root, { id, model, title, info }) {
+export function modelSetup(root, { id, model, title, info, draft = {} }) {
   root.className = 'model-setup'
   const linkFor = (label) => clients.find(([name]) => name === label)?.[1]
   const available = [
@@ -124,16 +131,19 @@ export function modelSetup(root, { id, model, title, info }) {
     [
       'OpenFal',
       null,
-      '#mcp',
-      'Open the local guide, set the path to the installed server and copy the configuration. Local model search needs no key.',
+      '#connectors',
+      'Enter the installed script path and download the local configuration. Offline discovery needs no key.',
     ],
   ]
-  let selected = 2
+  let selected = 2, scope = 'generation'
+  const cli = cliExamples(id)
+  const lookup = JSON.stringify({ name: 'search_models', arguments: { query: id, limit: 1 } }, null, 2)
   const show = () => {
     const [label, slug, target, step] = available[selected]
     const plain = target.startsWith('https://') || target.startsWith('#')
     const doc = slug ? info.mcp + '/' + slug : '#mcp'
-    const query = 'Find ' + id + ' and describe its required inputs. Do not create a job.'
+    const query = slug ? 'Find ' + id + ' and describe its required inputs. Do not create a job.' :
+      'Use search_models to find ' + id + '. Show its task and any bundled schema. Do not create a job.'
     const setup = [label, target, step, query].join('\n\n')
     render(
       html`<h2>${title || id} MCP setup</h2>
@@ -146,6 +156,7 @@ export function modelSetup(root, { id, model, title, info }) {
                 aria-pressed=${selected === i}
                 @click=${(e) => {
                   selected = i
+                  scope = 'generation'
                   show()
                   e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
                 }}
@@ -175,11 +186,33 @@ export function modelSetup(root, { id, model, title, info }) {
               ${copy(query, 'Copy test request')}
             </li>
           </ol>
+        </section>
+        <section class="setup-options">
           <details>
-            <summary>Manual setup</summary>
-            <p>Remote server with browser authorization</p>
-            <code>${relay}</code> ${copy(relay, 'Copy URL')}
-            <p>No API key is stored on this page.</p>
+            <summary>${slug ? 'Manual setup' : 'Offline catalog lookup'}</summary>
+            ${slug ? remoteSetup(scope, (next) => { scope = next; show() }, copy, id) :
+            html`<pre>${lookup}</pre>${copy(lookup, 'Copy local call')}
+              <p>For generation, <a href="#mcp">authorize a single model</a> and set a request limit.</p>`}
+          </details>
+          <details>
+            <summary>Advanced · Terminal and request recovery</summary>
+            <p><a href="https://github.com/fal-ai-community/genmedia-cli">Install genmedia</a> and set FAL_KEY privately.
+              Inspect this model and its price before spending any credits.</p>
+            <pre>${cli.inspect}</pre>${copy(cli.inspect, 'Copy checks')}
+            <pre>${cli.flags}</pre>${copy(cli.flags, 'Copy input help')}
+            ${Object.keys(draft).length ? html`<details>
+              <summary>Review my draft before sharing</summary>
+              <p>Includes your typed text. Replace any private fields and attachments before use.</p>
+              <pre>${JSON.stringify(exampleInput(draft), null, 2)}</pre>
+              ${copy(JSON.stringify(exampleInput(draft), null, 2), 'Copy draft JSON')}
+            </details>` : nothing}
+            <p>For an existing job, set REQUEST_ID to the original ID. Check before retrying. Cancellation may still incur charges.</p>
+            <pre>${cli.check}</pre>${copy(cli.check, 'Copy status command')}
+            <pre>${cli.download}</pre>${copy(cli.download, 'Copy download command')}
+            <pre>${cli.cancel}</pre>${copy(cli.cancel, 'Copy cancellation command')}
+            <p>Use <a href="#deployments">Deployments</a> for local endpoints.
+              The separate <a href="https://fal.ai/docs/documentation/deployment/deploy-to-production">fal CLI</a>
+              deploys serverless apps with an authorized account.</p>
           </details>
         </section>
         <p>
