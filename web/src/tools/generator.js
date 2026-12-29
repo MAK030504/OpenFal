@@ -240,6 +240,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
               : 'Requires your ' + provider.value + ' key. Choose Generate to open setup. Provider fees apply.',
       )
   }
+  const transferred = new WeakMap()
   function syncFile() {
     remove.hidden = !inputFile
     attach.querySelector('span').textContent = inputFile?.name || 'Attach a sample photo'
@@ -247,11 +248,14 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     graphic.textContent = source ? '' : '+'
     graphic.style.backgroundImage = source ? 'url("' + source + '")' : ''
     if (video) {
-      for (const target of [$('.ft-local-video input[type=file]'), $('.ft-clip input[type=file]')]) {
-        if (!target) continue
+      for (const target of [$('.ft-local-video [name=start]'), $('.ft-clip [name=photos]')]) {
+        if (!target || target.matches(':disabled')) continue
+        // Leave independently edited frames and the source movie untouched.
+        if (target.files.length && target.files !== transferred.get(target)) continue
         const data = new DataTransfer()
         if (inputFile) data.items.add(inputFile)
         target.files = data.files
+        transferred.set(target, target.files)
         target.dispatchEvent(new Event('change', { bubbles: true }))
       }
     }
