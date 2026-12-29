@@ -156,3 +156,61 @@ body > dialog a:not(.primary) {
 body > dialog [hidden] {
   display: none !important;
 }
+#availableModels:empty {
+  display: none;
+}
+#chooseProvider {
+  border: 1px solid #dedee3;
+  border-radius: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+}
+#chooseProvider summary {
+  font-weight: 550;
+  cursor: pointer;
+  list-style: revert;
+}
+#chooseProvider p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+#providerList {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+#chooseProvider #providerList a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  background: #f6f6f8;
+  text-decoration: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #202124;
+  font-weight: 530;
+  gap: 8px;
+}
+#chooseProvider #providerList a:is(:hover, [aria-current]) {
+  border-color: #783afb;
+  background: #f6f1ff;
+}
+#providerList small {
+  font-size: 12px;
+}
+#ownModels > a[href='#colab'] {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 10px;
+  text-decoration: none;
+  border: 1px solid #ddd;
+}
+#browserModels a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+}

@@ -25,8 +25,19 @@ async function downloadLink(link) {
         : arch === 'x64' && linux
           ? 'linux-x64'
           : ''
-  if (!target) return
+  if (!target) {
+    if (
+      /Android|iPhone|iPad/i.test(navigator.userAgent) ||
+      (/Mac/i.test(os) && navigator.maxTouchPoints > 1)
+    ) {
+      link.textContent = 'See desktop downloads'
+      document.querySelector('#openHint').textContent =
+        'Open the Mac, Windows or Linux app on a computer. On this device, choose a browser tool below.'
+    }
+    return
+  }
   link.href = release + '/download/OpenFal-' + target + '.zip'
+  document.querySelector('#providerApp').href = link.href
   link.textContent = 'Download for ' + (mac ? 'Mac' : win ? 'Windows' : 'Linux')
   document.querySelector('#openHint').textContent =
     'Unzip, then open Start OpenFal.' +
@@ -37,7 +48,39 @@ async function downloadLink(link) {
 export function setupChooser($, install) {
   const dialog = $('body > dialog')
   const options = [$('#automaticChoice'), $('#manualChoice')]
-  let status, selected, manual = false, pending = false
+  let status,
+    selected,
+    manual = false,
+    pending = false
+  const providers = { fal: 'fal', replicate: 'Replicate', imagineart: 'ImagineArt' }
+  let usePreference = !location.hash,
+    preferred
+  function providerChoices() {
+    const hasKey = (id) => status?.providers?.includes(id)
+    const keys = Object.keys(providers).filter(hasKey)
+    const choices = Object.entries(providers).sort(
+      ([a], [b]) =>
+        Number(b === preferred) - Number(a === preferred) ||
+        Number(hasKey(b) || false) - Number(hasKey(a) || false),
+    )
+    $('#providerGuide').textContent = keys.length
+      ? 'Choose a service. Running a model may incur provider fees.'
+      : 'Open Start with provider in the desktop download. Choose your service and paste your key in that window. You can explore the models here first.'
+    $('#providerApp').hidden = !!status
+    $('#providerList').replaceChildren(
+      ...choices.map(([id, title]) => {
+        const a = document.createElement('a')
+        a.href = '#playground/' + id
+        const label = document.createElement('span')
+        label.textContent = title
+        const action = document.createElement('small')
+        action.textContent = hasKey(id) ? 'Key added · Open →' : 'Explore →'
+        if (id === preferred) a.setAttribute('aria-current', 'true')
+        a.append(label, action)
+        return a
+      }),
+    )
+  }
   const go = (name) => {
     $('#checkpoint').value = name
     $('#checkpoint').dispatchEvent(new Event('input', { bubbles: true }))
@@ -66,6 +109,7 @@ export function setupChooser($, install) {
     options.forEach((el, i) => el.setAttribute('aria-pressed', String(i === Number(manual))))
     $('#autoModels').hidden = manual
     $('#ownModels').hidden = !manual
+    providerChoices()
     const r = automatic(status)
     const ready = readyName(status)
     const installed = status?.comfy ? status.models : []
@@ -77,12 +121,14 @@ export function setupChooser($, install) {
     $('#availableModels').replaceChildren(
       ...(canInstall ? [pick('Download ' + r.name + ' · ' + r.gb + ' GB', () => start(r, false))] : []),
       ...installed.map((name) => pick(displayName(name), () => go(name))),
-      ...restricted.map((m) => pick(displayName(m.name) + ' · ' + m.gb + ' GB · Restricted license', () => {
-        selected = m
-        render()
-        $('#installReview').open = true
-        target.scrollIntoView({ block: 'nearest' })
-      })),
+      ...restricted.map((m) =>
+        pick(displayName(m.name) + ' · ' + m.gb + ' GB · Restricted license', () => {
+          selected = m
+          render()
+          $('#installReview').open = true
+          target.scrollIntoView({ block: 'nearest' })
+        }),
+      ),
     )
     $('#getApp').hidden = !!status
     $('#readyInfo').hidden = !status
@@ -100,12 +146,12 @@ export function setupChooser($, install) {
       : !status
         ? 'Open the local app to find an image model that fits your computer.'
         : !status.comfy
-          ? ({
-            start: 'Start ComfyUI to check which model fits this computer.',
-            opening: 'Opening ComfyUI. Finish any first-time setup in its window.',
-            restart: 'Reopen OpenFal to connect the newly installed app.',
-            install: 'Get ComfyUI and choose local processing. Then reopen OpenFal.',
-          })[desktop] || 'Open ComfyUI on this computer, then check again.'
+          ? {
+              start: 'Start ComfyUI to check which model fits this computer.',
+              opening: 'Opening ComfyUI. Finish any first-time setup in its window.',
+              restart: 'Reopen OpenFal to connect the newly installed app.',
+              install: 'Get ComfyUI and choose local processing. Then reopen OpenFal.',
+            }[desktop] || 'Open ComfyUI on this computer, then check again.'
           : busy
             ? 'Keep the app open while your model downloads.'
             : canInstall
@@ -147,12 +193,22 @@ export function setupChooser($, install) {
     if (!pending && !status?.installing) selected = null
     render()
   }
-  options.forEach((el, i) => (el.onclick = () => select(!!i)))
+  options.forEach(
+    (el, i) =>
+      (el.onclick = () => {
+        usePreference = false
+        select(!!i)
+      }),
+  )
   dialog.addEventListener('click', (event) => {
     if (event.target.closest('a[href^="#"]')) dialog.close()
   })
   dialog.addEventListener('close', () => {
-    try { sessionStorage.setItem('openfal:chosen', '1') } catch { /* Private tabs */ }
+    try {
+      sessionStorage.setItem('openfal:chosen', '1')
+    } catch {
+      /* Private tabs */
+    }
     if (/^#setup(\/|$)/.test(location.hash)) history.replaceState(null, '', '#home')
   })
   downloadLink($('#getApp a'))
@@ -161,6 +217,16 @@ export function setupChooser($, install) {
     select,
     update(value) {
       status = value
+      preferred =
+        Object.hasOwn(providers, status?.preferredProvider) &&
+        status.providers?.includes(status.preferredProvider)
+          ? status.preferredProvider
+          : null
+      if (preferred && usePreference) {
+        manual = true
+        $('#chooseProvider').open = true
+        usePreference = false
+      }
       if (!status) selected = null
       render()
     },

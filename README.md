@@ -174,7 +174,9 @@ Open **Products → Google Colab** or follow the link from Sandbox. Keep **Z-Ima
 
 ## Provider keys
 
-Cloud text-to-image works without ComfyUI. Set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
+For fal, Replicate or ImagineArt, open **Start with provider** in the desktop ZIP. Choose a service with the arrow keys and press Enter. Paste your key into the masked launcher prompt. OpenFal highlights that provider in **Choose a model**. No image runs until you choose Run. Close the launcher to end the session. [See the setup screens](docs/start/README.md).
+
+Cloud text-to-image works without ComfyUI. For manual setup set the relevant environment variable in your runner terminal before starting `node runtime/server.mjs`, then pair through **Choose model → Advanced connection settings**. Keep provider keys out of the browser, repository and Pages build.
 
 | Provider | Runner environment variable | Image model |
 |---|---|---|

@@ -332,12 +332,17 @@
             <button id="checkAgain">Check again</button>
           </div>
           <p>Or use a tool in this tab</p>
-          <div id="browserModels"><a href="#playground/sprite">Draw pixel art</a><a href="#speech">Read text aloud</a><a href="#tools/image-upscaler">Upscale a photo</a><a href="#mesh">Create depth</a></div>
+          <div id="browserModels"><a href="#playground/browser">Try a landscape</a><a href="#playground/sprite">Draw pixel art</a><a href="#speech">Read text aloud</a><a href="#tools/image-upscaler">Upscale a photo</a><a href="#mesh">Create depth</a></div>
         </section>
         <section id="ownModels" hidden>
           <div id="availableModels"></div>
           <a class="primary" href="#models">Browse all models</a>
-          <a href="#explore">Use my provider</a>
+          <details id="chooseProvider">
+            <summary>Use my provider</summary>
+            <p id="providerGuide"></p>
+            <a id="providerApp" href="https://github.com/imagine-art/OpenFal/releases/latest" rel="noopener" target="_blank">Get the local app</a>
+            <div id="providerList"></div>
+          </details>
           <a href="#colab">Run on Google Colab</a>
           <p>Browser tools work here. Paid models require a provider key and a separate run.</p>
         </section>
