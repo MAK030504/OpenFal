@@ -124,6 +124,9 @@ export function requests(ctx) {
       <div class="oc-actions">
         ${picture ? html`<a class="oc-main" href=${'#assets/' + row.asset}>View asset →</a>` : nothing}
         ${canReopen ? html`<button @click=${() => ctx.prefill({ ...row.input, provider: row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider })}>Open in Playground</button>` : nothing}
+        ${row.endpoint === 'fal-ai/flux-lora-fast-training' && row.external && validRequest(row.endpoint, row.external)
+          ? html`<a class="oc-main" href=${'#training/' + row.external}>Open training job</a>`
+          : nothing}
         ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
       </div>
       ${recoverable && pending ? html`<p>Use Queue to check progress or request cancellation. Checking will not submit a new run.</p>` : nothing}

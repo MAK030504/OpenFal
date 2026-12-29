@@ -66,7 +66,10 @@ function buildInput({
   if (kind === 'train') {
     if (rights !== true || !/^[a-z0-9_]{2,32}$/i.test(trigger || '') || ![500, 1000, 1500].includes(steps))
       throw Error('Check dataset rights, trigger and training steps.')
+    if (typeof source !== 'string' || source.length > Math.ceil(10 * 1024 * 1024 / 3) * 4 + 28)
+      throw Error('Choose a dataset up to 10 MB.')
     return {
+      data_archive_format: 'zip',
       images_data_url: dataFile(source, /^data:application\/zip;base64,UEs/),
       trigger_word: trigger,
       is_style: true,
@@ -105,6 +108,8 @@ export async function runMedia(request, client) {
     if (request.confirmed !== true) throw Error('Confirm provider charges before sending.')
     const input = buildInput(request)
     const { request_id } = await client.queue.submit(endpoint, { input })
+    if (!/^[a-z0-9_-]{1,128}$/i.test(request_id || ''))
+      throw Error('No request ID returned. Check your provider history before paying again.')
     return { requestId: request_id }
   }
   if (!/^[a-z0-9_-]{1,128}$/i.test(requestId || '')) throw Error('Invalid request ID.')
@@ -114,8 +119,13 @@ export async function runMedia(request, client) {
     return { status: 'Cancellation requested' }
   }
   if (action !== 'status') throw Error('Unknown media action.')
-  const { status } = await client.queue.status(endpoint, params)
-  if (status !== 'COMPLETED') return { status }
+  const progress = await client.queue.status(endpoint, kind === 'train' ? { ...params, logs: true } : params)
+  const { status } = progress
+  const details = kind !== 'train' ? {} : {
+    position: progress.queue_position,
+    logs: progress.logs?.slice(-20).map((entry) => String(entry.message).slice(0, 500)),
+  }
+  if (status !== 'COMPLETED') return { status, ...details }
   const { data } = await client.queue.result(endpoint, params)
   const output = {
     train: data.diffusers_lora_file,
@@ -129,7 +139,8 @@ export async function runMedia(request, client) {
     style: data.images?.[0],
   }[kind]
   if (!/^https:\/\//.test(output?.url)) throw Error('Result unavailable. Check the provider queue.')
-  return { status, url: output.url }
+  if (kind === 'train' && /^https:\/\//.test(data.config_file?.url)) details.config = data.config_file.url
+  return { status, url: output.url, ...details }
 }
 export default {
   id: 'media',

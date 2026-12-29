@@ -94,6 +94,8 @@ export function createRecorder(client, landscape) {
       events: [{ at, state: 'running' }],
     }
     if (billable) row.submission = await submissionKey(provider, endpoint, input)
+    if (endpoint === 'fal-ai/flux-lora-fast-training')
+      row.training = { trigger: input.trigger, steps: input.steps }
     if (!billable || endpoint === provider)
       row.input = {
         prompt: input.prompt,
@@ -174,7 +176,7 @@ export function createRecorder(client, landscape) {
       const result = await call()
       await db.runs
         .filter((row) => row.endpoint === endpoint && row.external === body.requestId)
-        .modify({ state: result.status.toLowerCase(), ended: Date.now() })
+        .modify((row) => addEvent(row, result.status === 'Cancellation requested' ? 'cancel requested' : result.status))
         .catch(() => {})
       return result
     },
