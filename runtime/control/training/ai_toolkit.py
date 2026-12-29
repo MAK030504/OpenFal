@@ -37,20 +37,25 @@ def setup():
         raise RuntimeError("Install Python 3.11 with venv and retry setup.")
     if not shutil.which("git") or not shutil.which("nvidia-smi"):
         raise RuntimeError("Install Git and the NVIDIA GPU driver on your Linux machine first.")
-    report("Getting the pinned training software")
-    # Keep downloads and the checkout out of the studio and out of saved jobs.
+    report("Getting the matching AI Toolkit libraries")
+    # The CLI, jobs, trainer and model implementation ship in the studio.
+    # Fetch only companion modules and configuration into the private environment.
     SOURCE.mkdir(exist_ok=True)
     git = ["git", "-C", SOURCE]
     for args in (["init", "-q"], ["config", "remote.origin.url", "https://github.com/ostris/ai-toolkit.git"],
-                 ["sparse-checkout", "set", "config", "jobs", "toolkit", "extensions",
-                  "extensions_built_in/sd_trainer", "extensions_built_in/diffusion_models",
-                  "extensions_built_in/flex2"],
+                 ["config", "remote.origin.promisor", "true"],
+                 ["sparse-checkout", "set", "--no-cone", "/LICENSE", "/info.py", "/version.py",
+                  "/config/", "/toolkit/", "!/toolkit/job.py", "!/toolkit/keymaps/*.safetensors",
+                  "/extensions_built_in/diffusion_models/", "!/extensions_built_in/diffusion_models/z_image/",
+                  "/extensions_built_in/flex2/"],
                  ["fetch", "--depth=1", "--filter=blob:none", "origin", PIN],
-                 ["checkout", "--detach", PIN], ["restore", "--source", PIN, "--", "requirements_base.txt"]):
+                 ["checkout", "--detach", PIN]):
         subprocess.run(git + args, check=True)
-    for name in ("run.py", "requirements.txt", "requirements_base.txt"):
-        if (SOURCE / name).read_bytes() != (VENDOR / name).read_bytes():
-            raise RuntimeError("The downloaded trainer differs from the pinned release.")
+    (SOURCE / "extensions").mkdir(exist_ok=True)
+    for path in [*VENDOR.rglob("*.py"), VENDOR / "requirements.txt", VENDOR / "requirements_base.txt"]:
+        destination = SOURCE / path.relative_to(VENDOR)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
     subprocess.run(git + ["apply", VENDOR / "image.patch"], check=True)
     report("Creating a separate Python environment")
     subprocess.run([sys.executable, "-I", "-m", "venv", ROOT / "venv"], check=True)
@@ -94,7 +99,7 @@ def recipe():
                          quantize_te=True, qtype="qfloat8", qtype_te="qfloat8", low_vram=True)
     task["train"].update(steps=info["total"], timestep_type="weighted", skip_first_sample=True,
                          ema_config={"use_ema": False})
-    task["save"].update(save_every=interval, push_to_hub=False)
+    task["save"].update(save_every=interval, save_format="safetensors", push_to_hub=False)
     task["sample"].update(sample_every=interval, format="png", width=512, height=512,
                           prompts=["[trigger] " + info["prompt"]], sample_steps=30, walk_seed=False)
     Path("train.json").write_text(json.dumps(config))
