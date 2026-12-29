@@ -4,8 +4,14 @@ import './market.css'
 function navigation(header) {
   const nav = header.querySelector('nav')
   const products = nav.querySelector('details')
-  const summary = products.querySelector('summary')
-  summary.replaceChildren('Products', createElement(ChevronDown))
+  const menus = [...nav.querySelectorAll('details')]
+  for (const menu of menus) {
+    const summary = menu.querySelector('summary')
+    summary.replaceChildren(menu === products ? 'Products' : 'Resources', createElement(ChevronDown))
+    menu.addEventListener('toggle', () => {
+      if (menu.open) for (const other of menus) if (menu !== other) other.open = false
+    })
+  }
   const toggle = document.createElement('button')
   toggle.type = 'button'
   toggle.className = 'market-menu'
@@ -18,7 +24,7 @@ function navigation(header) {
     toggle.setAttribute('aria-expanded', String(open))
     toggle.replaceChildren(createElement(open ? X : Menu))
     nav.classList.toggle('expanded', open)
-    if (!open) products.open = false
+    if (!open) for (const menu of menus) menu.open = false
   }
   expand(false)
   toggle.onclick = () => expand(!nav.classList.contains('expanded'))
@@ -27,9 +33,10 @@ function navigation(header) {
   })
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
-    if (products.open) {
-      products.open = false
-      summary.focus()
+    const active = menus.find((menu) => menu.open)
+    if (active) {
+      active.open = false
+      active.querySelector('summary').focus()
     } else if (nav.classList.contains('expanded')) {
       expand(false)
       toggle.focus()

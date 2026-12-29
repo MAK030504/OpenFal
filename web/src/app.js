@@ -4,7 +4,7 @@ import { publicRouter } from './public-router.js'
 import { createConsole } from './console/index.js'
 import { createRecorder } from './console/store.js'
 import { mountWorkflows } from './workflows/index.js'
-import { init, detail, renderCatalog, directoryView, priorRequests } from './gallery'
+import { init, detail, renderCatalog, directoryView, priorRequests, browseCollections } from './gallery'
 import './style.css'
 import './product.css'
 import { mountLanding } from './landing.js'
@@ -60,7 +60,12 @@ const examples = [
   'A starry night in the mountains, moonlight over an indigo lake',
   'Ocean blue ridges in the distance, crisp morning air and a pale sun',
 ]
-const spritePrompts = ['A red apple with a green leaf', 'A small white rabbit', 'A tall blue shield', 'A purple mushroom']
+const spritePrompts = [
+  'A red apple with a green leaf',
+  'A small white rabbit',
+  'A tall blue shield',
+  'A purple mushroom',
+]
 const models = {
   browser: [
     'Landscape Studio',
@@ -103,7 +108,8 @@ const rawRunner = setupRunner((status) => {
   select.replaceChildren(...available.map((m) => new Option(displayName(m), m)))
   if (available.includes(previous)) select.value = previous
   else if (recommended) select.value = recommended
-  else if (available.length) select.insertBefore(new Option('Choose a model', '', true, true), select.firstChild)
+  else if (available.length)
+    select.insertBefore(new Option('Choose a model', '', true, true), select.firstChild)
   if (!available.length) select.add(new Option('Choose a model', ''))
   update()
   catalog()
@@ -165,11 +171,11 @@ function update() {
   $('#requestHelp').textContent = sprite()
     ? 'Mini Pixel Art L-P1 runs in this browser. The first use fetches the model and checks its integrity.'
     : browser()
-    ? 'Uses simplex noise in this browser. No network request is made.'
-    : 'Send JSON to ' +
-      generateUrl +
-      ' with Authorization: Bearer <pairing token>.' +
-      (body.image ? ' Replace the image placeholder with a data URL.' : '')
+      ? 'Uses simplex noise in this browser. No network request is made.'
+      : 'Send JSON to ' +
+        generateUrl +
+        ' with Authorization: Bearer <pairing token>.' +
+        (body.image ? ' Replace the image placeholder with a data URL.' : '')
   $('#request pre').textContent = JSON.stringify(body, null, 2)
 }
 function select(providerId) {
@@ -181,11 +187,8 @@ function select(providerId) {
   $('#title').textContent = name
   $('#description').textContent = description
   $('#sectionLabel').textContent = source
-  $('#operation').textContent = browser() && !sprite()
-    ? 'Procedural image'
-    : comfy() && reference
-      ? 'Image to image'
-      : 'Text to image'
+  $('#operation').textContent =
+    browser() && !sprite() ? 'Procedural image' : comfy() && reference ? 'Image to image' : 'Text to image'
   $('#promptHint').hidden = !browser() || sprite()
   $('#output').classList.toggle('pixel-output', sprite())
   $('#seedRow').hidden = $('#seed').disabled = cloud()
@@ -335,6 +338,7 @@ function navigate() {
   }
   document.title = view.charAt(0).toUpperCase() + view.slice(1) + ' · OpenFal'
   if (view === 'workflows' && id) openWorkflow(id)
+  if (view === 'explore') browseCollections()
   if (view === 'models') directoryView(id)
   if (view === 'detail') detail(id, tab)
   if (view === 'jobs') priorRequests()
@@ -398,7 +402,9 @@ async function run(e) {
       $('#stopDrawing').hidden = false
       options = {
         signal: drawing.signal,
-        onProgress(percent, label) { $('#status').textContent = label + ' · ' + percent + '%' },
+        onProgress(percent, label) {
+          $('#status').textContent = label + ' · ' + percent + '%'
+        },
       }
     }
     const image = browser() ? await runner.render(body, options) : (await runner.generate(body)).image
@@ -482,6 +488,7 @@ $('#reset').onclick = () => {
 $('#change').onclick = () => {
   $('#search').value = ''
   catalog()
+  $('#quick-models').open = true
   location.hash = 'explore'
   requestAnimationFrame(() => $('#group').scrollIntoView({ block: 'start' }))
 }
@@ -561,9 +568,17 @@ navigate()
 
 if (!location.hash) {
   let firstVisit = true
-  try { firstVisit = !sessionStorage.getItem('openfal:chosen') } catch { /* Private tabs */ }
+  try {
+    firstVisit = !sessionStorage.getItem('openfal:chosen')
+  } catch {
+    /* Private tabs */
+  }
   if (firstVisit) {
     runner.open()
-    try { sessionStorage.setItem('openfal:chosen', '1') } catch { /* Private tabs */ }
+    try {
+      sessionStorage.setItem('openfal:chosen', '1')
+    } catch {
+      /* Private tabs */
+    }
   }
 }

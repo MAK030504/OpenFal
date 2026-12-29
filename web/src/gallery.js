@@ -34,6 +34,18 @@ let runner,
   active,
   browseTicket,
   retained
+let loaded
+export async function browseCollections() {
+  if (!catalog.index || loaded) return
+  loaded = true
+  try {
+    collections($('#collections'), await directory.index())
+  } catch {
+    loaded = false
+    $('#quick-models').open = true
+    $('#catalogMsg').textContent = 'Could not load collections. Try searching the saved models below.'
+  }
+}
 export function directoryView(query) {
   return directory.show($('#models'), query)
 }
@@ -80,7 +92,10 @@ function selectSlide(i) {
   $('#tags').replaceChildren(text('b', type), ...tags.slice(0, 3).map((t) => text('span', t)))
   $('#try').href = link(id)
   $('#see').href = link(id) + '/api'
-  for (const el of $('#slides').children) el.classList.toggle('current', Number(el.value) === i)
+  for (const el of $('#slides').children) {
+    el.classList.toggle('current', Number(el.value) === i)
+    el.setAttribute('aria-pressed', String(Number(el.value) === i))
+  }
 }
 export function init(client, fallback, overrides) {
   $('#hero').style.setProperty('--fallback', 'url("' + fallback + '")')
@@ -105,11 +120,7 @@ export function init(client, fallback, overrides) {
   if (slides.length) selectSlide(0)
   else $('#hero').hidden = true
   render(shortcuts, $('#shortcuts'))
-  if (catalog.index)
-    directory
-      .index()
-      .then((rows) => collections($('#collections'), rows))
-      .catch(() => {})
+
   $('#source').onchange = () => $('#search').dispatchEvent(new Event('input'))
   $('#all').onclick = () => {
     const q = $('#search').value.trim()
@@ -158,6 +169,7 @@ export function renderCatalog(query, reset = false, entries) {
   }
   const only = $('#source').value
   $('#collections').hidden = !!query || !!only
+  $('#quick-models').open = !!query || !!only
   $('#catalog').hidden = false
   $('#group').textContent = query ? 'Search results' : 'Quick start'
   $('#public').replaceChildren()

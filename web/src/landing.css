@@ -138,16 +138,16 @@ body.home main>footer{display:none}
 .fal-final h2{font-size:clamp(34px,3.75vw,64px);margin-bottom:100px;font-weight:500}
 .fal-final p{max-width:800px;margin-bottom:56px}
 .fal-final a:last-child{background:white;color:black}
-.fal-directory{background:#ffc4d8;min-height:537px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;padding:24px;font-size:14px}
-.fal-directory img{grid-column:4/-1;grid-row:2;width:100%;mix-blend-mode:multiply}
-.fal-directory div{display:flex;flex-direction:column;gap:8px}
-.fal-directory a:hover,.fal-cases a:hover{text-decoration:underline}
+:is(.fal-directory,.catalog-footer){background:#ffc4d8;min-height:537px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;padding:24px;font-size:14px}
+:is(.fal-directory,.catalog-footer) img{grid-column:4/-1;grid-row:2;width:100%;mix-blend-mode:multiply}
+:is(.fal-directory,.catalog-footer) div{display:flex;flex-direction:column;gap:8px}
+:is(.fal-directory,.catalog-footer) a:hover,.fal-cases a:hover{text-decoration:underline}
 @media(max-width:1050px){
 .fal-panel a{position:static;font-size:22px}
 .fal-panel .fal-uses,.fal-panel p{max-width:100%}
 .fal-panel:after{display:none}
-.fal-directory{grid-template-columns:repeat(3,minmax(0,1fr))}
-.fal-directory img{grid-column:1/-1;grid-row:auto}
+:is(.fal-directory,.catalog-footer){grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(.fal-directory,.catalog-footer) img{grid-column:1/-1;grid-row:auto}
 @media(max-width:960px){#fal-links{max-height:80vh;overflow:auto}}
 }
 @media(max-width:730px){.fal-front{margin-inline:-12px}}
@@ -160,7 +160,7 @@ body.home main>footer{display:none}
 .fal-business:after,.fal-stories:before{display:none}
 .fal-pair>a{font-size:22px}
 .fal-display{font-size:8.8vw}
-.fal-directory{grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(.fal-directory,.catalog-footer){grid-template-columns:repeat(2,minmax(0,1fr))}
 .fal-rail-title{margin-top:32px}
 .fal-cases{margin:42px 0}
 .fal-cases p{min-height:auto}
@@ -168,17 +168,17 @@ body.home main>footer{display:none}
 }
 
 .fal-nav :focus-visible, .fal-inset :focus-visible { outline: 3px solid #125cf2; outline-offset: 2px }
-.fal-directory { margin: 0; border: 0; text-align: left; color: black; line-height:1.16 }
-.fal-directory div { min-width:0; overflow-wrap:anywhere; gap:6px }
-.fal-directory .fal-notes { grid-row:2;grid-column:1/4; flex-direction:row; flex-wrap:wrap; gap:16px; align-self:end; font-size:13px }
-.fal-directory img { align-self:end; max-height:196px; object-fit:contain; object-position:right bottom }
+:is(.fal-directory,.catalog-footer) { margin: 0; border: 0; text-align: left; color: black; line-height:1.16 }
+:is(.fal-directory,.catalog-footer) div { min-width:0; overflow-wrap:anywhere; gap:6px }
+:is(.fal-directory,.catalog-footer) .fal-notes { grid-row:2;grid-column:1/4; flex-direction:row; flex-wrap:wrap; gap:16px; align-self:end; font-size:13px }
+:is(.fal-directory,.catalog-footer) img { align-self:end; max-height:196px; object-fit:contain; object-position:right bottom }
 .fal-stories { min-height:1258px }
 .fal-final { margin-top:106px }
 .fal-cards a:focus-visible { outline-offset:-4px }
 .fal-pair>a:hover, .fal-final a:hover { color:#403700; background:#adff00 }
 @media (max-width:1050px) {
-  .fal-directory .fal-notes { grid-row:auto;grid-column:1/-1 }
-  .fal-directory img { grid-column:1/-1; grid-row:auto }
+  :is(.fal-directory,.catalog-footer) .fal-notes { grid-row:auto;grid-column:1/-1 }
+  :is(.fal-directory,.catalog-footer) img { grid-column:1/-1; grid-row:auto }
 }
 @media (max-width:680px) {
   .fal-band { height:auto;min-height:170px;padding-block:38px 20px }
@@ -222,11 +222,11 @@ body.home main>footer{display:none}
   .fal-final h2 {font-size:32px;margin-bottom:70px}
   .fal-final p { font-size:14px;margin-bottom:30px }
   .fal-final a {display:block;text-align:center;margin-bottom:8px}
-  .fal-directory { min-height:1344px;padding:20px;gap:30px 14px;font-size:15px;align-content:space-between }
-  .fal-directory div {gap:10px}
-  .fal-directory .fal-notes {align-self:center}
-  .fal-directory img {justify-self:end;max-width:85%}
+  :is(.fal-directory,.catalog-footer) { min-height:1344px;padding:20px;gap:30px 14px;font-size:15px;align-content:space-between }
+  :is(.fal-directory,.catalog-footer) div {gap:10px}
+  :is(.fal-directory,.catalog-footer) .fal-notes {align-self:center}
+  :is(.fal-directory,.catalog-footer) img {justify-self:end;max-width:85%}
 }
 @media (min-width:1051px) {
-  .fal-directory {padding-block:16px}
+  :is(.fal-directory,.catalog-footer) {padding-block:16px}
 }
