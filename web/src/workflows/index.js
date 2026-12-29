@@ -5,6 +5,7 @@ import { mountSteps } from './steps.js'
 import Drawflow from 'drawflow'
 import { createNodes } from './nodes.js'
 import { schedule, execute } from './execute.js'
+import { saveWorkflow } from './saved.js'
 import { fileData } from '../console/file-data.js'
 import { db, list, saveAsset, download } from '../console/store.js'
 import {
@@ -33,7 +34,7 @@ function upstreamAssets(graph, output) {
 export function mountWorkflows(root, { runner, modules, overrides }) {
   const registry = createNodes({ runner, modules, overrides })
   const cache = new Map()
-  let completed
+  let completed, opened
   const identity = (graph) => JSON.stringify([graph.nodes.map(({ x, y, ...n }) => n), graph.edges])
   const previews = new Map()
   function release(id) {
@@ -395,11 +396,12 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     },
   })
   const runView = createRunView({ root, element, inSteps, focus: board.focus })
-  function load(raw) {
+  function load(raw, savedName) {
     const graph = readGraph(raw)
     for (const id of previews.keys()) release(id)
     cache.clear()
     completed = undefined
+    opened = savedName
     $('[data-replay]').textContent = 'Run changes'
     board.clear()
     runView.clear()
@@ -456,16 +458,24 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
     const value = saved.value
     saved.value = ''
     if (value) {
-      load(/^\d+$/.test(value) ? savedWorkflows()[Number(value)] : template(value))
+      if (/^\d+$/.test(value)) {
+        const graph = savedWorkflows()[Number(value)]
+        load(graph, graph.name)
+      } else load(template(value))
       history.replaceState(null, '', '#workflows' + (Object.hasOwn(mediaTemplates, value) ? '/' + value : ''))
     }
   })
   $('[data-save]').onclick = guard(() => {
     const graph = snapshot()
-    const all = savedWorkflows().filter((g) => g.name !== graph.name)
-    localStorage.setItem(storageKey, JSON.stringify([graph, ...all]))
+    const { saved: entry, all } = saveWorkflow(savedWorkflows(), graph, opened)
+    localStorage.setItem(storageKey, JSON.stringify(all))
+    opened = title.value = entry.name
     refresh()
-    note('Saved in this browser · ' + graph.name)
+    note(
+      entry.name === graph.name
+        ? 'Saved in this browser · ' + entry.name
+        : 'Saved as ' + entry.name + '. Your other workflow named ' + graph.name + ' is unchanged.',
+    )
   })
   const file = $('[type=file]')
   $('[data-import]').onclick = () => file.click()
@@ -731,7 +741,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         const name = decodeURIComponent(id.slice(6))
         const copy = savedWorkflows().find((item) => item.name === name)
         if (!copy) return note('This workflow is missing in this browser. Open a template to get started.')
-        load(copy)
+        load(copy, copy.name)
         refresh()
         note('Opened your copy · ' + name)
       } catch {
