@@ -65,6 +65,9 @@ export function createRecorder(client, landscape) {
         height: input.height,
         seed: input.seed,
         model: input.model,
+        quality: input.quality,
+        strength: input.strength,
+        usedReference: !!input.image,
       }
     if (policies.length) {
       const all = await list('runs')
@@ -127,6 +130,7 @@ export function createRecorder(client, landscape) {
     upscale: client.upscale,
     checkComfy: client.checkComfy,
     estimate: client.estimate,
+    assetLinks: client.assetLinks,
     workflows: client.workflows,
     control: client.control,
     refresh: client.refresh,

@@ -9,7 +9,7 @@ export async function activity(ctx) {
   const { view, paint, go, handle, signal } = ctx
   let generation = 0,
     rows = [],
-    focus,
+    focus = ctx.id ? { id: ctx.id } : null,
     from = 0,
     term = '',
     filter = '',

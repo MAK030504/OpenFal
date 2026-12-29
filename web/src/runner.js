@@ -152,6 +152,7 @@ export function setupRunner(onStatus) {
     upscale: (image) => request(token, '/upscale', { image }),
     checkComfy: () => request(token, '/check-comfy', {}),
     estimate: (body) => request(token, '/estimate', body),
+    assetLinks: (body) => request(token, '/asset-links', body),
     workflows: (path, body, signal) => request(token, '/workflows' + path, body, signal),
     control: (body) => request(token, '/control', body),
     refresh,

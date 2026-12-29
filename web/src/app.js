@@ -562,6 +562,12 @@ workspace = createConsole({
     $('#prompt').value = body.prompt || ''
     $('#seed').value = body.seed ?? 42
     if (body.provider === 'comfyui' && body.model) $('#checkpoint').value = body.model
+    if (body.width && body.height)
+      $('#input').elements.ratio.value =
+        body.width === body.height ? 'square' : body.width > body.height ? 'wide' : 'tall'
+    $('#imageQuality').value = body.quality || 'draft'
+    $('#strength').value = body.strength ?? 0.65
+    $('output').value = $('#strength').value
     setReference(body.image)
     location.hash = 'playground/' + body.provider
   },

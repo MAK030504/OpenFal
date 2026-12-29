@@ -1,3 +1,4 @@
+import { assetLinks } from './control/asset-links.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
@@ -100,6 +101,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     serverNodes(deps, selected),
     deps.configured,
   )
+  const sharedImages = assetLinks()
   const server = createServer(async (req, res) => {
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -122,6 +124,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       res.setHeader('Access-Control-Allow-Private-Network', 'true')
     }
     if (req.method === 'OPTIONS') return reply(204)
+    if (req.method === 'GET' && req.url.startsWith('/asset-view/')) return sharedImages.serve(req.url, res)
     const local = req.url.startsWith('/local/')
     const owner =
       token &&
@@ -131,6 +134,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (!owner && !(req.url === '/control' && control.hasKey(secret)))
       return reply(401, { error: 'Enter the pairing token printed by the local runner.' })
     try {
+      if (req.method === 'POST' && req.url === '/asset-links')
+        return reply(200, sharedImages.call(await body(req), port))
       if (req.url === '/workflows') {
         if (req.method === 'GET') return reply(200, { releases: workflows.list() })
         if (req.method === 'POST') {
@@ -287,6 +292,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     }
   })
   server.once('close', () => {
+    sharedImages.close()
     workflows.close()
     control.close()
   })

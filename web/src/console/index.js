@@ -21,7 +21,8 @@ import {
 } from 'lucide'
 import { activity, spending } from './activity'
 import { operator } from './operator'
-import { assets, agent, editor, training } from './studio'
+import { assets } from './assets.js'
+import { agent, editor, training } from './studio'
 import './console.css'
 
 const groups = [

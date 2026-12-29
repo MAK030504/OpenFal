@@ -88,6 +88,8 @@ Open **Products → Free tools** to remove a portrait background, enlarge a pict
 
 **[Turn a workflow into a reusable form](docs/workflow-versions.md).** Open **Versions** and save a version in this browser. Each prompt gets its own field. Run it with new text, edit a copy or withdraw a version. The local app also supports private image workflow endpoints.
 
+**[Find a picture and its original](docs/asset-library/README.md).** Follow an edit back to its source, reuse the prompt and settings, move a batch into a folder, or open a temporary image link in another browser on this computer.
+
 **Take an edit to another computer.** In [Workflows](https://imagine-art.github.io/OpenFal/#workflows), choose **Photo treatment**, add a picture, and run the steps. Select **Save ZIP** to keep the references, settings and finished results together. Use **Import** on the other computer. You can also keep a picture in Assets and open it in the editor.
 
 **[Local short film](https://imagine-art.github.io/OpenFal/#workflows/film)** has separate prompts for the scene, movement and narration. It combines a local image model, color grading, browser enlargement, Wan video and Kokoro speech. [What it needs and what was tested](docs/creator-workflows.md#local-short-film).
