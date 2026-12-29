@@ -1,3 +1,4 @@
+import { directoryFooter } from './directory-footer.js'
 import { mountLibrary } from './models/guide.js'
 import catalog from './catalog.json'
 import './public-pages.css'
@@ -209,7 +210,13 @@ export function mountPublic(host, route, id, runner) {
     finish
   const announcement = host.querySelector('.ft-news')
   if (announcement) announcement.querySelector('button').onclick = () => announcement.remove()
-  if (route === 'tools' && !id) host.querySelector('.fp-block')?.remove()
+  if (route === 'tools') {
+    host.querySelector('.fp-end').replaceWith(directoryFooter())
+    if (!id) {
+      host.querySelector('.fp-block')?.remove()
+      host.querySelector('.fp-bottom')?.remove()
+    }
+  }
   const controller = new AbortController(),
     opts = { signal: controller.signal }
   if (host.querySelector('#pg-library')) mountLibrary(host.querySelector('#pg-library'), route)

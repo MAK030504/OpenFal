@@ -66,7 +66,7 @@ export function directory(root, tools) {
   render(
     html`<div class="ft-directory">
       <section class="ft-intro">
-        <h1>Free image tools &amp; AI video generators</h1>
+        <h1>Free photo tools &amp; AI video makers</h1>
         <h2>
           Edit photos in your browser. Generate images and video using your own models or a provider key.
         </h2>
@@ -82,7 +82,7 @@ export function directory(root, tools) {
       </section>
       <section id="ft-all">
         <span>All Tools</span>
-        <h2>Pick the job you need done.</h2>
+        <h2>Choose a tool for your task.</h2>
         <p>
           Start with a file or write a prompt. Browser edits stay on this device. Connected models show their
           destination before you run.
@@ -90,18 +90,20 @@ export function directory(root, tools) {
         ${block('Free in your browser', 'Edit a photo locally, or use a quick start to configure a generator. Remote models may charge per request.', items.slice(0, 8))}
         ${block('More models and video workflows', 'Review the engine and cost before using a provider. A successful local render does not spend hosted credits.', items.slice(8))}
       </section>
-      <section>
+      <section class="ft-development">
+        <div>
         <span>For Developers</span>
-        <h2>Need this for every image or video?</h2>
+        <h2>Process a whole collection of pictures or clips</h2>
         <p>
           Inspect the schema for a model, copy a sample request, and track its result in your queue. Keep keys
           in the paired runner.
         </p>
         <div class="ft-links"><a href="#models">Browse the models</a><a href="#keys">Manage API keys</a></div>
+        </div>
       </section>
-      <section>
+      <section class="ft-faq">
         <span>FAQ</span>
-        <h2>Frequently asked</h2>
+        <h2>Common questions</h2>
         ${questions.map(
           ([q, a]) =>
             html`<details>
