@@ -9,6 +9,7 @@ import { composePair } from '../../web/src/workflows/pair.js'
 import together from '../../web/src/workflows/together.json' with { type: 'json' }
 
 const defaults = together.nodes.find((n) => n.type === 'wan')
+class StopFailed extends Error {}
 const spec = z
   .object({
     images: z.tuple([z.string(), z.string()]),
@@ -90,8 +91,16 @@ export function templateJobs({ video, acquire, tick = 1800 }) {
       }
       throw Error('Rendering timed out. Check the local queue.')
     } finally {
-      if (id) await video({ action: 'cancel', id }).catch(() => {})
-      release()
+      try {
+        if (id) {
+          const result = await video({ action: 'cancel', id })
+          if (result?.state !== 'cancelled') throw Error('No confirmation received.')
+        }
+      } catch (cause) {
+        throw new StopFailed('The clip may still be running. Check the ComfyUI queue before trying again.', { cause })
+      } finally {
+        release()
+      }
     }
   }
   function close() {
@@ -171,7 +180,8 @@ export function templateJobs({ video, acquire, tick = 1800 }) {
           job.state = 'completed'
           job.step = 'Ready'
         } catch (e) {
-          job.state = job.controller.signal.aborted ? 'cancelled' : 'failed'
+          job.state = job.controller.signal.aborted && !(e instanceof StopFailed) ? 'cancelled' : 'failed'
+          job.step = job.state === 'cancelled' ? 'Stopped' : 'Failed'
           if (job.state === 'failed') job.error = e.message || 'Template failed.'
         } finally {
           send({ ...describe(job), ...job.output })
