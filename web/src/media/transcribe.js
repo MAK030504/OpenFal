@@ -1,10 +1,11 @@
 import { html, render } from 'lit-html'
-import { captions, webvtt, burnCaptions } from './captions.js'
+import { captions, webvtt, burnCaptions, transcriptInput } from './captions.js'
 import { editHistory } from './history.js'
 import { download } from '../console/store.js'
 import { mediaRequest, attachment } from './provider.js'
 
-const languages = ['en', 'es', 'fr', 'de', 'it', 'pt', 'ja', 'ko', 'zh', 'ur', 'hi', 'ar', 'tr', 'nl', 'pl', 'ru', 'sv']
+// Language codes from the @fal-ai/client wizperInput union.
+const languages = 'af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha haw he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl tr tt uk ur uz vi yi yo zh'.split(' ')
 export function transcript(host, { runner, selection, status, action, draft }) {
   const panel = document.createElement('details')
   panel.className = 'mf-captions'
@@ -24,7 +25,9 @@ export function transcript(host, { runner, selection, status, action, draft }) {
   const lang = $('[data-lang]')
   const translate = $('[data-translate]')
   const names = new Intl.DisplayNames(['en'], { type: 'language' })
-  for (const code of languages) lang.add(new Option(names.of(code), code))
+  for (const code of languages.sort((a, b) => names.of(a).localeCompare(names.of(b), 'en'))) {
+    lang.add(new Option(names.of(code), code))
+  }
   let file = draft?.file
   let lines = draft?.lines || []
   lang.value = draft?.language || 'en'
@@ -67,11 +70,7 @@ export function transcript(host, { runner, selection, status, action, draft }) {
   $('[data-transcribe]').onclick = () => action(async (signal) => {
     const data = await mediaRequest(runner, {
       endpoint: 'fal-ai/wizper', signal, status,
-      input: {
-        audio_url: await attachment(selection(), signal),
-        language: lang.value, task: translate.checked ? 'translate' : 'transcribe',
-        chunk_level: 'segment', max_segment_len: 5, merge_chunks: false,
-      },
+      input: transcriptInput(await attachment(selection(), signal), lang.value, translate.checked),
     })
     if (!data || signal.aborted) return
     const cues = captions(data.chunks, duration())
