@@ -6,7 +6,7 @@ import { comparisonEngine, choicesFor, isPaid } from '../sandbox/engine.js'
 import { endpointFor, samples, quickDefaults } from './generator-catalog.js'
 import { mountWan } from './wan-panel.js'
 import { mountVideo } from './video.js'
-import { mountClip } from './clip.js'
+import { mountClip } from './film-editor.js'
 import { imageHeader, imageGuide, gallery, initGallery } from './generator-guide.js'
 import './generator-layout.css'
 import { storyPreview } from './generator-tour.js'
@@ -37,6 +37,8 @@ export function generator(root, tool, runner, openModel, signal, tools) {
           @click=${() => {
             if (working) return
             prompt.value = samples[example]
+            prompt.dispatchEvent(new Event('input', { bubbles: true }))
+            prompt.dispatchEvent(new Event('change', { bubbles: true }))
             prompt.focus()
             notice('')
           }}
@@ -68,6 +70,8 @@ export function generator(root, tool, runner, openModel, signal, tools) {
   function usePrompt(text) {
     if (working || signal.aborted) return false
     prompt.value = text
+    prompt.dispatchEvent(new Event('input', { bubbles: true }))
+    prompt.dispatchEvent(new Event('change', { bubbles: true }))
     prompt.focus({ preventScroll: true })
     prompt.scrollIntoView({ block: 'center' })
     notice(
@@ -223,8 +227,11 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     graphic.textContent = source ? '' : '+'
     graphic.style.backgroundImage = source ? 'url("' + source + '")' : ''
     if (video) {
-      for (const target of [$('.ft-local-video input[type=file]'), $('.ft-clip input[type=file]')]) {
+      for (const target of [$('.ft-local-video input[type=file]'), $('.ft-clip [name=photos]')]) {
         if (!target) continue
+        // A separately edited film keeps its own pictures when a model reference changes.
+        if (target.name === 'photos' && target.files.length && target.files[0] !== linkedPhoto) continue
+        if (target.name === 'photos') linkedPhoto = inputFile
         const data = new DataTransfer()
         if (inputFile) data.items.add(inputFile)
         target.files = data.files
@@ -233,6 +240,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     }
     refresh()
   }
+  let linkedPhoto
   async function change(next) {
     if (working) return
     const version = ++reading
@@ -291,7 +299,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
     )
     mountClip(root, signal)
     mountVideo(root, runner, signal)
-    startWan = mountWan(root, runner, signal)
+    startWan = mountWan(root, runner, signal, () => source)
     const extra = document.createElement('details')
     extra.className = 'fg-more'
     const heading = document.createElement('summary')
@@ -321,7 +329,7 @@ export function generator(root, tool, runner, openModel, signal, tools) {
       mode = (source ? 'image' : 'text') + '-to-' + (video ? 'video' : 'image'),
       dest = provider.value
     if (!text) return notice('Enter a prompt first.')
-    if (!source && tool.needsImage) return notice('Add the first frame before you run this model.')
+    if (!source && tool.needsImage) return notice('Choose a starting image before you run this model.')
     if (dest === 'wan') {
       $('.ft-wan').scrollIntoView({ block: 'center' })
       return startWan({ image: source, ratio: form.elements.ratio.value })

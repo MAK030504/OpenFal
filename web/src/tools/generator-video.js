@@ -69,7 +69,7 @@ const faq = [
   ],
   [
     'Can I animate an existing picture?',
-    'Use a model with a starting frame. In the local panel choose a PNG, WebP or JPEG up to 4 MiB. Wan treats it as a loose visual reference.',
+    'Choose a PNG, WebP or JPEG up to 4 MiB in the local panel. Check your computer to see whether the model supports a starting frame or a visual guide.',
   ],
   [
     'Will the output have sound?',
@@ -77,7 +77,7 @@ const faq = [
   ],
   [
     'How can I keep a video?',
-    'Use the download action beside the result before navigating away. Save any reusable pictures and voice files separately.',
+    'Download a copy beside the result. In the caption editor, choose Save project to keep the source files and edits together in this browser.',
   ],
   [
     'Which charges apply?',
@@ -163,11 +163,7 @@ export async function prepareClip(e, [id, title], usePrompt) {
     data.items.add(file)
     if (form.elements.photos.files.length && !confirm('Replace the selected scene photos with this example?'))
       return
-    if (usePrompt(title) === false) return
-    form.elements.mode.value = 'clip'
-    form.elements.mode.dispatchEvent(new Event('change'))
-    form.elements.photos.files = data.files
-    form.elements.photos.dispatchEvent(new Event('change', { bubbles: true }))
+    if (panel.prepareExample(() => usePrompt(title), data.files) === false) return
     panel.open = true
     panel.scrollIntoView({ block: 'center' })
     panel.querySelector('summary').focus({ preventScroll: true })
@@ -328,7 +324,7 @@ function budget(tool, monthly = false) {
       /></label>
       <output aria-live="polite">Enter your quote</output>
     </form>
-    <a href="#rates">Review pricing ↗</a>
+    <a href="#spending">Review spending ↗</a>
     ${
       monthly
         ? html` <details>

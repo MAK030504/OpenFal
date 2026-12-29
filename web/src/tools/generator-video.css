@@ -994,3 +994,92 @@
     min-height: 210px;
   }
 }
+
+/* Local film controls share the same grid on general and model-specific pages. */
+.fm-links button {
+  border: 0;
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ft-clip details {
+  scroll-margin-block-start: 100px;
+}
+.ft-clip .film-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.ft-clip button {
+  appearance: none;
+  cursor: pointer;
+  border: 1px solid #dedede;
+  border-radius: 6px;
+  background: white;
+  padding: 9px 12px;
+  color: #191919;
+  font: 500 14px/1.25 'Inter Variable', sans-serif;
+}
+.ft-clip button.black {
+  background: #171717;
+  border-color: #171717;
+  color: white;
+}
+.ft-clip button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.ft-clip .film-script {
+  flex: 1 0 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  border-block: 1px solid #dedede;
+  padding: 16px 0;
+}
+.ft-clip .film-script textarea {
+  display: block;
+  margin: 6px 0;
+  font: 16px/1.4 'Inter Variable', sans-serif;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #b8b8b8;
+  border-radius: 6px;
+  resize: vertical;
+}
+.ft-clip .film-script small {
+  font-size: 13px;
+  color: #575757;
+}
+.ft-clip .film-script canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 0 auto 6px;
+  border-radius: 5px;
+}
+.ft-clip .film-projects .mf-project {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.ft-clip .film-projects [data-save] {
+  background: #f1f6ff;
+}
+@media (max-width: 680px) {
+  .ft-clip .film-script {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ft-clip .film-actions {
+    margin-left: 0;
+  }
+  .ft-clip .film-projects .mf-project {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -2,8 +2,9 @@ import { html, render, nothing } from 'lit-html'
 import EmblaCarousel from 'embla-carousel'
 import { storyPreview } from './generator-tour.js'
 import { exampleCode } from './generator-guide.js'
-import { videoGuide, videoOptions, bottomHelp, videoAnswers, prepareClip } from './generator-video.js'
-import { encode, mountClip } from './clip.js'
+import { videoGuide, videoOptions, bottomHelp, videoAnswers, prepareClip, scenes } from './generator-video.js'
+import { encode } from './clip.js'
+import { mountClip } from './film-editor.js'
 import { mountVideo } from './video.js'
 import { mountWan } from './wan-panel.js'
 import { readReference } from './image-reference.js'
@@ -151,7 +152,9 @@ function setupPreview(area, selected, signal) {
       save.download = 'preview.' + (blob.type === 'video/webm' ? 'webm' : 'mp4')
       player.hidden = save.hidden = false
       status.textContent = 'Caption preview · 3 seconds · Silent'
-      await player.play().catch(() => {})
+      await player.play().catch(() => {
+        if (active === job) status.textContent = 'Press play to watch this silent caption preview.'
+      })
     } catch (error) {
       if (!job.signal.aborted) status.textContent = error.message
     }
@@ -294,6 +297,8 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
     if (signal.aborted) return false
     const field = input()
     field.value = value
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+    field.dispatchEvent(new Event('change', { bubbles: true }))
     field.focus({ preventScroll: true })
     field.scrollIntoView({ block: 'center' })
   }
@@ -407,7 +412,19 @@ export function moviePage(root, item, tools, openModel, runner, signal) {
           </button>
         </form>
         <div class="fm-links">
-          <span>Confirm the price in Playground before submitting.</span>
+          <span>Provider runs need your key and may cost money.</span>
+          ${ugc ? nothing : html`<button type="button" @click=${() => usePrompt(scenes[0][2])}>Try a coastal drive</button>`}
+          <button type="button" @click=${() => {
+            const wan = root.querySelector('.ft-wan')
+            wan.scrollIntoView({ block: 'center' })
+            wan.querySelector('select')?.focus({ preventScroll: true })
+          }}>Make locally with Wan</button>
+          <button type="button" @click=${() => {
+            const panel = root.querySelector('.ft-clip details')
+            panel.open = true
+            panel.querySelector('summary').focus({ preventScroll: true })
+            panel.scrollIntoView({ block: 'start' })
+          }}>Edit a clip here for free</button>
           <a href="#colab" @click=${notebook}>Prepare Google Colab notebook ↗</a>
         </div>
         ${ugc ? nothing : storyPreview()}

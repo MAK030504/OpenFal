@@ -1,5 +1,4 @@
-import { html, render } from 'lit-html'
-const dimensions = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [960, 960] }
+export const dimensions = { '16:9': [1280, 720], '9:16': [720, 1280], '1:1': [960, 960] }
 function linesFor(text, ctx, width) {
   const lines = []
   let line = ''
@@ -13,7 +12,7 @@ function linesFor(text, ctx, width) {
   lines.push(line)
   return lines
 }
-function draw(ctx, caption, image, t, theme) {
+export function draw(ctx, caption, image, t, theme) {
   const { width: w, height: h } = ctx.canvas
   const color = theme === 'Blue' ? '#134fff' : theme === 'Lime' ? '#cdf567' : '#131313'
   const ink = theme === 'Lime' && !image ? '#121311' : '#ffffff'
@@ -59,13 +58,32 @@ function draw(ctx, caption, image, t, theme) {
   )
   ctx.restore()
 }
-export async function encode({ script, files, voice, seconds, ratio, theme, format, signal, onFrame }) {
+export function sceneLines(script) {
   const scenes = script
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean)
   if (!scenes.length || scenes.length > 12 || scenes.some((s) => s.length > 160))
-    throw Error('Write one to twelve lines above, up to 160 characters each.')
+    throw Error('Write one to twelve lines, up to 160 characters each.')
+  return scenes
+}
+
+export async function openPhoto(file) {
+  if (!file) return null
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 8388608)
+    throw Error('Use a JPEG, PNG or WebP photo up to 8 MiB.')
+  const image = await createImageBitmap(file).catch(() => {
+    throw Error('This picture could not be opened. Choose another photo.')
+  })
+  if (image.width * image.height > 24e6) {
+    image.close()
+    throw Error('Choose images no larger than 24 megapixels.')
+  }
+  return image
+}
+
+export async function encode({ script, files, voice, seconds, ratio, theme, format, signal, onFrame }) {
+  const scenes = sceneLines(script)
   if (
     files.length > scenes.length ||
     files.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 8388608)
@@ -97,147 +115,12 @@ export async function encode({ script, files, voice, seconds, ratio, theme, form
         if (index !== current) {
           current = index
           image?.close()
-          image = files.length ? await createImageBitmap(files[index % files.length]) : null
-          if (image && image.width * image.height > 24e6)
-            throw Error('Choose images no larger than 24 megapixels.')
+          image = files.length ? await openPhoto(files[index % files.length]) : null
         }
         draw(ctx, scenes[index], image, (time - index * perScene) / perScene, theme)
       },
     })
   } finally {
     image?.close()
-  }
-}
-export function mountClip(root, signal) {
-  const host = root.querySelector('.ft-clip')
-  const prompt = root.querySelector('[name=prompt]')
-  let url, job
-  render(
-    html`<details>
-      <summary>Make a caption video in your browser</summary>
-      <p>
-        Write a line above for each scene. Add optional photos in sequence, or use a graphic background.
-        Photos repeat to fill the script. Add a WAV from Speech or export a silent clip. The scenes stretch to
-        fit a longer recording. Files stay in this tab.
-      </p>
-      <form>
-        <fieldset>
-          <label
-            >Make a video<select name="mode">
-              <option value="clip">From captions and photos</option>
-              <option value="dub">Replace a video's soundtrack</option>
-            </select></label
-          >
-          <label hidden data-dub
-            >Source video<input type="file" name="movie" accept="video/webm,video/mp4"
-          /></label>
-          <label data-scene
-            >Scene photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple name="photos"
-          /></label>
-          <label
-            ><span data-voice>Optional narration</span
-            ><input name="narration" accept=".wav,audio/wav" type="file"
-          /></label>
-          <label data-scene
-            >Frame shape<select name="shape">
-              ${Object.keys(dimensions).map((r) => html`<option>${r}</option>`)}
-            </select></label
-          >
-          <label data-scene
-            >Seconds per line<select name="seconds">
-              ${[2, 3, 4, 5].map((t) => html`<option>${t}</option>`)}
-            </select></label
-          >
-          <label data-scene
-            >Backdrop<select name="theme">
-              <option>Blue</option>
-              <option>Lime</option>
-              <option>Ink</option>
-            </select></label
-          >
-          <label
-            >Format<select name="format">
-              <option value="mp4">MP4</option>
-              <option value="webm">WebM</option>
-            </select></label
-          >
-          <button class="black">Create clip</button>
-        </fieldset>
-      </form>
-      <button hidden type="button" @click=${() => job?.abort()}>Cancel export</button>
-      <p role="status"></p>
-      <video hidden controls playsinline></video><a hidden class="button"></a>
-    </details>`,
-    host,
-  )
-  const form = host.querySelector('form'),
-    fieldset = form.querySelector('fieldset'),
-    cancel = host.querySelector('button[type=button]'),
-    status = host.querySelector('[role=status]'),
-    player = host.querySelector('video'),
-    link = host.querySelector('a')
-  const clear = () => {
-    job?.abort()
-    if (url) URL.revokeObjectURL(url)
-    url = undefined
-    player.removeAttribute('src')
-    link.removeAttribute('href')
-    player.hidden = link.hidden = true
-  }
-  signal?.addEventListener('abort', clear, { once: true })
-  const intro = host.querySelector('details > p')
-  const description = intro.textContent
-  const mode = form.elements.mode
-  mode.onchange = () => {
-    const replace = mode.value === 'dub'
-    for (const row of form.querySelectorAll('[data-scene]')) row.hidden = replace
-    form.querySelector('[data-dub]').hidden = !replace
-    form.querySelector('[data-voice]').textContent = replace ? 'New soundtrack (WAV)' : 'Optional narration'
-    intro.textContent = replace
-      ? 'Add your own video and a WAV recording, each up to one minute. The new audio replaces all sound. A longer track holds the last frame. The video stays on this device.'
-      : description
-  }
-  form.onsubmit = async (e) => {
-    e.preventDefault()
-    if (job) return
-    clear()
-    const data = new FormData(form),
-      format = data.get('format')
-    job = new AbortController()
-    fieldset.disabled = true
-    cancel.hidden = false
-    status.textContent = 'Preparing export…'
-    try {
-      const settings = {
-        voice: form.elements.narration.files[0],
-        format,
-        signal: job.signal,
-        onFrame: (n) => (status.textContent = 'Encoding ' + n + '%'),
-      }
-      const blob =
-        mode.value === 'dub'
-          ? await (await import('./narration.js')).dub({ ...settings, file: form.elements.movie.files[0] })
-          : await encode({
-              ...settings,
-              script: prompt.value,
-              files: Array.from(form.elements.photos.files),
-              seconds: Number(data.get('seconds')),
-              ratio: data.get('shape'),
-              theme: data.get('theme'),
-            })
-      job.signal.throwIfAborted()
-      url = URL.createObjectURL(blob)
-      player.src = link.href = url
-      player.hidden = link.hidden = false
-      link.textContent = 'Download ' + format.toUpperCase()
-      link.download = 'openfal-clip.' + format
-      status.textContent = 'Ready. Save the clip before you leave this page.'
-    } catch (error) {
-      status.textContent = job.signal.aborted ? 'Export cancelled.' : error.message
-    } finally {
-      job = undefined
-      fieldset.disabled = false
-      cancel.hidden = true
-    }
   }
 }
