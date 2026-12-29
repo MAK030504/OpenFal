@@ -6,8 +6,8 @@ import './hero-art.css'
 const repo = 'https://github.com/imagine-art/OpenFal'
 const docs = repo + '#quick-start'
 const products = [
-  ['Model APIs','Access generative media models','Find a model by task, inspect its schema and test an input in the playground.', 'Explore models', '#explore', ['Search the catalog','Compare model inputs','Copy an API request']],
-  ['Serverless','Explore managed inference','Compare deployment options and review what each provider handles before running a model.', 'Open serverless','#infrastructure',['Submit a request','Track its progress','Cancel pending work']],
+  ['Model APIs','One catalog for all your media','Find a model by task, inspect its schema and test an input in the playground.', 'Explore models', '#explore', ['Search the catalog','Compare model inputs','Copy an API request']],
+  ['Serverless','Run hosted inference','Compare deployment options and review what each provider handles before running a model.', 'Open serverless','#infrastructure',['Submit a request','Track its progress','Cancel pending work']],
   ['Compute','Use your own GPU','Connect your ComfyUI installation and check memory and disk space before downloading weights.', 'Check hardware','#playground/comfyui',['Choose a checkpoint','Verify the download','Generate locally']],
 ]
 const groups = [
@@ -35,20 +35,20 @@ page.innerHTML=`
   <section class="fal-band"><div>${[0,1].map(i=>['OpenFal','ComfyUI','fal','Replicate','ImagineArt','Hugging Face','ONNX Runtime','MediaPipe'].map(label=>'<span'+(i?' aria-hidden="true"':'')+'>'+label+'</span>').join('')).join('')}</div>
     <p>Connect your own GPU or bring an API key to the open-source playground.</p></section>
   <section class="fal-inset fal-products">
-    <h2>Access, run and compare<br>generative media models.</h2>
-    <div class="fal-switch"></div>
-    <div class="fal-panel"><h3></h3><p></p><div>Use it to</div><div class="fal-uses"></div><a></a></div>
+    <h2>Compare models for <br>your next project.</h2>
+    <div class="fal-switch" role="group" aria-label="How to run"></div>
+    <div class="fal-panel" role="region" aria-live="polite"><h3></h3><p></p><div>Use it to</div><div class="fal-uses"></div><a></a></div>
   </section>
   <section class="fal-inset fal-discover">
-    <h2>Explore the latest generative<br>media models</h2>
-    <div class="fal-pick"><div class="fal-groups"></div><p>Browse the local catalog of ${models.length} image, video, audio and 3D endpoints.</p></div>
+    <h2>Find the right model for<br>your image or video</h2>
+    <div class="fal-pick"><div class="fal-groups" role="group" aria-label="Model categories"></div><p>Browse the local catalog of ${models.length} image, video, audio and 3D endpoints.</p></div>
     <div class="fal-rail-title"><a href="#explore">Explore all models　↗</a>
       <button aria-label="Previous models">←</button><button aria-label="Next models">→</button>
     </div>
     <div class="fal-window"><div class="fal-cards"></div></div>
   </section>
   <section class="fal-inset fal-reasons">
-    <h2>Why choose OpenFal?</h2>
+    <h2>Why OpenFal?</h2>
     <div class="fal-benefits">
       <article><h3>Compare inference results</h3><p>Send the same prompt to connected engines and inspect their output side by side.</p><a href="#sandbox">Open Sandbox</a><div class="fal-graphic">One prompt.<br>Two engines.</div></article>
       <article><h3>On-demand inference and deployments</h3><p>Choose a custom endpoint or review available options for running your model.</p><a href="#infrastructure">Serverless</a><div class="fal-graphic"><img src="./mark.svg" alt=""></div></article>
@@ -75,11 +75,12 @@ page.innerHTML=`
     <div class="fal-display"><span>on your terms.</span></div>
     <div class="fal-final"><h2>Build and create with OpenFal.</h2><p>Start with a browser preview, connect a local GPU or run a hosted model with your own key.</p><a href="#explore">Get Started</a> <a href="#playground">Open playground</a></div>
   </section>
-  <div class="fal-directory">
+  <footer class="fal-directory">
     <div><strong>Learn more</strong><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#tools/ai-image-generator">Image generator</a><a href="#tools/ai-video-generator">Video generator</a><a href="${docs}">Documentation</a><a href="#rates">Pricing</a><a href="#infrastructure">Serverless</a><a href="#enterprise-hub">Enterprise</a><a href="#worlds">Worlds</a><a href="${repo}/issues">Support</a><a href="${repo}">GitHub</a></div>
     <div><strong>Workspace</strong><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#sandbox">Sandbox</a><a href="#workflows">Workflows</a><a href="#training">Training</a><a href="#compute">Compute</a><a href="#jobs">Queue</a></div>
+    <div class="fal-notes"><a href="${repo}/blob/main/LICENSE">License</a> <a href="#setup">Local setup</a> <a href="${repo}/issues">Report a problem ↗</a></div>
     <img src="./logo-on-light.svg" alt="OpenFal">
-  </div>`
+  </footer>`
 document.querySelector('#home').after(page)
 const $=s=>page.querySelector(s)
 const menu=$('.fal-menu')
@@ -94,7 +95,13 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.fal-nav') || e.target.closest('a'))close()
   else if(e.target.closest('summary'))page.querySelectorAll('.fal-nav details').forEach(d=>{if(!d.contains(e.target))d.open=false})
 },options)
-document.addEventListener('keydown',e=>{if(e.key==='Escape')close()},options)
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return
+  const expanded = $('.fal-nav details[open] summary')
+  if (menu.getAttribute('aria-expanded') === 'true') menu.focus()
+  else expanded?.focus()
+  close()
+}, options)
 $('.fal-actions button').onclick=connect
 function scrollCost(){
   if(location.hash==='#costs') requestAnimationFrame(()=>$('.fal-costs').scrollIntoView())
@@ -113,6 +120,16 @@ function switches(selector, rows, select){
     }
     el.append(b)
   }
+  el.addEventListener('keydown', (event) => {
+    const index = [...el.children].indexOf(event.target)
+    if (index < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const count = el.children.length
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? count-1 :
+      (index + (event.key === 'ArrowRight' ? 1 : -1) + count) % count
+    el.children[next].focus()
+    el.children[next].click()
+  }, options)
   el.firstElementChild.click()
 }
 switches('.fal-switch',products,i=>{
@@ -120,13 +137,17 @@ switches('.fal-switch',products,i=>{
   const panel=$('.fal-panel')
   panel.dataset.index=i
   panel.querySelector('h3').innerText=title+'\n'+line
+  panel.setAttribute('aria-label',title)
   panel.querySelector('p').textContent=copy
   panel.querySelector('a').href=href
   panel.querySelector('a').textContent=action+' ↗'
   $('.fal-panel .fal-uses').innerHTML=tags.map(t=>'<span>●　'+t+'</span>').join('')
 })
 const cardLink=id=>'#detail/'+encodeURIComponent(id)
-const rail=carousel($('.fal-window'),{align:'start',dragFree:true})
+const rail=carousel($('.fal-window'),{align:'start',dragFree:true,loop:true})
+$('.fal-window').setAttribute('aria-roledescription','carousel')
+$('.fal-window').setAttribute('aria-label','Model previews')
+$('.fal-window').setAttribute('role','region')
 switches('.fal-groups',groups,i=>{
   const cards=$('.fal-cards')
   cards.replaceChildren()
@@ -160,7 +181,8 @@ switches('.fal-groups',groups,i=>{
 })
 $('.fal-rail-title button').onclick=()=>rail.scrollPrev()
 $('.fal-rail-title button:last-child').onclick=()=>rail.scrollNext()
-for(const [title,pattern] of [['Image models',/text-to-image/],['Video models',/to-video/],groups[1],groups[2]]){
+for(const [title,pattern] of [['Image models',/text-to-image/],['Video models',/to-video/]]){
+
   const col=document.createElement('div')
   const heading=document.createElement('strong')
   heading.textContent=title
@@ -171,11 +193,28 @@ for(const [title,pattern] of [['Image models',/text-to-image/],['Video models',/
     a.href=cardLink(id)
     col.append(a)
   }
-  $('.fal-directory').append(col)
+  $('.fal-directory .fal-notes').before(col)
 }
 
+const footerGroups = [
+  ['Labs', [['Google', 'google'], ['Meta','meta'], ['OpenAI','openai'], ['Kling','kling'], ['Black Forest Labs','black-forest-labs'],['MiniMax','minimax']].map(([name, slug])=>[name,'#models/lab='+slug])],
+  ['Community', [['Source code', repo], ['Releases',repo+'/releases'], ['Contribute',repo+'/issues'], ['Changelog','#release-notes'],['Learn','#catalog-guide'], ['API examples','#connectors']]],
+]
+for(const [heading, links] of footerGroups){
+  const column = document.createElement('div')
+  const label = document.createElement('strong')
+  label.textContent = heading
+  column.append(label)
+  for (const [name, href] of links) {
+    const link = document.createElement('a')
+    link.href=href
+    link.textContent=name
+    column.append(link)
+  }
+  $('.fal-directory .fal-notes').before(column)
+}
 const snippet=$('.fal-benefits pre')
-snippet.textContent=`curl http://127.0.0.1:8789/generate -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d '{ "provider": "comfyui", "prompt": "A forest at dawn" }'`
+snippet.textContent=`curl http://127.0.0.1:8789/generate -H "Authorization: Bearer $STUDIO_TOKEN" -H "Content-Type: application/json" -d '{ "provider": "comfyui", "model": "Z-Image Turbo", "prompt": "Morning haze above an alpine lake" }'`
 $('.fal-benefits button').onclick=async e=>{
   const button=e.currentTarget
   try{await navigator.clipboard.writeText(snippet.textContent);button.textContent='Copied'}

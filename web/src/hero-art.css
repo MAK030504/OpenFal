@@ -390,3 +390,23 @@ body.home #home .welcome svg {
     transform: translateY(6px);
   }
 }
+
+/* Decorative images and cards share the studio's locally rendered scenes. */
+body.home #home .collage .fal-image {
+  background-size: cover;
+  background-position: center;
+}
+body.home #home .collage .fal-image:nth-child(1) { background-image: url('/studio-art/amber-dunes.jpg'); }
+body.home #home .collage .fal-image:nth-child(2) { background-image: url('/studio-art/night-crossing.jpg'); }
+body.home #home .collage .fal-image:nth-child(3) { background-image: url('/studio-art/cover.jpg'); }
+@media (min-width: 681px) {
+  body.home #home .welcome { transform: translateY(-5px); }
+}
+@media (max-width: 680px) {
+  body.home #home { min-height: 700px; }
+  body.home #home .welcome { transform: translateY(-4px); }
+  body.home .fal-nav .fal-menu { height: 44px; width: 44px; }
+  body.home .fal-nav .fal-wordmark { width: 84px; height: 41px; }
+  body.home #home .bottom { left: 20px; }
+  body.home #home h1 { font-size: min(12.1vw,52px); }
+}

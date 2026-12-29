@@ -166,3 +166,67 @@ body.home main>footer{display:none}
 .fal-cases p{min-height:auto}
 .fal-graphic pre{font-size:11px}
 }
+
+.fal-nav :focus-visible, .fal-inset :focus-visible { outline: 3px solid #125cf2; outline-offset: 2px }
+.fal-directory { margin: 0; border: 0; text-align: left; color: black; line-height:1.16 }
+.fal-directory div { min-width:0; overflow-wrap:anywhere; gap:6px }
+.fal-directory .fal-notes { grid-row:2;grid-column:1/4; flex-direction:row; flex-wrap:wrap; gap:16px; align-self:end; font-size:13px }
+.fal-directory img { align-self:end; max-height:196px; object-fit:contain; object-position:right bottom }
+.fal-stories { min-height:1258px }
+.fal-final { margin-top:106px }
+.fal-cards a:focus-visible { outline-offset:-4px }
+.fal-pair>a:hover, .fal-final a:hover { color:#403700; background:#adff00 }
+@media (max-width:1050px) {
+  .fal-directory .fal-notes { grid-row:auto;grid-column:1/-1 }
+  .fal-directory img { grid-column:1/-1; grid-row:auto }
+}
+@media (max-width:680px) {
+  .fal-band { height:auto;min-height:170px;padding-block:38px 20px }
+  .fal-band p { margin-top:32px;font-size:14px }
+  .fal-inset { padding-block:40px }
+  .fal-inset h2 { font-size:clamp(32px,10vw,40px);margin-bottom:44px;line-height:.9 }
+  .fal-products { min-height:815px;padding-bottom:31px }
+  .fal-products h2 { max-width:325px;font-size:clamp(32px,9.44vw,40px) }
+  .fal-products h2 br { display:none }
+  .fal-switch { flex-wrap:nowrap }
+  .fal-switch button { font-size:12px;padding:9px }
+  .fal-switch button:before { font-size:12px;margin-right:5px }
+  .fal-panel { margin-inline:-14px; padding:20px 14px; min-height:562px }
+  .fal-panel p { font-size:16px;margin:54px 0 76px }
+  .fal-panel .fal-uses {flex-direction:column;align-items:start;margin-bottom:20px}
+  .fal-panel a { display:block;text-align:center;padding:14px 8px;font-size:21px }
+  .fal-discover {min-height:1022px}
+  .fal-discover h2 { max-width:318px;min-height:144px;margin-bottom:34px }
+  .fal-pick p { font-size:14px;margin:0;justify-self:start }
+  .fal-rail-title { margin:46px 0 16px;gap:0 }
+  .fal-rail-title button { min-height:40px;padding:8px 12px }
+  .fal-cards a { flex-basis:min(304px,78vw) }
+  .fal-reasons {min-height:1526px}
+  .fal-benefits {gap:22px}
+  .fal-benefits article { min-height:306px;padding:16px }
+  .fal-benefits h3 {font-size:15px;line-height:1.1}
+  .fal-benefits p {font-size:14px;margin:10px 0}
+  .fal-benefits a {padding:11px 18px;font-size:14px;margin-bottom:12px}
+  .fal-graphic {min-height:148px}
+  .fal-graphic img {width:94px}
+  .fal-graphic pre {max-width:100%;margin:0}
+  .fal-benefits article:nth-child(3) .fal-graphic {padding:12px}
+  .fal-business {min-height:1160px;padding-top:64px}
+  .fal-business h2 {max-width:280px;margin-bottom:28px}
+  .fal-business>a {padding-block:34px}
+  .fal-business>a span {font-size:14px}
+  .fal-business h3 { font-size:29px }
+  .fal-stories { min-height:1497px;display:flex;flex-direction:column;padding-block:132px 40px }
+  .fal-cases {gap:64px;margin-block:80px}
+  .fal-final {margin-top:auto;min-height:392px;padding:20px}
+  .fal-final h2 {font-size:32px;margin-bottom:70px}
+  .fal-final p { font-size:14px;margin-bottom:30px }
+  .fal-final a {display:block;text-align:center;margin-bottom:8px}
+  .fal-directory { min-height:1344px;padding:20px;gap:30px 14px;font-size:15px;align-content:space-between }
+  .fal-directory div {gap:10px}
+  .fal-directory .fal-notes {align-self:center}
+  .fal-directory img {justify-self:end;max-width:85%}
+}
+@media (min-width:1051px) {
+  .fal-directory {padding-block:16px}
+}
