@@ -24,6 +24,15 @@ const requests = z.union([
   z.object({ action: z.literal('resume'), base, id }).strict(),
   z.object({ action: z.literal('render'), base, id, prompt, scale: z.number().min(0.1).max(2), seed: z.int().min(0).max(2147483647) }).strict(),
 ])
+const toolkitRequests = z.union([
+  submit.omit({ epochs: true }).extend({
+    prompt: prompt.refine((text) => !text.includes('--')),
+    steps: z.int().min(10).max(4000),
+  }),
+  z.object({ action: z.literal('setup'), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal('stopSetup') }).strict(),
+  ...requests.options.slice(1),
+])
 const running = new Set(['training', 'generating', 'stopping'])
 const exists = (path) => access(path).then(() => true, () => false)
 const json = async (path) => JSON.parse(await readFile(path, 'utf8'))
@@ -40,14 +49,7 @@ const readPicture = async (path) => {
 }
 
 export async function prepare(input, dir, model) {
-  const config = structuredClone(recipe)
   const folder = join(dir, 'images')
-  const total = input.epochs * input.items.length
-  config.model_path = model
-  config.training_loop.num_epochs = input.epochs
-  config.checkpoint.save_frequency = Math.ceil(total / 4)
-  config.monitoring.generate_image_frequency = total
-  config.checkpoint.output_path = join(dir, 'training')
   await mkdir(folder, { mode: 0o700 })
   let size = 0
   for (const [index, item] of input.items.entries()) {
@@ -65,37 +67,131 @@ export async function prepare(input, dir, model) {
     await writeFile(name + '.' + type, bytes, { mode: 0o600 })
     await writeFile(name + '.txt', item.caption, { mode: 0o600 })
   }
+  const info = { at: Date.now(), base: recipe.model, trigger: input.trigger, prompt: input.prompt }
+  if (input.steps) return { ...info, total: input.steps, engine: 'ai-toolkit' }
+  const config = structuredClone(recipe)
+  const total = input.epochs * input.items.length
+  config.model_path = model
+  config.training_loop.num_epochs = input.epochs
+  config.checkpoint.save_frequency = Math.ceil(total / 4)
+  config.monitoring.generate_image_frequency = total
+  config.checkpoint.output_path = join(dir, 'training')
   await writeFile(join(folder, 'preview.txt'), input.trigger + ' ' + input.prompt, { mode: 0o600 })
   await write(join(dir, 'train.json'), config)
-  return { at: Date.now(), base: config.model, trigger: input.trigger, total, prompt: input.prompt }
+  return { ...info, total }
 }
 
-export function localTrainer({ env = process.env, acquire, home = join(homedir(), '.openfal') }) {
-  const root = join(home, 'training')
-  const python = env.OPENFAL_TRAINING_PYTHON || join(home, 'trainer', 'bin', 'python3')
+export function localTrainer(options) {
+  const mac = trainer(options, false)
+  let gpu
+  return {
+    call(body, response) {
+      if (body?.engine !== 'ai-toolkit') return mac.call(body, response)
+      const { engine, ...input } = body
+      gpu ??= trainer(options, true)
+      return gpu.call(input, response)
+    },
+    close() { mac.close(); gpu?.close() },
+  }
+}
+
+function trainer({ env = process.env, acquire, home = join(homedir(), '.openfal') }, toolkit) {
+  const setupDir = join(home, 'ai-toolkit')
+  const root = toolkit ? join(setupDir, 'jobs') : join(home, 'training')
+  const python = toolkit ? join(setupDir, 'venv', 'bin', 'python')
+    : env.OPENFAL_TRAINING_PYTHON || join(home, 'trainer', 'bin', 'python3')
   const model = join(home, 'models', 'z-image')
-  const script = fileURLToPath(new URL('./worker.py', import.meta.url))
+  const script = fileURLToPath(new URL(toolkit ? './ai_toolkit.py' : './worker.py', import.meta.url))
+  const supported = toolkit ? process.platform === 'linux' && process.arch === 'x64'
+    : process.platform === 'darwin' && process.arch === 'arm64'
   let active
   async function installed() {
-    return process.platform === 'darwin' && process.arch === 'arm64' &&
+    if (toolkit && (!await exists(join(setupDir, 'installed.json')) ||
+        !await exists(join(setupDir, 'source', 'toolkit', 'job.py')))) return false
+    return supported &&
       await exists(python) && await exists(join(model, 'model_index.json')) &&
       await exists(join(model, 'transformer', 'diffusion_pytorch_model.safetensors.index.json'))
+  }
+  function launch(action, dir) {
+    const setup = action === 'setup'
+    const executable = setup ? env.OPENFAL_TOOLKIT_PYTHON || 'python3.11' : python
+    const args = ['-I', script, action]
+    if (toolkit) args.push(setupDir, model)
+    return spawn(executable, args, {
+      cwd: dir, stdio: ['ignore', 'ignore', 'pipe'], detached: toolkit,
+      env: {
+        HOME: toolkit ? setupDir : homedir(), PATH: '/usr/local/bin:/usr/bin:/bin',
+        HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_DISABLE_IMPLICIT_TOKEN: '1',
+        GIT_TERMINAL_PROMPT: '0', WANDB_MODE: 'disabled', DO_NOT_TRACK: '1',
+        ...(!setup && { HF_HUB_OFFLINE: '1', TRANSFORMERS_OFFLINE: '1' }),
+      },
+    })
+  }
+  function stop() {
+    const entry = active
+    if (!entry?.child?.pid || entry.stopping) return
+    entry.stopping = true
+    if (!toolkit) return entry.child.kill('SIGTERM')
+    // Stop the isolated group, including pip, the trainer and data loaders.
+    const kill = (signal) => {
+      try { process.kill(-entry.child.pid, signal) } catch (error) {
+        if (error.code !== 'ESRCH') throw error
+      }
+    }
+    kill('SIGTERM')
+    const timer = setTimeout(() => kill('SIGKILL'), 10000)
+    timer.unref()
+    entry.child.once('close', () => clearTimeout(timer))
+  }
+  async function setup() {
+    if (!supported) throw Error('Pair a 64-bit Linux runner on a machine with an NVIDIA GPU.')
+    if (active) throw Error('Stop the active job before starting setup.')
+    const release = acquire()
+    const entry = active = { id: 'setup' }
+    try {
+      await mkdir(setupDir, { recursive: true, mode: 0o700 })
+      await rm(join(setupDir, 'installed.json'), { force: true })
+      await write(join(setupDir, 'progress.json'), { stage: 'Starting setup' })
+      const child = entry.child = launch('setup', setupDir)
+      let tail = ''
+      child.stderr.on('data', (chunk) => { tail = (tail + chunk).slice(-1800) })
+      child.once('error', () => { tail = 'Install Python 3.11 with venv and Git on the runner.' })
+      child.once('close', async (code) => {
+        try {
+          const problem = entry.stopping ? 'Setup stopped. Choose Install to continue.'
+            : code === 0 && await installed() ? '' : tail.trim() || 'Setup failed. Check disk space and retry.'
+          await write(join(setupDir, 'progress.json'), { problem })
+        } catch {
+          // The next inspection will check the installation marker again.
+        } finally {
+          active = undefined
+          release()
+        }
+      })
+      return { installing: true }
+    } catch (error) {
+      active = undefined
+      release()
+      throw error
+    }
   }
   async function metadata(key) {
     const dir = join(root, key)
     if (!(await lstat(dir).catch(() => null))?.isDirectory()) throw Error('Training job not found. Refresh saved jobs.')
     const info = await json(join(dir, 'job.json'))
-    if (info.base !== recipe.model) throw Error('Use the original base model for this job.')
+    if (info.base !== recipe.model || toolkit !== (info.engine === 'ai-toolkit'))
+      throw Error('Use the original base model for this job.')
     if (running.has(info.state) && active?.id !== key) info.state = 'interrupted'
+    if (active?.id === key && active.stopping) info.state = 'stopping'
     return { ...info, id: key }
   }
   async function detail(key) {
     const dir = join(root, key)
     const info = await metadata(key)
     const progress = await json(join(dir, 'progress.json')).catch(() => ({}))
-    const previews = join(dir, 'training', 'preview')
+    const previews = toolkit ? join(dir, 'training', 'style', 'samples') : join(dir, 'training', 'preview')
     const frame = (await readdir(previews).catch(() => []))
-      .filter((name) => /^\d{7}_preview_image_preview\.png$/.test(name) && !name.startsWith('0000000_'))
+      .filter((name) => toolkit ? name.endsWith('.png') : /^\d{7}_preview_image_preview\.png$/.test(name) && !name.startsWith('0000000_'))
       .sort().at(-1)
     const metrics = await json(join(dir, 'loss.json')).catch(() => ({}))
     return {
@@ -107,7 +203,7 @@ export function localTrainer({ env = process.env, acquire, home = join(homedir()
     }
   }
   async function start(input) {
-    if (!(await installed())) throw Error('Set up the local trainer and Z-Image base in Advanced first.')
+    if (!(await installed())) throw Error('Set up the local trainer and Z-Image base first.')
     if (active) throw Error('Wait for the current style job to finish.')
     const release = acquire()
     const fresh = input.action === 'submit'
@@ -135,10 +231,7 @@ export function localTrainer({ env = process.env, acquire, home = join(homedir()
       await write(join(dir, 'progress.json'), { stage: 'Starting' })
       // A fixed entrypoint in an isolated environment. Do not pass provider keys or
       // user-selected paths, and never let a training job start a model download.
-      const child = entry.child = spawn(python, ['-I', script, input.action], {
-        cwd: dir, stdio: ['ignore', 'ignore', 'pipe'],
-        env: { HOME: homedir(), PATH: '/usr/bin:/bin', HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1' },
-      })
+      const child = entry.child = launch(input.action, dir)
       let tail = ''
       child.stderr.on('data', (chunk) => { tail = (tail + chunk.toString()).slice(-1000) })
       child.on('error', () => { tail = 'Cannot launch the trainer. Check the installation in Advanced.' })
@@ -149,7 +242,7 @@ export function localTrainer({ env = process.env, acquire, home = join(homedir()
           else if (code === 0 && await exists(join(dir, output))) info.state = 'ready'
           else {
             info.state = 'failed'
-            info.problem = tail.trim().split('\n').at(-1)?.slice(0, 240) || 'Check your installation, model files and available memory.'
+            info.problem = tail.trim() || 'Check your installation, model files and available memory.'
           }
           if (input.action !== 'render') {
             const metrics = await json(join(dir, 'progress.json')).catch(() => null)
@@ -172,13 +265,24 @@ export function localTrainer({ env = process.env, acquire, home = join(homedir()
     }
   }
   async function call(body, response) {
-    const parsed = requests.safeParse(body)
+    const parsed = (toolkit ? toolkitRequests : requests).safeParse(body)
     if (!parsed.success) throw Error('Check your training settings, input images and permission.')
     const input = parsed.data
+    if (input.action === 'setup') return setup()
+    if (input.action === 'stopSetup') {
+      if (active?.id !== 'setup') throw Error('Setup has already stopped. Refresh to see its status.')
+      stop()
+      return { stopping: true }
+    }
     if (input.action === 'inspect') {
       const keys = await readdir(root).catch(() => [])
       const jobs = await Promise.all(keys.filter((key) => id.safeParse(key).success).map((key) => metadata(key).catch(() => null)))
-      return { installed: await installed(), jobs: jobs.filter(Boolean).sort((a, b) => b.at - a.at) }
+      const progress = toolkit ? await json(join(setupDir, 'progress.json')).catch(() => ({})) : {}
+      return {
+        installed: await installed(), supported, installing: active?.id === 'setup',
+        setupStage: active?.stopping ? 'Stopping' : progress.stage, setupProblem: progress.problem,
+        jobs: jobs.filter(Boolean).sort((a, b) => b.at - a.at),
+      }
     }
     if (['submit', 'resume', 'render'].includes(input.action)) return start(input)
     const key = input.id
@@ -187,8 +291,7 @@ export function localTrainer({ env = process.env, acquire, home = join(homedir()
     await metadata(key)
     if (input.action === 'cancel') {
       if (active?.id !== key || !active.child) throw Error('This job is no longer running.')
-      active.stopping = true
-      active.child.kill('SIGTERM')
+      stop()
       return { id: key, state: 'stopping' }
     }
     if (active?.id === key) throw Error('Stop this style job first.')
@@ -206,5 +309,5 @@ export function localTrainer({ env = process.env, acquire, home = join(homedir()
     response.once('close', () => stream.destroy())
     stream.on('error', () => response.destroy()).pipe(response)
   }
-  return { call, close: () => active?.child?.kill('SIGTERM') }
+  return { call, close: stop }
 }
