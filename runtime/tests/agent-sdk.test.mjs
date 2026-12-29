@@ -97,3 +97,19 @@ test('resources use scoped SDK methods, and skill instructions remain plain data
   assert.equal(requests[6].method, 'DELETE')
   assert.equal(requests[6].url, requests[5].url)
 })
+
+test('media references and the sequencer preference use separate, approved SDK calls', async () => {
+  const { requests, call } = service()
+  const file = { type: 'input_file', file_url: 'https://v3.fal.media/files/movie.mp4', mime_type: 'video/mp4' }
+  const cmd = { action: 'send', chat: 'chat', text: 'Cut this clip', key: crypto.randomUUID(), confirmed: true }
+  await assert.rejects(call({ ...cmd, files: [{ ...file, file_url: 'https://fal.media.invalid/a' }] }))
+  await assert.rejects(call({ action: 'sequenceSetting', enabled: true }), /Review/)
+  await call({ ...cmd, files: [file] })
+  assert.deepEqual(requests[0].body.input[0].content[1], file)
+  await call({ action: 'sequenceSetting' })
+  await call({ action: 'sequenceSetting', confirmed: true, enabled: false })
+  assert.match(requests[1].url, /agent\/preferences$/)
+  assert.match(requests[2].url, /agent\/preferences\/general$/)
+  assert.equal(requests[2].method, 'PATCH')
+  assert.deepEqual(requests[2].body, { sequencerEnabled: false })
+})

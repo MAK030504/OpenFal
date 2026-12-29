@@ -1,6 +1,7 @@
 import Dexie from 'dexie'
 import { html, nothing } from 'lit-html'
 import { live } from 'lit-html/directives/live.js'
+import { attachment } from '../media/provider.js'
 import { fileData } from './file-data.js'
 import { exportJSON, usd } from './store.js'
 
@@ -17,7 +18,7 @@ const external = (entry) => entry.type === 'output' && entry.item.type === 'fal.
 export async function hosted({ paint, handle, runner, signal, note }) {
   let projects = [], chats = [], history = [], models = [], notes = [], docs = [], skills = [], queue = []
   let project, chat, response, pending, plan, cursor, timer, pollError
-  let busy = false, draft = '', files = [], writer = '', skill = '', ratio = ''
+  let sequencer, busy = false, draft = '', files = [], writer = '', skill = '', ratio = ''
   const keyReady = () => runner.status?.providers?.includes('fal')
   const call = async (action, fields = {}) => {
     if (!keyReady()) throw Error('Pair your computer and set up a key with Agent permission.')
@@ -343,8 +344,30 @@ export async function hosted({ paint, handle, runner, signal, note }) {
       const { url } = await call('upload', { source: await fileData(file), confirmed: true })
       files.push({ type: 'input_image', image_url: url })
     })}></label>
+    <label>Upload a clip or sound · sent to provider, up to 10 MiB
+      <input type="file" accept="video/mp4,video/webm,audio/wav,audio/x-wav,audio/mpeg" ?disabled=${busy || files.length >= 8}
+        @change=${act(async (e) => {
+          const file = e.target.files[0]
+          e.target.value = ''
+          if (!file) return
+          if (!['video/mp4', 'video/webm', 'audio/wav', 'audio/x-wav', 'audio/mpeg'].includes(file.type))
+            throw Error('Choose an MP4, WebM, WAV or MP3.')
+          if (!confirm('Upload this file to your provider now?')) return
+          const { url } = await call('upload', { source: await attachment(file, signal), confirmed: true })
+          files.push({ type: 'input_file', file_url: url, mime_type: file.type })
+        })}></label>
     <details><summary>Start with a hosted tool</summary>
       <p>Enable connections in your provider’s settings. Availability depends on your account. File processing runs in the provider’s sandbox. A skill can stay active in this chat.</p>
+      <button type="button" ?disabled=${busy} @click=${act(async () => {
+        sequencer = await call('sequenceSetting')
+      })}>Check video sequence setting</button>
+      ${sequencer ? typeof sequencer.enabled !== 'boolean'
+        ? html`<p>This account did not return a video sequence setting.</p>`
+        : html`<button type="button" ?disabled=${busy} @click=${act(async () => {
+          if (!confirm('Change video sequences for your whole hosted account?')) return
+          sequencer = await call('sequenceSetting', { enabled: !sequencer.enabled, confirmed: true })
+        })}>${sequencer.enabled ? 'Disable' : 'Enable'} hosted video sequences</button>`
+        : nothing}
       ${[
         ['Check connections', 'List the connected services available to this chat without reading or changing any files.'],
         ['Arrange pictures', 'Use the hosted sandbox to make a contact sheet of my attached pictures. Return the sheet as an image.'],

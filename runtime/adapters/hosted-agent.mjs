@@ -24,9 +24,12 @@ const settings = z.object({
   duration: z.number().int().min(1).max(120).optional(),
   generate_audio: z.boolean().optional(),
 })
+const mediaUrl = z.string().max(8192).regex(/^https:\/\/(?:[a-z0-9-]+\.)*fal\.media\//i)
 const attachment = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('input_file'), file_url: mediaUrl,
+    mime_type: z.enum(['video/mp4', 'video/webm', 'audio/wav', 'audio/x-wav', 'audio/mpeg']) }),
   z.object({ type: z.literal('fal.input_artifact'), artifact_id: id }),
-  z.object({ type: z.literal('input_image'), image_url: z.string().regex(/^https:\/\/(?:[a-z0-9-]+\.)*fal\.media\//i) }),
+  z.object({ type: z.literal('input_image'), image_url: mediaUrl }),
 ])
 
 // Do not expose a generic SDK dispatcher or accept routes, credentials or
@@ -43,6 +46,12 @@ export async function hostedAgent(body, { agent, storage }) {
   const resource = () => id.parse(body.id)
   const plan = () => ({ conversation: chat(), expected_revision: positive.parse(body.revision) })
   const commands = {
+    sequenceSetting: async () => {
+      const preferences = body.enabled === undefined
+        ? await agent.preferences.retrieve(read)
+        : await agent.preferences.update('general', { sequencerEnabled: z.boolean().parse(body.enabled) }, changed())
+      return { enabled: preferences.general?.sequencerEnabled }
+    },
     models: () => agent.models.listAgentModels(read),
     projects: () => agent.projects.list(read),
     newProject: () => agent.projects.create({ name: text(120).parse(body.name) }, changed()),
@@ -75,7 +84,7 @@ export async function hostedAgent(body, { agent, storage }) {
     pause: () => agent.queue.setHalted(chat(), z.boolean().parse(body.halted), changed()),
     upload: async () => {
       changed()
-      const source = z.string().max(11500000).regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/).parse(body.source)
+      const source = z.string().max(13981100).regex(/^data:(image\/(png|jpeg|webp)|video\/(mp4|webm)|audio\/(wav|x-wav|mpeg));base64,[A-Za-z0-9+/]+=*$/).parse(body.source)
       const [header, encoded] = source.split(',')
       const file = new Blob([Buffer.from(encoded, 'base64')], { type: header.slice(5, -7) })
       return { url: await storage.upload(file) }
