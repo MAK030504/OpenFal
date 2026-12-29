@@ -258,7 +258,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       }
       if (req.url === '/score') return reply(200, await selected.score.run(input, env))
       if (req.url === '/media') return reply(200, await selected.media.run(input, env))
-      if (req.url === '/agent') return reply(200, await selected.agent.run(input))
+      if (req.url === '/agent') return reply(200, await selected.agent.run(input, env))
       if (req.url === '/estimate') {
         if (!env.FAL_KEY) throw Error('Configure FAL_KEY on the runner.')
         const quote = await fetch('https://api.fal.ai/v1/models/pricing/estimate', {
