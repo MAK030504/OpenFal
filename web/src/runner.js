@@ -166,6 +166,15 @@ export function setupRunner(onStatus) {
       body: JSON.stringify(body),
     }),
     assetLinks: (body) => request(token, '/asset-links', body),
+    async streamWorkflow(body, signal, receive) {
+      const { readEvents } = await import('./workflows/events.js')
+      const response = await fetch(origin + '/workflow-stream', {
+        method: 'POST', signal, redirect: 'error', cache: 'no-store',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return readEvents(response, receive)
+    },
     workflows: (path, body, signal) => request(token, '/workflows' + path, body, signal),
     realtime: (...args) => realtime(origin, token, ...args),
     streamFrames: (options) => streamFrames(origin, token, options),

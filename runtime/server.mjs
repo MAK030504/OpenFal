@@ -2,6 +2,7 @@ import { attachRealtime } from './control/streams.mjs'
 import { sdkGateway } from './sdk/gateway.mjs'
 import { localClient } from './local-client.mjs'
 import { assetLinks } from './control/asset-links.mjs'
+import { workflowStream } from './control/workflow-stream.mjs'
 import { serverNodes, workflowService } from './control/workflow-api.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
@@ -106,6 +107,7 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     serverNodes(deps, selected),
     deps.configured,
   )
+  const runHosted = workflowStream({ key: env.FAL_KEY, transport: overrides.workflowFetch })
   const hostedApi = platformClient({ key: env.FAL_KEY, transport: overrides.platformFetch })
   const sharedImages = assetLinks()
   function acquire() {
@@ -171,6 +173,8 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       if (req.url.startsWith('/templates/')) return await templates.handle(req, res, reply, () => body(req))
       if (owner && req.method === 'POST' && req.url === '/platform')
         return await servePlatform(hostedApi, await body(req), res)
+      if (owner && req.method === 'POST' && req.url === '/workflow-stream')
+        return await servePlatform(runHosted, await body(req), res)
       if (req.url === '/workflows') {
         if (req.method === 'GET') return reply(200, { releases: workflows.list() })
         if (req.method === 'POST') {

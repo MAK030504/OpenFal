@@ -232,6 +232,8 @@ export function createRecorder(client, landscape) {
     platform: client.platform,
     assetLinks: client.assetLinks,
     workflows: client.workflows,
+    streamWorkflow: (body, signal, receive) =>
+      job('fal', body.endpoint, body.input, () => client.streamWorkflow(body, signal, receive), { direct: true }),
     realtime: client.realtime,
     streamFrames: client.streamFrames,
     control: client.control,
