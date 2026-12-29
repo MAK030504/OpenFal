@@ -36,6 +36,16 @@ if (kind === 'story') {
   const image = await loadImage(data)
   assert.equal(image.width, kind === 'sprite' ? 16 : meta.width)
   assert(image.height > 0)
+  if (kind === 'zimage') {
+    assert.equal(meta.model, 'Z-Image Turbo')
+    assert.equal(meta.quality, 'full')
+    assert.equal(image.height, meta.height)
+    assert(Math.min(image.width, image.height) >= 768)
+    const pack = JSON.parse(
+      await readFile(new URL('../runtime/workflows/z-image.files.json', import.meta.url)),
+    )
+    assert.equal(meta.revision, pack.revision)
+  }
   const context = createCanvas(image.width, image.height).getContext('2d')
   context.drawImage(image, 0, 0)
   const pixels = context.getImageData(0, 0, image.width, image.height).data

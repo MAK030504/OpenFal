@@ -50,7 +50,9 @@ const config = {
     prompt:
       'A mustard yellow ceramic teapot beside fresh sage on white linen, warm window light, fine analog film grain',
     route: 'playground/comfyui',
-    width: 512,
+    width: 768,
+    height: 768,
+    quality: 'full',
     files: [],
   },
   speech: {
@@ -125,7 +127,12 @@ try {
     else await page.locator('#browserModels a[href="#' + config.route + '"]').click()
     await page.waitForURL(app.url + '#' + config.route)
     const root = voice ? page.locator('.mf') : page.locator('#playground')
-    if (kind === 'zimage') assert.equal(await page.locator('#checkpoint').inputValue(), config.model)
+    if (kind === 'zimage') {
+      assert.equal(await page.locator('#checkpoint').inputValue(), config.model)
+      await root.locator('input[value="square"]').check()
+      await root.getByLabel('Picture size').selectOption('full')
+      assert.match(await root.locator('#imageQuality option:checked').innerText(), /768 × 768/)
+    }
     await root.locator(voice ? 'textarea' : '#prompt').fill(config.prompt)
     start = performance.now()
     save = voice ? root.getByText('Download full speech', { exact: true }) : root.locator('#download')
@@ -191,6 +198,7 @@ try {
   } else {
     assert.equal(data.toString('ascii', 1, 4), 'PNG')
     assert.equal(data.readUInt32BE(16), config.width)
+    if (kind === 'zimage') assert.equal(data.readUInt32BE(20), config.height)
   }
   assert.deepEqual(errors, [])
   const folder = 'docs/real-runs/'

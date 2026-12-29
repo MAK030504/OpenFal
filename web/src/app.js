@@ -92,6 +92,8 @@ const artwork = Object.fromEntries(
     landscape({ width: 480, height: 290, prompt: examples[i % 4], seed: 8 + i }),
   ]),
 )
+const detailed = { square: [768, 768], wide: [1008, 672], tall: [672, 1008] }
+const preview = { square: [512, 512], wide: [512, 336], tall: [336, 512] }
 const sizes = { square: [512, 512], wide: [768, 512], tall: [512, 768] }
 let provider = 'browser',
   reference,
@@ -128,6 +130,7 @@ let drawing
 const comfy = () => provider === 'comfyui'
 const cloud = () => !browser() && !comfy()
 const ratio = () => $('#input').elements.ratio.value
+const isTurbo = () => comfy() && $('#checkpoint').value === 'Z-Image Turbo'
 function params() {
   const body = { provider, prompt: $('#prompt').value.trim() }
   if (!cloud()) {
@@ -142,6 +145,12 @@ function params() {
   if (sprite()) body.model = 'mini-pixel-art/l-p1'
   if (comfy()) {
     body.model = $('#checkpoint').value
+    if (isTurbo()) {
+      body.quality = $('#imageQuality').value
+      const [w, h] = (body.quality === 'full' ? detailed : preview)[ratio()]
+      body.width = w
+      body.height = h
+    }
     if (reference) Object.assign(body, { image: reference, strength: Number($('#strength').value) })
   }
   return body
@@ -153,6 +162,12 @@ function ready() {
   return comfy() ? s.comfy && !!$('#checkpoint').value : s.providers.includes(provider)
 }
 function update() {
+  $('#detailSize').hidden = !isTurbo()
+  if (isTurbo()) {
+    const format = (dimensions) => dimensions[ratio()].join(' × ')
+    $('#imageQuality').options[0].textContent = 'Full detail · ' + format(detailed)
+    $('#imageQuality').options[1].textContent = 'Quick preview · ' + format(preview)
+  }
   $('#run span').textContent = busy
     ? 'Running…'
     : ready()
@@ -238,6 +253,7 @@ function restore(item) {
   $('#seed').value = p.seed ?? 42
   $('#input').elements.ratio.value = item.ratio
   if (p.provider === 'comfyui' && p.model) $('#checkpoint').value = p.model
+  $('#imageQuality').value = p.quality || 'draft'
   $('#strength').value = p.strength ?? 0.65
   $('output').value = $('#strength').value
   setReference(p.image)
@@ -428,7 +444,12 @@ async function run(e) {
     }
     history = [item, ...history].slice(0, 12)
     historyList()
-    if (provider === body.provider) showResult(item)
+    if (provider === body.provider) {
+      showResult(item)
+      if (body.quality === 'full' && (result.width < body.width || result.height < body.height)) {
+        error('Your picture is a smaller preview. Update the local app and reopen it for full detail.')
+      }
+    }
   } catch (e) {
     if (e.name === 'AbortError') {
       $('#status').textContent = 'Stopped'
@@ -479,6 +500,7 @@ $('#remove').onclick = () => setReference(null)
 $('#reset').onclick = () => {
   example = 0
   $('#seed').value = 42
+  $('#imageQuality').value = 'full'
   $('#input').elements.ratio.value = 'wide'
   $('#prompt').value = sprite() ? spritePrompts[0] : examples[0]
   $('#strength').value = $('output').value = 0.65
