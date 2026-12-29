@@ -628,3 +628,9 @@ dialog::backdrop {
     width: 100%;
   }
 }
+#stage #output.pixel-output {
+  image-rendering: pixelated;
+  width: min(88%, 384px);
+  height: min(88%, 384px);
+  object-fit: contain;
+}

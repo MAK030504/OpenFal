@@ -57,7 +57,7 @@
 |---|---|
 | [![Choose automatically or browse models](docs/screens/local-setup/automatic-1440.jpg)](https://imagine-art.github.io/OpenFal/#setup) | [![Kokoro speech editor](docs/screens/preview/speech-1440.jpg)](https://imagine-art.github.io/OpenFal/#speech) |
 
-**Try it in the browser.** [Read text aloud](https://imagine-art.github.io/OpenFal/#speech) with Kokoro, [trim an audio clip](https://imagine-art.github.io/OpenFal/#audio) or [turn a photo into a depth relief](https://imagine-art.github.io/OpenFal/#mesh). The speech and depth tools fetch model files when you run them. [See browser limits and file formats](docs/creator-workflows.md#speech-audio-and-depth).
+**Try it in the browser.** [Draw pixel art](https://imagine-art.github.io/OpenFal/#playground/sprite) with Mini Pixel Art. A 35.6 MB first download lets you turn a short English prompt into a transparent 16 × 16 sprite. [See a real local run](docs/real-runs/README.md). [Read text aloud](https://imagine-art.github.io/OpenFal/#speech) with Kokoro, [trim an audio clip](https://imagine-art.github.io/OpenFal/#audio) or [turn a photo into a depth relief](https://imagine-art.github.io/OpenFal/#mesh). The speech and depth tools fetch model files when you run them. [See browser limits and file formats](docs/creator-workflows.md#speech-audio-and-depth).
 
 ### Build from source
 

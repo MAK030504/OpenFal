@@ -1,0 +1,77 @@
+// Opt-in end-to-end check. Requires a build, Chrome, and already verified local files.
+import { chromium } from 'playwright-core'
+import { launch } from '../runtime/launch.mjs'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { strict as assert } from 'node:assert'
+const kind = process.argv[2]
+const config = {
+  sprite: {model:'AnticPan/mini-pixel-art L-P1', license:'MIT', revision:'bd954d7888f863e37a6af8846bb523bf6aec214f', prompt:'Red apple with green leaf', route:'playground/sprite', width:16, files:['mini-pixel-art/model.onnx','mini-pixel-art/palette.bin','mini-pixel-art/vocab.json']},
+  zimage: {model:'Z-Image Turbo',license:'Apache-2.0',revision:'6fc90a3b1b653e935a0d175e260736de25b84df5',prompt:'A mustard yellow ceramic teapot beside fresh sage on white linen, warm window light, fine analog film grain',route:'playground/comfyui',width:512,files:[]},
+  speech: {model:'Kokoro 82M, Heart',license:'Apache-2.0', revision:'1939ad2a8e416c0acfeecc08a694d14ef25f2231',prompt:'The kettle is singing. Let us take a break and make some tea.',route:'speech', files:['kokoro/onnx/model_q8f16.onnx','kokoro/voices/af_heart.bin','kokoro/cmudict.dict']},
+}[kind]
+if (!config) throw Error('Choose sprite, zimage or speech.')
+const temp = await mkdtemp(join(tmpdir(),'openfal-local-test-'))
+process.env.STUDIO_NO_OPEN = '1'
+process.env.OPENFAL_DB = join(temp, 'test.sqlite')
+const app = await launch({localPort:0})
+let browser
+try {
+  // Block remote networking for the entire browser, including dedicated workers.
+  browser = await chromium.launch({channel:process.env.SCREEN_BROWSER || 'chrome',args:['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--proxy-server=http://127.0.0.1:1','--proxy-bypass-list=127.0.0.1']})
+  const page = await browser.newPage({ viewport:{width:1440,height:1050}, acceptDownloads:true })
+  const errors = []
+  page.on('pageerror', error=>errors.push(error.message))
+  await page.goto(app.url)
+  await page.locator('#automaticChoice').waitFor()
+  for (const path of config.files) {
+    const size = await page.evaluate(async path => {
+      const res=await fetch('/__models/'+path,{method:'HEAD'})
+      return res.ok ? Number(res.headers.get('content-length')) : 0
+    }, path)
+    assert(size>0, 'Missing local asset '+path)
+  }
+  const voice=kind==='speech'
+  if (kind==='zimage') await page.locator('#tryLocal').click()
+  else await page.locator('#browserModels a[href="#'+config.route+'"]').click()
+  await page.waitForURL(app.url+'#'+config.route)
+  const root=voice? page.locator('.mf'):page.locator('#playground')
+  if(kind==='zimage') assert.equal(await page.locator('#checkpoint').inputValue(), config.model)
+  await root.locator(voice?'textarea':'#prompt').fill(config.prompt)
+  const start=performance.now()
+  const save=voice? root.getByText('Download full speech',{exact:true}):root.locator('#download')
+  const error=root.locator(voice?'[role=alert]':'#error')
+  await root.locator(voice?'[data-run]':'#run').click()
+  await Promise.race([
+    save.waitFor({timeout:kind==='zimage'?1800000:120000}),
+    error.filter({hasText:/\S/}).waitFor({timeout:1800000}).then(async()=>{throw Error(await error.innerText())}),
+  ])
+  const seconds=Math.round((performance.now()-start)/10)/100
+  const [result]=await Promise.all([page.waitForEvent('download'),save.click()])
+  const data=await readFile(await result.path())
+  const file=kind+(voice?'.wav':'.png')
+  if (voice) {
+    assert.equal(data.toString('ascii',0,4),'RIFF')
+    assert(data.length>48044)
+  } else {
+    assert.equal(data.toString('ascii',1,4),'PNG')
+    assert.equal(data.readUInt32BE(16),config.width)
+  }
+  assert.deepEqual(errors, [])
+  const folder='docs/real-runs/'
+  await mkdir(folder,{recursive:true})
+  const record={...config, file, seconds, bytes:data.length, sha256:createHash('sha256').update(data).digest('hex'), date:new Date().toISOString(), platform:process.platform+' '+process.arch, browser:'Chrome '+browser.version()}
+  await writeFile(folder+file,data)
+  await writeFile(folder+kind+'.json',JSON.stringify(record,null,2)+'\n')
+  await page.screenshot({path:folder+kind+'.jpg',quality:90,fullPage:true})
+  await page.setViewportSize({width:390,height:844})
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= 390),'Unexpected overflow')
+  await page.screenshot({path:folder+kind+'-390.jpg',quality:90,fullPage:true})
+  console.log(record)
+} finally {
+  await browser?.close()
+  app.stop()
+  await rm(temp,{recursive:true,force:true})
+}

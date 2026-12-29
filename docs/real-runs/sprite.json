@@ -1,0 +1,20 @@
+{
+  "model": "AnticPan/mini-pixel-art L-P1",
+  "license": "MIT",
+  "revision": "bd954d7888f863e37a6af8846bb523bf6aec214f",
+  "prompt": "Red apple with green leaf",
+  "route": "playground/sprite",
+  "width": 16,
+  "files": [
+    "mini-pixel-art/model.onnx",
+    "mini-pixel-art/palette.bin",
+    "mini-pixel-art/vocab.json"
+  ],
+  "file": "sprite.png",
+  "seconds": 3.83,
+  "bytes": 582,
+  "sha256": "9416169104d6d5aee7199c7675df8d3fc396b00fd6278d380fc2b64fba4b93ce",
+  "date": "2026-12-29T01:34:40.588Z",
+  "platform": "darwin arm64",
+  "browser": "Chrome 159.0.8154.113"
+}

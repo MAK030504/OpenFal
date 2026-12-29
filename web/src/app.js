@@ -60,11 +60,17 @@ const examples = [
   'A starry night in the mountains, moonlight over an indigo lake',
   'Ocean blue ridges in the distance, crisp morning air and a pale sun',
 ]
+const spritePrompts = ['A red apple with a green leaf', 'A small white rabbit', 'A tall blue shield', 'A purple mushroom']
 const models = {
   browser: [
     'Landscape Studio',
     'Browser',
     'Create a textured landscape with a seeded procedural renderer. Runs locally without AI.',
+  ],
+  sprite: [
+    'Mini Pixel Art',
+    'Browser',
+    'Draw a 16 × 16 pixel sprite from a short English description. The first run loads 35.6 MB. Your prompt stays on this device.',
   ],
   comfyui: [
     'ComfyUI',
@@ -110,21 +116,24 @@ const rawRunner = setupRunner((status) => {
   }
 })
 const runner = createRecorder(rawRunner, landscape)
-const browser = () => provider === 'browser'
+const sprite = () => provider === 'sprite'
+const browser = () => provider === 'browser' || sprite()
+let drawing
 const comfy = () => provider === 'comfyui'
 const cloud = () => !browser() && !comfy()
 const ratio = () => $('#input').elements.ratio.value
 function params() {
   const body = { provider, prompt: $('#prompt').value.trim() }
   if (!cloud()) {
-    const [width, height] = sizes[ratio()]
-    const factor = browser() ? 2 : 1
+    const [width, height] = sprite() ? [16, 16] : sizes[ratio()]
+    const factor = browser() && !sprite() ? 2 : 1
     Object.assign(body, {
       width: width * factor,
       height: height * factor,
       seed: Number($('#seed').value),
     })
   }
+  if (sprite()) body.model = 'mini-pixel-art/l-p1'
   if (comfy()) {
     body.model = $('#checkpoint').value
     if (reference) Object.assign(body, { image: reference, strength: Number($('#strength').value) })
@@ -153,7 +162,9 @@ function update() {
   const body = params()
   if (body.image) body.image = '<image data URL>'
   $('#requestLabel').textContent = browser() ? 'Browser parameters' : 'POST /generate'
-  $('#requestHelp').textContent = browser()
+  $('#requestHelp').textContent = sprite()
+    ? 'Mini Pixel Art L-P1 runs in this browser. The first use fetches the model and checks its integrity.'
+    : browser()
     ? 'Uses simplex noise in this browser. No network request is made.'
     : 'Send JSON to ' +
       generateUrl +
@@ -162,18 +173,23 @@ function update() {
   $('#request pre').textContent = JSON.stringify(body, null, 2)
 }
 function select(providerId) {
+  if (provider !== providerId) drawing?.abort()
+  if (providerId === 'sprite' && examples.includes($('#prompt').value)) $('#prompt').value = spritePrompts[0]
+  if (providerId !== 'sprite' && spritePrompts.includes($('#prompt').value)) $('#prompt').value = examples[0]
   provider = providerId
   const [name, source, description] = models[provider]
   $('#title').textContent = name
   $('#description').textContent = description
   $('#sectionLabel').textContent = source
-  $('#operation').textContent = browser()
+  $('#operation').textContent = browser() && !sprite()
     ? 'Procedural image'
     : comfy() && reference
       ? 'Image to image'
       : 'Text to image'
-  $('#promptHint').hidden = !browser()
-  $('#seedRow').hidden = $('#ratios').hidden = $('#seed').disabled = cloud()
+  $('#promptHint').hidden = !browser() || sprite()
+  $('#output').classList.toggle('pixel-output', sprite())
+  $('#seedRow').hidden = $('#seed').disabled = cloud()
+  $('#ratios').hidden = cloud() || sprite()
   $('#checkpoints').hidden = $('#upload').hidden = !comfy()
   $('#error').hidden = true
   showResult(null)
@@ -218,7 +234,7 @@ function restore(item) {
   $('#prompt').value = p.prompt
   $('#seed').value = p.seed ?? 42
   $('#input').elements.ratio.value = item.ratio
-  if (p.model) $('#checkpoint').value = p.model
+  if (p.provider === 'comfyui' && p.model) $('#checkpoint').value = p.model
   $('#strength').value = p.strength ?? 0.65
   $('output').value = $('#strength').value
   setReference(p.image)
@@ -242,8 +258,8 @@ function catalog() {
   const query = $('#search').value.toLowerCase().trim()
   for (const [id, [name, source, description]] of Object.entries(models)) {
     if (
-      ($('#source').value === 'local' && !['browser', 'comfyui'].includes(id)) ||
-      ($('#source').value === 'cloud' && ['browser', 'comfyui'].includes(id))
+      ($('#source').value === 'local' && !['browser', 'sprite', 'comfyui'].includes(id)) ||
+      ($('#source').value === 'cloud' && ['browser', 'sprite', 'comfyui'].includes(id))
     )
       continue
     const checkpoints = id === 'comfyui' ? runner.status?.models || [] : []
@@ -376,7 +392,16 @@ async function run(e) {
   toggleRequest(false)
   update()
   try {
-    const image = browser() ? await runner.render(body) : (await runner.generate(body)).image
+    let options
+    if (sprite()) {
+      drawing = new AbortController()
+      $('#stopDrawing').hidden = false
+      options = {
+        signal: drawing.signal,
+        onProgress(percent, label) { $('#status').textContent = label + ' · ' + percent + '%' },
+      }
+    }
+    const image = browser() ? await runner.render(body, options) : (await runner.generate(body)).image
     if (!/^data:image\/(png|webp|jpeg);base64,/.test(image))
       throw new Error('Unexpected output format from runner.')
     const result = new window.Image()
@@ -399,13 +424,20 @@ async function run(e) {
     historyList()
     if (provider === body.provider) showResult(item)
   } catch (e) {
+    if (e.name === 'AbortError') {
+      $('#status').textContent = 'Stopped'
+      return
+    }
     error(models[body.provider][0] + ' · ' + e.message)
     $('#status').textContent = $('#output').hidden ? 'Run failed' : 'Run failed · previous result'
   } finally {
+    $('#stopDrawing').hidden = true
+    drawing = null
     busy = false
     update()
   }
 }
+$('#stopDrawing').onclick = () => drawing?.abort()
 $('#input').onsubmit = run
 $('#input').oninput = update
 $('#strength').oninput = (e) => ($('output').value = e.target.value)
@@ -415,7 +447,7 @@ $('#random').onclick = () => {
 }
 $('#surprise').onclick = () => {
   example = (example + 1) % examples.length
-  $('#prompt').value = examples[example]
+  $('#prompt').value = (sprite() ? spritePrompts : examples)[example]
   update()
 }
 $('#file').onchange = (e) => {
@@ -442,7 +474,7 @@ $('#reset').onclick = () => {
   example = 0
   $('#seed').value = 42
   $('#input').elements.ratio.value = 'wide'
-  $('#prompt').value = examples[0]
+  $('#prompt').value = sprite() ? spritePrompts[0] : examples[0]
   $('#strength').value = $('output').value = 0.65
   $('#error').hidden = true
   setReference(null)
@@ -500,7 +532,7 @@ workspace = createConsole({
     select(body.provider)
     $('#prompt').value = body.prompt || ''
     $('#seed').value = body.seed ?? 42
-    if (body.model) $('#checkpoint').value = body.model
+    if (body.provider === 'comfyui' && body.model) $('#checkpoint').value = body.model
     setReference(body.image)
     location.hash = 'playground/' + body.provider
   },
