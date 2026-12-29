@@ -1,8 +1,10 @@
 # Static build screen check
 
-29 December 2026 · 127 recorded routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
+29 December 2026 · 67 recorded routes and screen states · [Public comparison inventory](public-screen-inventory.md) · [Screen map](screen-map.md)
 
-Chrome loaded the production build at commit [28fec9e](https://github.com/imagine-art/OpenFal/commit/28fec9e) from a temporary local server. The 254 images show the first viewport at 1440 × 900 or 390 × 844. The capture browser allowed only local reads from that build. It used a fresh profile without pairing, provider accounts or external media. Catalog illustrations come from the [studio artwork](studio-art.md). Model detail pages use [bundled fields](../web/src/models/bundled-fields.json) and [OpenFal example prompts](../web/src/models/starter-scenes.js). The four photo tools show the [bundled portrait](../web/public/portrait.jpg), credited in the [third-party notices](../web/public/third-party-notices.txt).
+These captures show OpenFal at [revision 28fec9e](https://github.com/imagine-art/OpenFal/commit/28fec9e). For newer controls, see the [console guide](operator.md).
+
+Chrome loaded the production build from a temporary local server. The 134 images show the first viewport at 1440 × 900 or 390 × 844. The capture browser allowed only local reads from that build. It used a fresh profile without pairing, provider accounts or external media. Catalog illustrations come from the [studio artwork](studio-art.md). Model detail pages use [bundled fields](../web/src/models/bundled-fields.json) and [OpenFal example prompts](../web/src/models/starter-scenes.js). The four photo tools show the [bundled portrait](../web/public/portrait.jpg), credited in the [third-party notices](../web/public/third-party-notices.txt).
 
 The [checker](check-screens.mjs) verifies route and control readiness, visible images, page errors and horizontal overflow. Separate interactive tests cover the [directory](review/tools.md), [four photo editors](review/photo-editors.md), [main image generator](tools-layout/ai-image-generator.md), [three model-specific image generators](tools-layout/image-models.md) and [eight video pages](tools-layout/video-generators.md). The [screen map](screen-map.md) lists additional workflow templates. Setup and empty states are expected. Captures alone cannot verify all interactions, account-only screens, paid services or visual equivalence.
 
@@ -66,61 +68,6 @@ node docs/check-screens.mjs '#sandbox'
 | `#tools/text-to-video` | [1440](screens/preview/tools-text-to-video-1440.jpg) | [390](screens/preview/tools-text-to-video-390.jpg) | Rendered |
 | `#models` | [1440](screens/preview/models-1440.jpg) | [390](screens/preview/models-390.jpg) | Rendered |
 | `#models/view=list` | [1440](screens/preview/models-view-list-1440.jpg) | [390](screens/preview/models-view-list-390.jpg) | Rendered |
-| `#models/lab=all` | [1440](screens/preview/models-lab-all-1440.jpg) | [390](screens/preview/models-lab-all-390.jpg) | Rendered |
-| `#models/collection=new-and-noteworthy` | [1440](screens/preview/models-collection-new-and-noteworthy-1440.jpg) | [390](screens/preview/models-collection-new-and-noteworthy-390.jpg) | Rendered |
-| `#models/collection=flux-3-max-by-fal` | [1440](screens/preview/models-collection-flux-3-max-by-fal-1440.jpg) | [390](screens/preview/models-collection-flux-3-max-by-fal-390.jpg) | Rendered |
-| `#models/collection=h3-max-by-fal` | [1440](screens/preview/models-collection-h3-max-by-fal-1440.jpg) | [390](screens/preview/models-collection-h3-max-by-fal-390.jpg) | Rendered |
-| `#models/collection=worlds` | [1440](screens/preview/models-collection-worlds-1440.jpg) | [390](screens/preview/models-collection-worlds-390.jpg) | Rendered |
-| `#models/collection=seedance-2.5` | [1440](screens/preview/models-collection-seedance-2-5-1440.jpg) | [390](screens/preview/models-collection-seedance-2-5-390.jpg) | Rendered |
-| `#models/collection=trending` | [1440](screens/preview/models-collection-trending-1440.jpg) | [390](screens/preview/models-collection-trending-390.jpg) | Rendered |
-| `#models/collection=recently-added` | [1440](screens/preview/models-collection-recently-added-1440.jpg) | [390](screens/preview/models-collection-recently-added-390.jpg) | Rendered |
-| `#models/collection=video` | [1440](screens/preview/models-collection-video-1440.jpg) | [390](screens/preview/models-collection-video-390.jpg) | Rendered |
-| `#models/collection=image` | [1440](screens/preview/models-collection-image-1440.jpg) | [390](screens/preview/models-collection-image-390.jpg) | Rendered |
-| `#models/collection=audio` | [1440](screens/preview/models-collection-audio-1440.jpg) | [390](screens/preview/models-collection-audio-390.jpg) | Rendered |
-| `#models/collection=3d` | [1440](screens/preview/models-collection-3d-1440.jpg) | [390](screens/preview/models-collection-3d-390.jpg) | Rendered |
-| `#models/collection=grok-imagine` | [1440](screens/preview/models-collection-grok-imagine-1440.jpg) | [390](screens/preview/models-collection-grok-imagine-390.jpg) | Rendered |
-| `#models/collection=best-ai-image-generators` | [1440](screens/preview/models-collection-best-ai-image-generators-1440.jpg) | [390](screens/preview/models-collection-best-ai-image-generators-390.jpg) | Rendered |
-| `#models/collection=best-image-editing-models` | [1440](screens/preview/models-collection-best-image-editing-models-1440.jpg) | [390](screens/preview/models-collection-best-image-editing-models-390.jpg) | Rendered |
-| `#models/collection=best-of-open-source` | [1440](screens/preview/models-collection-best-of-open-source-1440.jpg) | [390](screens/preview/models-collection-best-of-open-source-390.jpg) | Rendered |
-| `#models/collection=seedance-2.0` | [1440](screens/preview/models-collection-seedance-2-0-1440.jpg) | [390](screens/preview/models-collection-seedance-2-0-390.jpg) | Rendered |
-| `#models/collection=text-to-speech-apis` | [1440](screens/preview/models-collection-text-to-speech-apis-1440.jpg) | [390](screens/preview/models-collection-text-to-speech-apis-390.jpg) | Rendered |
-| `#models/collection=ai-image-generator-apis` | [1440](screens/preview/models-collection-ai-image-generator-apis-1440.jpg) | [390](screens/preview/models-collection-ai-image-generator-apis-390.jpg) | Rendered |
-| `#models/collection=text-to-video-apis` | [1440](screens/preview/models-collection-text-to-video-apis-1440.jpg) | [390](screens/preview/models-collection-text-to-video-apis-390.jpg) | Rendered |
-| `#models/collection=image-to-video-apis` | [1440](screens/preview/models-collection-image-to-video-apis-1440.jpg) | [390](screens/preview/models-collection-image-to-video-apis-390.jpg) | Rendered |
-| `#models/collection=best-image-models` | [1440](screens/preview/models-collection-best-image-models-1440.jpg) | [390](screens/preview/models-collection-best-image-models-390.jpg) | Rendered |
-| `#models/collection=background-remover-apis` | [1440](screens/preview/models-collection-background-remover-apis-1440.jpg) | [390](screens/preview/models-collection-background-remover-apis-390.jpg) | Rendered |
-| `#models/collection=marquee-video-models` | [1440](screens/preview/models-collection-marquee-video-models-1440.jpg) | [390](screens/preview/models-collection-marquee-video-models-390.jpg) | Rendered |
-| `#models/collection=best-avatar-models` | [1440](screens/preview/models-collection-best-avatar-models-1440.jpg) | [390](screens/preview/models-collection-best-avatar-models-390.jpg) | Rendered |
-| `#models/collection=audio-models` | [1440](screens/preview/models-collection-audio-models-1440.jpg) | [390](screens/preview/models-collection-audio-models-390.jpg) | Rendered |
-| `#models/collection=text-to-music-apis` | [1440](screens/preview/models-collection-text-to-music-apis-1440.jpg) | [390](screens/preview/models-collection-text-to-music-apis-390.jpg) | Rendered |
-| `#models/collection=best-lora-trainers` | [1440](screens/preview/models-collection-best-lora-trainers-1440.jpg) | [390](screens/preview/models-collection-best-lora-trainers-390.jpg) | Rendered |
-| `#models/collection=virtual-try-on-apis` | [1440](screens/preview/models-collection-virtual-try-on-apis-1440.jpg) | [390](screens/preview/models-collection-virtual-try-on-apis-390.jpg) | Rendered |
-| `#models/collection=image-to-3d-model-apis` | [1440](screens/preview/models-collection-image-to-3d-model-apis-1440.jpg) | [390](screens/preview/models-collection-image-to-3d-model-apis-390.jpg) | Rendered |
-| `#models/collection=text-to-3d-model-apis` | [1440](screens/preview/models-collection-text-to-3d-model-apis-1440.jpg) | [390](screens/preview/models-collection-text-to-3d-model-apis-390.jpg) | Rendered |
-| `#models/collection=best-utility-models` | [1440](screens/preview/models-collection-best-utility-models-1440.jpg) | [390](screens/preview/models-collection-best-utility-models-390.jpg) | Rendered |
-| `#models/collection=text-to-image-apis` | [1440](screens/preview/models-collection-text-to-image-apis-1440.jpg) | [390](screens/preview/models-collection-text-to-image-apis-390.jpg) | Rendered |
-| `#models/lab=fal` | [1440](screens/preview/models-lab-fal-1440.jpg) | [390](screens/preview/models-lab-fal-390.jpg) | Rendered |
-| `#models/lab=meta` | [1440](screens/preview/models-lab-meta-1440.jpg) | [390](screens/preview/models-lab-meta-390.jpg) | Rendered |
-| `#models/lab=mirelo-ai` | [1440](screens/preview/models-lab-mirelo-ai-1440.jpg) | [390](screens/preview/models-lab-mirelo-ai-390.jpg) | Rendered |
-| `#models/lab=kling` | [1440](screens/preview/models-lab-kling-1440.jpg) | [390](screens/preview/models-lab-kling-390.jpg) | Rendered |
-| `#models/lab=minimax` | [1440](screens/preview/models-lab-minimax-1440.jpg) | [390](screens/preview/models-lab-minimax-390.jpg) | Rendered |
-| `#models/lab=robbyant` | [1440](screens/preview/models-lab-robbyant-1440.jpg) | [390](screens/preview/models-lab-robbyant-390.jpg) | Rendered |
-| `#models/lab=topaz-labs` | [1440](screens/preview/models-lab-topaz-labs-1440.jpg) | [390](screens/preview/models-lab-topaz-labs-390.jpg) | Rendered |
-| `#models/lab=ltx` | [1440](screens/preview/models-lab-ltx-1440.jpg) | [390](screens/preview/models-lab-ltx-390.jpg) | Rendered |
-| `#models/lab=xai` | [1440](screens/preview/models-lab-xai-1440.jpg) | [390](screens/preview/models-lab-xai-390.jpg) | Rendered |
-| `#models/lab=openai` | [1440](screens/preview/models-lab-openai-1440.jpg) | [390](screens/preview/models-lab-openai-390.jpg) | Rendered |
-| `#models/lab=krea` | [1440](screens/preview/models-lab-krea-1440.jpg) | [390](screens/preview/models-lab-krea-390.jpg) | Rendered |
-| `#models/lab=elevenlabs` | [1440](screens/preview/models-lab-elevenlabs-1440.jpg) | [390](screens/preview/models-lab-elevenlabs-390.jpg) | Rendered |
-| `#models/lab=bytedance` | [1440](screens/preview/models-lab-bytedance-1440.jpg) | [390](screens/preview/models-lab-bytedance-390.jpg) | Rendered |
-| `#models/lab=alibaba` | [1440](screens/preview/models-lab-alibaba-1440.jpg) | [390](screens/preview/models-lab-alibaba-390.jpg) | Rendered |
-| `#models/lab=google` | [1440](screens/preview/models-lab-google-1440.jpg) | [390](screens/preview/models-lab-google-390.jpg) | Rendered |
-| `#models/lab=black-forest-labs` | [1440](screens/preview/models-lab-black-forest-labs-1440.jpg) | [390](screens/preview/models-lab-black-forest-labs-390.jpg) | Rendered |
-| `#models/lab=bria-ai` | [1440](screens/preview/models-lab-bria-ai-1440.jpg) | [390](screens/preview/models-lab-bria-ai-390.jpg) | Rendered |
-| `#models/lab=veed` | [1440](screens/preview/models-lab-veed-1440.jpg) | [390](screens/preview/models-lab-veed-390.jpg) | Rendered |
-| `#models/lab=heygen` | [1440](screens/preview/models-lab-heygen-1440.jpg) | [390](screens/preview/models-lab-heygen-390.jpg) | Rendered |
-| `#models/lab=luma-ai` | [1440](screens/preview/models-lab-luma-ai-1440.jpg) | [390](screens/preview/models-lab-luma-ai-390.jpg) | Rendered |
-| `#models/lab=ideogram` | [1440](screens/preview/models-lab-ideogram-1440.jpg) | [390](screens/preview/models-lab-ideogram-390.jpg) | Rendered |
-| `#models/lab=pixverse` | [1440](screens/preview/models-lab-pixverse-1440.jpg) | [390](screens/preview/models-lab-pixverse-390.jpg) | Rendered |
 | `#workflows` | [1440](screens/preview/workflows-1440.jpg) | [390](screens/preview/workflows-390.jpg) | Rendered |
 | `#workflows/clip` | [1440](screens/preview/workflows-clip-1440.jpg) | [390](screens/preview/workflows-clip-390.jpg) | Rendered |
 | `#workflows/postcard` | [1440](screens/preview/workflows-postcard-1440.jpg) | [390](screens/preview/workflows-postcard-390.jpg) | Rendered |
@@ -143,9 +90,6 @@ node docs/check-screens.mjs '#sandbox'
 | `#detail/fal-ai%2Fflux%2Fschnell/mcp` | [1440](screens/preview/detail-fal-ai-2Fflux-2Fschnell-mcp-1440.jpg) | [390](screens/preview/detail-fal-ai-2Fflux-2Fschnell-mcp-390.jpg) | Rendered |
 | `#detail/fal-ai%2Fflux-pro%2Fkontext` | [1440](screens/preview/detail-fal-ai-2Fflux-pro-2Fkontext-1440.jpg) | [390](screens/preview/detail-fal-ai-2Fflux-pro-2Fkontext-390.jpg) | Rendered |
 | `#detail/fal-ai%2Fwan%2Fv2.2-5b%2Fimage-to-video` | [1440](screens/preview/detail-fal-ai-2Fwan-2Fv2-2-5b-2Fimage-to-video-1440.jpg) | [390](screens/preview/detail-fal-ai-2Fwan-2Fv2-2-5b-2Fimage-to-video-390.jpg) | Rendered |
-| `#infrastructure` | [1440](screens/preview/infrastructure-1440.jpg) | [390](screens/preview/infrastructure-390.jpg) | Rendered |
-| `#rates` | [1440](screens/preview/rates-1440.jpg) | [390](screens/preview/rates-390.jpg) | Rendered |
-| `#enterprise-hub` | [1440](screens/preview/enterprise-hub-1440.jpg) | [390](screens/preview/enterprise-hub-390.jpg) | Rendered |
 | `#connectors` | [1440](screens/preview/connectors-1440.jpg) | [390](screens/preview/connectors-390.jpg) | Rendered |
 | `#worlds` | [1440](screens/preview/worlds-1440.jpg) | [390](screens/preview/worlds-390.jpg) | Rendered |
 | `#dashboard` | [1440](screens/preview/dashboard-1440.jpg) | [390](screens/preview/dashboard-390.jpg) | Rendered |
@@ -159,10 +103,8 @@ node docs/check-screens.mjs '#sandbox'
 | `#local` | [1440](screens/preview/local-1440.jpg) | [390](screens/preview/local-390.jpg) | Rendered |
 | `#compute` | [1440](screens/preview/compute-1440.jpg) | [390](screens/preview/compute-390.jpg) | Rendered |
 | `#usage` | [1440](screens/preview/usage-1440.jpg) | [390](screens/preview/usage-390.jpg) | Rendered |
-| `#pricing` | [1440](screens/preview/pricing-1440.jpg) | [390](screens/preview/pricing-390.jpg) | Rendered |
 | `#spending` | [1440](screens/preview/spending-1440.jpg) | [390](screens/preview/spending-390.jpg) | Rendered |
 | `#keys` | [1440](screens/preview/keys-1440.jpg) | [390](screens/preview/keys-390.jpg) | Rendered |
 | `#hooks` | [1440](screens/preview/hooks-1440.jpg) | [390](screens/preview/hooks-390.jpg) | Rendered |
 | `#mcp` | [1440](screens/preview/mcp-1440.jpg) | [390](screens/preview/mcp-390.jpg) | Rendered |
-| `#catalog-guide` | [1440](screens/preview/catalog-guide-1440.jpg) | [390](screens/preview/catalog-guide-390.jpg) | Rendered |
 | `#release-notes` | [1440](screens/preview/release-notes-1440.jpg) | [390](screens/preview/release-notes-390.jpg) | Rendered |

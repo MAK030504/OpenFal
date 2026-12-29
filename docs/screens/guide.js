@@ -2,6 +2,14 @@ const all = globalThis.screenGuide
 const hosted =
   /^https?:$/.test(location.protocol) && /\/screen-guide\/(?:index\.html)?$/.test(location.pathname)
 const $ = (id) => document.getElementById(id)
+const operatorGuide = document.createElement('a')
+operatorGuide.href = hosted ? 'https://github.com/imagine-art/OpenFal/blob/main/docs/operator.md' : '../operator.md'
+operatorGuide.textContent = 'console guide'
+document.querySelector('.note').prepend(
+  'Captured at revision 28fec9e. For newer controls, see the ',
+  operatorGuide,
+  '. ',
+)
 const colors = {
   OpenFal: '#1c5ae6',
   OpenKrea: '#262626',

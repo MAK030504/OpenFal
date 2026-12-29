@@ -38,6 +38,13 @@ test('the route table, offline guide and published screen counts agree', async (
   const routes = Array.from(table.matchAll(/^\| `(#[^`]+)` \|/gm), m => m[1])
   const guide = JSON.parse((await text('docs/screens/guide-data.js')).replace(/^globalThis\.screenGuide = /, ''))
   assert(routes.includes('#home'))
+  assert(routes.includes('#release-notes'))
+  for (const route of routes)
+    assert.doesNotMatch(route, /^#(?:(?:infrastructure|rates|enterprise-hub|pricing|catalog-guide)$|models\/(?:collection|lab)=)/)
+  assert(table.includes('[console guide](operator.md)'))
+  assert.equal(Number(table.match(/(\d+) images show/)?.[1]), routes.length * 2)
+  const revision = table.match(/\[revision ([a-f0-9]+)\]/)?.[1]
+  assert(revision && (await text('docs/screens/guide.js')).includes('revision ' + revision))
   assert.deepEqual(guide.map(row => row[1]), routes)
   for (const [, count] of (table + '\n' + readme).matchAll(/\b(\d+) (?:recorded routes|screens at desktop)/g))
     assert.equal(Number(count), routes.length, 'Refresh the advertised screen count.')
