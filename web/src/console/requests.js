@@ -2,6 +2,7 @@ import { liveQuery } from 'dexie'
 import { html, nothing } from 'lit-html'
 import { validRequest } from '../history/lifecycle.js'
 import { charts } from './charts.js'
+import { videoReview } from './video-review.js'
 import { tile } from './activity.js'
 import { db, list, when, periodStart, day, usd, exportJSON } from './store.js'
 import './requests.css'
@@ -26,6 +27,7 @@ export function requests(ctx) {
   const { view } = ctx
   const dashboard = view === 'dashboard'
   const plot = view === 'usage' || dashboard ? charts(ctx) : null
+  const video = videoReview(ctx, show)
   const filters = { period: '', query: '', provider: '', status: '' }
   let selected = ctx.id,
     rows = [],
@@ -38,6 +40,7 @@ export function requests(ctx) {
     if (signal.aborted) return
     const dialog = root.querySelector('dialog')
     if (!id) dialog?.close()
+    video.clear()
     selected = id
     if (button) opener = button
     history.replaceState(null, '', '#' + view + (id ? '/' + id : ''))
@@ -72,7 +75,7 @@ export function requests(ctx) {
       row.external &&
       validRequest(row.endpoint, row.external)
     const canReopen =
-      row.input && ['browser', 'sprite', 'comfyui', 'fal', 'imagineart', 'replicate'].includes(row.provider)
+      !row.localVideo && row.input && ['browser', 'sprite', 'comfyui', 'fal', 'imagineart', 'replicate'].includes(row.provider)
     const events = row.events?.length ? [...row.events] : []
     if (events.at(-1)?.state !== row.state) events.push({ state: row.state, at: row.ended || row.at })
     const pending = active.includes(row.state)
@@ -100,7 +103,10 @@ export function requests(ctx) {
       ${row.error && row.state !== 'failed' ? html`<p>${row.error}</p>` : nothing}
       ${expired.includes(row.state) ? html`<p class="or-alert">The result is unavailable or has expired. Look in <a href="#assets">Assets</a> for a saved copy.</p>` : nothing}
       ${picture ? html`<img alt=${picture.name} src=${picture.data} />` : picture === null ? html`<p>The image is no longer in Assets.</p>` : nothing}
+      ${row.localVideo ? video.details(row, pending) : nothing}
       <div class="oc-actions">
+        ${row.endpoint === 'fal-ai/flux-lora-fast-training' && row.external && validRequest(row.endpoint, row.external)
+          ? html`<a href=${'#training/' + row.external}>Open training job →</a>` : nothing}
         ${picture ? html`<a class="oc-main" href=${'#assets/' + row.asset}>View asset →</a>` : nothing}
         ${canReopen ? html`<button @click=${() => ctx.prefill({ ...row.input, ...(row.provider === 'browser' ? picture?.landscape : {}), provider: row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider })}>Open in Playground</button>` : nothing}
         ${recoverable ? html`<button @click=${() => ctx.recover(row.endpoint, row.external)}>Recover in Queue</button>` : nothing}
