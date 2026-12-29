@@ -1,14 +1,10 @@
 import { generators } from './tools/generator-catalog.js'
 // Isolated, lazy public screens. Ignore late imports when navigating rapidly.
 export const publicScreens = Object.freeze({
-  infrastructure: 'Serverless',
   connectors: 'MCP',
-  'catalog-guide': 'Learn',
   'release-notes': 'Changelog',
-  rates: 'Pricing',
   tools: 'Tools',
   templates: 'Workflow templates',
-  'enterprise-hub': 'Enterprise hub',
   worlds: 'Worlds',
   speech: 'Kokoro',
   audio: 'Audio',

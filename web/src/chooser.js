@@ -176,9 +176,10 @@ export function setupChooser($, install) {
     if (busy) {
       const progress = document.createElement('progress')
       progress.max = 100
-      progress.value = status?.progress || 0
+      const measured = status?.installing && Number.isFinite(status.progress)
+      if (measured) progress.value = status.progress
       progress.setAttribute('aria-label', 'Model download')
-      target.append(progress, ' Downloading · ' + Math.round(progress.value) + '%')
+      target.append(progress, measured ? ' Downloading · ' + Math.round(progress.value) + '%' : ' Preparing download…')
       $('#installReview').open = true
     } else if (chosen) {
       const link = document.createElement('a')

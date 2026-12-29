@@ -56,7 +56,7 @@ const palettes = {
     '#10213a',
   ],
 }
-export function landscape({ prompt, seed, width, height }, createSurface = () => document.createElement('canvas')) {
+export function landscape({ prompt, seed, width, height, layer, opacity }, createSurface = () => document.createElement('canvas')) {
   const rand = randomFor(prompt + seed)
   const noise = createNoise2D(rand)
   const mood = Object.keys(palettes).find((name) => prompt.toLowerCase().includes(name)) || 'sunset'
@@ -148,5 +148,13 @@ export function landscape({ prompt, seed, width, height }, createSurface = () =>
     for (let j = 0; j < 3; j++) print.data[i + j] += grain
   }
   ctx.putImageData(print, 0, 0)
+  if (layer) {
+    const scale = Math.max(width / layer.width, height / layer.height)
+    const w = layer.width * scale
+    const h = layer.height * scale
+    ctx.resetTransform()
+    ctx.globalAlpha = opacity / 100
+    ctx.drawImage(layer, (width - w) / 2, (height - h) / 2, w, h)
+  }
   return canvas.toDataURL('image/png')
 }

@@ -13,7 +13,12 @@ export function snapshot(row, asset) {
   const { prompt, seed, width, height, model, quality, strength, usedReference } = row.input
   const provider = row.endpoint === 'mini-pixel-art/l-p1' ? 'sprite' : row.provider
   return {
-    body: { provider, prompt, seed, width, height, model, quality, strength },
+    body: {
+      provider, prompt, seed, width, height, model, quality, strength,
+      ...(provider === 'browser' && asset.landscape?.photo
+        ? { photo: asset.landscape.photo, opacity: asset.landscape.opacity }
+        : {}),
+    },
     ratio: width === height ? 'square' : width > height ? 'wide' : 'tall',
     image: asset.data,
     info: [

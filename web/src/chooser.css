@@ -214,3 +214,28 @@ body > dialog [hidden] {
   align-items: center;
   min-height: 26px;
 }
+.setup-intro {
+  margin: 0;
+  line-height: 1.5;
+  color: #41424d;
+}
+#autoModels a.first-project {
+  display: grid;
+  gap: 4px;
+  padding: 13px 16px;
+  margin-block: 4px;
+  background: #f4efff;
+  color: #442681;
+  border-radius: 10px;
+  text-decoration: none;
+  line-height: 1.4;
+}
+#autoModels .first-project strong {
+  font-size: 15px;
+}
+#autoModels .first-project small {
+  font-size: 13px;
+}
+#autoModels a.first-project:hover {
+  background: #e8deff;
+}

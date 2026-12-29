@@ -22,7 +22,7 @@
           <details>
             <summary>Products ⌄</summary>
             <div>
-              <a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#connectors">MCP</a><a href="#assets">Assets</a><a href="#explore">Model gallery</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#training">Training</a><a href="#infrastructure">Serverless</a><a href="#deployments">Deployments</a><a href="#rates">Pricing</a><a href="#enterprise-hub">Enterprise hub</a><a href="#worlds">Worlds</a><a href="#compute">Compute</a><a href="#workflows">Workflows</a><a href="#templates">Workflow templates</a><a href="#playground/comfyui">Local GPU</a
+              <a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#connectors">MCP</a><a href="#assets">Assets</a><a href="#explore">Model gallery</a><a href="#models">All models</a><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#colab">Google Colab</a><a href="#training">Training</a><a href="#serverless">Serverless</a><a href="#deployments">Deployments</a><a href="#spending">Spending</a><a href="#worlds">Worlds</a><a href="#compute">Compute</a><a href="#workflows">Workflows</a><a href="#templates">Workflow templates</a><a href="#playground/comfyui">Local GPU</a
               ><a href="#sandbox">Sandbox</a><a href="#jobs">Queue</a>
             </div>
           </details>
@@ -33,12 +33,12 @@
           ><a target="_blank" href="https://github.com/imagine-art/OpenFal#quick-start"
             >Documentation ↗</a
           >
-          <a class="catalog-nav" href="#rates">Pricing</a>
-          <a class="catalog-nav" href="#enterprise-hub">Enterprise</a>
+          <a class="catalog-nav" href="#tools">Tools</a>
+          <a class="catalog-nav" href="#workflows">Workflows</a>
           <details class="catalog-nav">
             <summary>Resources</summary>
             <div>
-              <a href="#catalog-guide">Model guide</a>
+              <a href="#templates">Workflow templates</a>
               <a href="#release-notes">Release notes</a>
               <a href="#history">History</a>
               <a href="#sandbox">Sandbox</a>
@@ -47,7 +47,7 @@
             </div>
           </details>
         </nav>
-        <a class="catalog-nav button" href="#enterprise-hub">Team options</a>
+        <a class="catalog-nav button" href="#assets">My files</a>
         <a class="catalog-nav button" href="#dashboard">Dashboard</a>
         <button id="connect">
           <span class="dot"></span><span id="connection">Choose model</span>
@@ -64,12 +64,12 @@
         </div>
         <div class="welcome">
           <div><i data-lucide="video"></i> <i data-lucide="volume-2"></i> <i data-lucide="image"></i></div>
-          <h1>Bring your ideas<br />to life</h1>
-          <p>Make pictures, video and speech in one studio. Use your computer or connect a provider you already have.</p>
-          <a href="#explore" class="button">Explore</a>
-          <a href="#playground" class="button">Playground</a>
+          <h1>Make a film<br />or a picture</h1>
+          <p>Edit a photo, turn a picture into a film or give your words a voice in OpenFal.</p>
+          <a href="#tools" class="button">Choose a tool</a>
+          <a href="#playground/browser/first" class="button">Make a postcard</a>
         </div>
-        <a class="button bottom" href="#worlds"><span aria-hidden="true"></span>Open 3D Worlds</a>
+        <a class="button bottom" href="#worlds"><span aria-hidden="true"></span>Open panoramas</a>
       </section>
       <section id="workflows" hidden></section>
       <section id="playground">
@@ -99,6 +99,20 @@
             </div>
             <button id="pg-expand" aria-expanded="false" aria-label="Show all inputs" type="button"><span></span></button>
             <div class="body" id="pg-fields">
+              <div id="postcard-actions" hidden>
+                <p id="postcard-guide" hidden></p>
+                <div class="postcard-bar">
+                  <select id="postcard-scene" aria-label="Choose a scene">
+                    <option value="-1" disabled>Custom scene</option>
+                    <option value="0">Golden sunset</option>
+                    <option value="1">Forest lake</option>
+                    <option value="2">Starry night</option>
+                    <option value="3">Blue ocean</option>
+                  </select>
+                  <button type="button" data-undo disabled>Undo</button>
+                  <button type="button" data-redo disabled>Redo</button>
+                </div>
+              </div>
               <div>
                 <div class="line">
                   <label for="prompt" id="promptLabel">Prompt</label
@@ -114,8 +128,21 @@
                   placeholder="Describe the image you'd like to create"
                 ></textarea>
                 <small id="promptHint"
-                  >The text sets terrain and color. Try “sunset”, “forest” or “night”.</small
+                  >Your words change the hills. Try “sunset”, “forest”, “night” or “ocean” to set the colors.</small
                 >
+              </div>
+              <div id="postcard" hidden>
+                <label for="postcard-photo">Blend in a photo (optional)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" id="postcard-photo" />
+                <div id="postcard-layer" hidden>
+                  <img alt="Your photo" id="postcard-thumb" />
+                  <label>Photo strength <span id="postcard-percent"></span>
+                    <input id="postcard-opacity" type="range" min="0" max="100" value="40" />
+                  </label>
+                  <button type="button" id="postcard-remove">Remove photo</button>
+                </div>
+                <div id="postcard-projects"></div>
+                <p id="postcard-message" role="status"></p>
               </div>
               <div id="checkpoints" hidden>
                 <label for="checkpoint">Model</label>
@@ -332,6 +359,7 @@
         <button id="close" class="quiet" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <div class="body">
+        <p class="setup-intro">OpenFal is a studio for making pictures, videos and speech on your device or with a service you choose.</p>
         <div id="modelChoices" role="group" aria-label="Model selection">
           <button id="automaticChoice">Use the best model for my computer</button>
           <button id="manualChoice">Choose a model</button>
@@ -349,8 +377,12 @@
             <a id="getComfy" href="https://www.comfy.org/download" target="_blank" rel="noreferrer">Get ComfyUI</a>
             <button id="checkAgain">Check again</button>
           </div>
-          <p>Or use a tool in this tab</p>
-          <div id="browserModels"><a href="#playground/browser">Try a landscape</a><a href="#playground/sprite">Draw pixel art</a><a href="#speech">Read text aloud</a><a href="#tools/image-upscaler">Upscale a photo</a><a href="#mesh">Create depth</a></div>
+          <a class="first-project" href="#playground/browser/first">
+            <strong>Make your first postcard →</strong>
+            <small>Choose a scene and save a picture here. No account or download needed.</small>
+          </a>
+          <p>More tools for this device</p>
+          <div id="browserModels"><a href="#playground/browser">Try a landscape</a><a href="#playground/sprite">Draw pixel art</a><a href="#speech">Read text aloud</a><a href="#tools/image-upscaler">Upscale a photo</a><a href="#mesh">Make a 3D relief</a><a href="#tools/ai-video-generator">Make a video</a></div>
         </section>
         <section id="ownModels" hidden>
           <div id="availableModels"></div>

@@ -1,3 +1,5 @@
+import { copyText } from './models/reference-copy.js'
+import { postcardEditor, renderPostcard } from './playground/postcard.js'
 import { mountPlayground } from './playground/index.js'
 import { mountHistory } from './history/index.js'
 import { displayName, readyName } from './model-choice'
@@ -80,7 +82,7 @@ const models = {
   browser: [
     'Landscape Studio',
     'Browser',
-    'Create a textured landscape with a seeded procedural renderer. Runs locally without AI.',
+    'Turn a few words and a photo into a mountain postcard. The drawing is made in this browser without AI.',
   ],
   sprite: [
     'Mini Pixel Art',
@@ -90,11 +92,11 @@ const models = {
   comfyui: [
     'ComfyUI',
     'Local GPU',
-    'Generate from text or a reference image using a checkpoint on your own machine.',
+    'Use a model on your computer to turn words or a picture into a new image.',
   ],
-  fal: ['fal.ai', 'Cloud · BYOK', 'Use FLUX.1 Schnell on fal.ai through the local runner.'],
-  replicate: ['Replicate', 'Cloud · BYOK', 'Use FLUX.1 Schnell on Replicate through the local runner.'],
-  imagineart: ['ImagineArt', 'Cloud · BYOK', 'Use ImagineArt 1.5 through the local runner.'],
+  fal: ['fal.ai', 'Your provider key', 'Use FLUX.1 Schnell on fal.ai with your key.'],
+  replicate: ['Replicate', 'Your provider key', 'Use FLUX.1 Schnell on Replicate with your key.'],
+  imagineart: ['ImagineArt', 'Your provider key', 'Use ImagineArt 1.5 with your key.'],
 }
 const artwork = Object.fromEntries(
   Object.keys(models).map((id, i) => [
@@ -134,7 +136,7 @@ const rawRunner = setupRunner((status) => {
     } else navigate()
   }
 })
-const runner = createRecorder(rawRunner, landscape)
+const runner = createRecorder(rawRunner, renderPostcard)
 const sprite = () => provider === 'sprite'
 const browser = () => provider === 'browser' || sprite()
 let drawing
@@ -153,6 +155,7 @@ function params() {
       seed: Number($('#seed').value),
     })
   }
+  if (provider === 'browser') Object.assign(body, postcard.layer)
   if (sprite()) body.model = 'mini-pixel-art/l-p1'
   if (comfy()) {
     body.model = $('#checkpoint').value
@@ -187,20 +190,22 @@ function update() {
     : ready()
       ? cloud()
         ? 'Run with provider key'
-        : 'Run'
+        : postcard.guided ? 'Make postcard' : 'Run'
       : 'Choose model'
-  $('#run').disabled = busy || (comfy() && readingFile)
+  $('#run').disabled = busy || postcard.pending || (comfy() && readingFile)
   $('#cost').hidden = !cloud()
   $('#cost').textContent = ready()
     ? 'Your prompt goes to ' + models[provider][0] + '. Provider fees apply.'
     : 'Select Choose model, then Use my provider to set up ' + models[provider][0] + '. Provider fees apply.'
   const body = params()
   if (body.image) body.image = '<image data URL>'
+  if (body.photo) body.photo = '<local photo data URL>'
   $('#requestLabel').textContent = browser() ? 'Browser parameters' : 'POST /generate'
   $('#requestHelp').textContent = sprite()
     ? 'Mini Pixel Art L-P1 runs in this browser. The first use fetches the model and checks its integrity.'
     : browser()
-      ? 'Uses simplex noise in this browser. No network request is made.'
+      ? 'Drawn in this browser. Your photo and settings stay on this device.' +
+        (body.photo ? ' The example leaves out your photo. Supply its data URL to reproduce the blend.' : '')
       : 'Send JSON to ' +
         generateUrl +
         ' with Authorization: Bearer <pairing token>.' +
@@ -213,6 +218,7 @@ function select(providerId) {
   if (providerId !== 'sprite' && spritePrompts.includes($('#prompt').value)) $('#prompt').value = examples[0]
   provider = providerId
   playground?.select(providerId)
+  postcard.select(location.hash === '#playground/browser/first')
   const [name, source, description] = models[provider]
   $('#title').textContent = name
   $('#description').textContent = description
@@ -272,7 +278,8 @@ function restore(item) {
   if (p.provider === 'comfyui' && p.model) $('#checkpoint').value = p.model
   $('#imageQuality').value = p.quality || 'draft'
   $('#strength').value = p.strength ?? 0.65
-  $('output').value = $('#strength').value
+  $('output[for=strength]').value = $('#strength').value
+  if (p.provider === 'browser') postcard.reopen(p)
   setReference(p.image)
   showResult(item)
 }
@@ -337,6 +344,15 @@ const showPublic = publicRouter({}, runner)
 let lastRoute, colabView
 function navigate() {
   const [route, id, tab] = location.hash.slice(1).split('/')
+  // Send old bookmarks straight to the corresponding interactive tool.
+  const shortcuts = new Map([
+    ['rates', 'spending'], ['infrastructure', 'serverless'],
+    ['enterprise-hub', 'dashboard'], ['catalog-guide', 'release-notes'],
+  ])
+  if (shortcuts.has(route)) {
+    window.history.replaceState(null, '', '#' + shortcuts.get(route))
+    return navigate()
+  }
   if (route === 'setup') runner.open(id === 'manual')
   else if (lastRoute === 'setup') $('body > dialog').close()
   const source = lastRoute
@@ -410,7 +426,11 @@ function navigate() {
   for (const d of document.querySelectorAll('nav details')) d.open = false
   for (const section of document.querySelectorAll('main > section')) section.hidden = section.id !== view
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('selected', a.hash === '#' + view)
-  if (view === 'playground' && Object.hasOwn(models, id) && provider !== id) select(id)
+  if (view === 'playground') {
+    if (Object.hasOwn(models, id) && provider !== id) select(id)
+    postcard.select(id === 'browser' && tab === 'first')
+    update()
+  }
   window.scrollTo(0, 0)
 }
 function error(message) {
@@ -419,16 +439,19 @@ function error(message) {
 }
 async function run(e) {
   e.preventDefault()
-  if (busy || (comfy() && readingFile)) return
+  if (busy || postcard.pending || (comfy() && readingFile)) return
   if (!ready()) return runner.open(cloud())
   const body = params()
   if (!body.prompt) return error('Enter a prompt.')
   const chosenRatio = ratio()
   const start = performance.now()
   busy = true
+  postcard.cancelPreview()
+  $('#pg-fields').inert = provider === 'browser'
+  $('#reset').disabled = provider === 'browser'
   $('#error').hidden = true
   playground.revealProgress()
-  $('#status').textContent = 'Rendering…'
+  $('#status').textContent = 'Making your picture…'
   toggleRequest(false)
   update()
   try {
@@ -466,6 +489,7 @@ async function run(e) {
     historyList()
     if (provider === body.provider) {
       showResult(item)
+      if (postcard.guided) postcard.step(true)
       if (body.quality === 'full' && (result.width < body.width || result.height < body.height)) {
         error('Your picture is a smaller preview. Update the local app and reopen it for full detail.')
       }
@@ -481,20 +505,24 @@ async function run(e) {
     $('#stopDrawing').hidden = true
     drawing = null
     busy = false
+    $('#pg-fields').inert = false
+    $('#reset').disabled = false
     update()
   }
 }
 $('#stopDrawing').onclick = () => drawing?.abort()
 $('#input').onsubmit = run
 $('#input').oninput = update
-$('#strength').oninput = (e) => ($('output').value = e.target.value)
+$('#strength').oninput = (e) => ($('output[for=strength]').value = e.target.value)
 $('#random').onclick = () => {
   $('#seed').value = Math.floor(Math.random() * 2147483648)
+  postcard.changed()
   update()
 }
 $('#surprise').onclick = () => {
   example = (example + 1) % examples.length
   $('#prompt').value = (sprite() ? spritePrompts : examples)[example]
+  postcard.changed()
   update()
 }
 $('#file').onchange = (e) => {
@@ -523,8 +551,9 @@ $('#reset').onclick = () => {
   $('#imageQuality').value = 'full'
   $('#input').elements.ratio.value = 'wide'
   $('#prompt').value = sprite() ? spritePrompts[0] : examples[0]
-  $('#strength').value = $('output').value = 0.65
+  $('#strength').value = $('output[for=strength]').value = 0.65
   $('#error').hidden = true
+  if (provider === 'browser') postcard.reset()
   setReference(null)
 }
 $('#change').onclick = () => {
@@ -545,15 +574,7 @@ $('#api').onclick = () => {
   toggleRequest(true)
   update()
 }
-$('#copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText($('#request pre').textContent)
-    $('#copy').textContent = 'Copied'
-  } catch {
-    $('#copy').textContent = 'Select text to copy'
-  }
-  setTimeout(() => ($('#copy').textContent = 'Copy'), 1600)
-}
+$('#copy').onclick = (e) => copyText(e.currentTarget, $('#request pre').textContent)
 window.addEventListener('load', () => window.scrollTo(0, 0))
 window.onhashchange = navigate
 document.addEventListener('keydown', (e) => {
@@ -564,10 +585,12 @@ document.addEventListener('keydown', (e) => {
 })
 $('kbd').textContent = navigator.platform.startsWith('Mac') ? '⌘ ↵' : 'Ctrl ↵'
 $('#prompt').value = examples[0]
+const postcard = postcardEditor({ examples, params, update, showResult, error, isBusy: () => busy })
 const playground = mountPlayground($('#playground'), {
   choose: () => runner.open(),
   example: (value) => {
     $('#prompt').value = value
+    postcard.changed()
     update()
   },
   samples: examples,
@@ -614,7 +637,11 @@ workspace = createConsole({
         body.width === body.height ? 'square' : body.width > body.height ? 'wide' : 'tall'
     $('#imageQuality').value = body.quality || 'draft'
     $('#strength').value = body.strength ?? 0.65
-    $('output').value = $('#strength').value
+    $('output[for=strength]').value = $('#strength').value
+    if (body.provider === 'browser') {
+      postcard.reopen(body)
+      postcard.changed()
+    }
     setReference(body.image)
     location.hash = 'playground/' + body.provider
   },

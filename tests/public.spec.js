@@ -5,12 +5,12 @@ for (const width of [1440, 390]) {
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.setViewportSize({ width, height: 900 })
-    await page.goto('/#infrastructure')
-    for (const route of ['infrastructure', 'rates', 'enterprise-hub']) {
+    await page.goto('/#tools')
+    for (const route of ['tools', 'connectors', 'release-notes']) {
       await page.evaluate((route) => (location.hash = route), route)
       const host = page.locator('#public-pages')
       await expect(page).toHaveTitle(
-        { infrastructure: 'Serverless', rates: 'Pricing', 'enterprise-hub': 'Enterprise hub' }[route] +
+        { tools: 'Image tools and video generators', connectors: 'MCP', 'release-notes': 'Changelog' }[route] +
           ' · OpenFal',
       )
       await expect(host.locator('h1').first()).toBeVisible()
