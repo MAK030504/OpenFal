@@ -692,3 +692,71 @@ main > #sandbox {
     padding: 10px 0;
   }
 }
+#sandbox .sb-find {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 10px;
+}
+#sandbox .sb-find[hidden] {
+  display: none;
+}
+#sandbox .sb-find input,
+#sandbox .sb-find button,
+#sandbox .sb-find label {
+  margin: 0;
+  font-size: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+#sandbox .sb-find input[type='search'] {
+  width: 240px;
+  padding: 6px;
+}
+#sandbox .sb-find input[type='color'] {
+  width: 32px;
+  height: 30px;
+  padding: 2px;
+  vertical-align: middle;
+}
+#sandbox .sb-find span {
+  color: #555;
+  font-size: 12px;
+}
+#sandbox .sb-config pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+#sandbox .sb-config img,
+#sandbox .sb-config video {
+  width: 100%;
+  max-height: 35vh;
+  object-fit: contain;
+}
+#sandbox button.sb-inspect {
+  margin-left: auto;
+}
+#sandbox .sb-quote {
+  margin: 0 8px 6px;
+  padding: 0;
+  font-size: 12px;
+  max-height: 16vh;
+  overflow: auto;
+  list-style: none;
+}
+#sandbox .sb-quote li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+}
+#sandbox .sb-quote li span {
+  flex-shrink: 0;
+}
+#sandbox .folded .sb-quote {
+  display: none;
+}
