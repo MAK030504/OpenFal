@@ -1,3 +1,4 @@
+import { artwork } from './art.js'
 import featured from './slides.json' with { type: 'json' }
 import snapshot from '../catalog.json' with { type: 'json' }
 import { readOperation } from './schema.js'
@@ -50,7 +51,7 @@ export function falCatalog(fetcher = fetch) {
           id,
           category: m.category,
           title: m.display_name,
-          image: m.thumbnail_url,
+          image: artwork(id),
         }))
       return { items, nextCursor: data.has_more ? data.next_cursor : null }
     },
@@ -92,7 +93,7 @@ export function falSchema(fetcher = fetch) {
       const { metadata: m, openapi } = model
       return {
         url,
-        image: m.thumbnail_url,
+        image: artwork(id),
         description: m.description,
         category: m.category,
         license: m.license_type,

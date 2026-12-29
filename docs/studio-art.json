@@ -1,0 +1,738 @@
+[
+  {
+    "path": "./studio-art/animate.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "candy",
+      "seed": 0.4117881901137942
+    },
+    "pose": {
+      "orbit": -2.469930676813762,
+      "forward": 0.04529670091251736
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 51574,
+    "sha256": "88c575a47595dfd50534d823c8d8b9f11f15dc395416796fa9b6252ade2baccc"
+  },
+  {
+    "path": "./studio-art/billboard.jpg",
+    "scene": {
+      "world": "street",
+      "mood": "neon",
+      "seed": 0.7403566682551306
+    },
+    "pose": {
+      "orbit": 6.729986711143656,
+      "forward": 0.08143923350806437
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 58205,
+    "sha256": "e53eed28a96b76ec394b49c4f15a1d388ef1e1c432418dc8197ff2ace2b1b6dc"
+  },
+  {
+    "path": "./studio-art/comic.jpg",
+    "scene": {
+      "world": "temple",
+      "mood": "crimson",
+      "seed": 0.49219027115048597
+    },
+    "pose": {
+      "orbit": -0.21867240778639285,
+      "forward": 0.054140929826553455
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 54574,
+    "sha256": "010cccc5b1546e124f24f62e892a672eafa8595de675fee60ea9affa073fd635"
+  },
+  {
+    "path": "./studio-art/cover.jpg",
+    "scene": {
+      "world": "planet",
+      "mood": "moon",
+      "seed": 0.2485965042469802
+    },
+    "pose": {
+      "orbit": -7.039297881084554,
+      "forward": 0.027345615467167822
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 44170,
+    "sha256": "e3c17359e0ddc9d6958a112bf4b046795b36e69466584458cea1d5f68f15ab54"
+  },
+  {
+    "path": "./studio-art/emoji.jpg",
+    "scene": {
+      "world": "blocks",
+      "mood": "candy",
+      "seed": 0.2507467419354166
+    },
+    "pose": {
+      "orbit": -6.979091225808336,
+      "forward": 0.027582141612895822
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 52848,
+    "sha256": "7856282ba1408aa2532174a17481e63390ee94f4467459b06a8aa2c060d7a189"
+  },
+  {
+    "path": "./studio-art/expand.jpg",
+    "scene": {
+      "world": "peaks",
+      "mood": "fog",
+      "seed": 0.8420091773277031
+    },
+    "pose": {
+      "orbit": 9.576256965175688,
+      "forward": 0.09262100950604733
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 51666,
+    "sha256": "3b7923e7f9ab6f1a7950e61d4beef3e51089d0ca5845ba5fb9dbfecdfbae13c3"
+  },
+  {
+    "path": "./studio-art/figurine.jpg",
+    "scene": {
+      "world": "blocks",
+      "mood": "paper",
+      "seed": 0.5519577593778229
+    },
+    "pose": {
+      "orbit": 1.4548172625790414,
+      "forward": 0.06071535353156052
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 48284,
+    "sha256": "6060a90206923561f5d34d98ddd2b8c9904da17fabe4f851bd3bc16237a2d36a"
+  },
+  {
+    "path": "./studio-art/game-intro.jpg",
+    "scene": {
+      "world": "tunnel",
+      "mood": "lime",
+      "seed": 0.4998592436229732
+    },
+    "pose": {
+      "orbit": -0.003941178556750913,
+      "forward": 0.05498451679852705
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 107387,
+    "sha256": "f2f659c8bee11df00bcee4c830cfbb89df0a7f1b32fa3a3356cf4080dc5e5ff8"
+  },
+  {
+    "path": "./studio-art/hair.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "rose",
+      "seed": 0.3037427248801425
+    },
+    "pose": {
+      "orbit": -5.49520370335601,
+      "forward": 0.033411699736815674
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 46846,
+    "sha256": "9545c5fc6df256a33f9a313f29bab42cdb17bee6491ca56cc2d257eec2f7f4c7"
+  },
+  {
+    "path": "./studio-art/headshot.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "golden",
+      "seed": 0.3597974991677701
+    },
+    "pose": {
+      "orbit": -3.9256700233024375,
+      "forward": 0.03957772490845471
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 48241,
+    "sha256": "fc0f49ece9c5dd6c3a1ef854fe022f3a97ca928631bda4874c625d100c2479f5"
+  },
+  {
+    "path": "./studio-art/in-hand.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "paper",
+      "seed": 0.13135934659000317
+    },
+    "pose": {
+      "orbit": -10.32193829547991,
+      "forward": 0.014449528124900348
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 40985,
+    "sha256": "b6f14a57228bdcdc5e8d941ab0ea96ccc295686e500f9468db5bfa36f9726033"
+  },
+  {
+    "path": "./studio-art/interior.jpg",
+    "scene": {
+      "world": "room",
+      "mood": "golden",
+      "seed": 0.41960939285811144
+    },
+    "pose": {
+      "orbit": -2.250936999972879,
+      "forward": 0.04615703321439226
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 41854,
+    "sha256": "a14304caef2d4ffb96a608d9e7310c016b6e829b4dd1947009488064ea01ee32"
+  },
+  {
+    "path": "./studio-art/match-style.jpg",
+    "scene": {
+      "world": "temple",
+      "mood": "paper",
+      "seed": 0.8677031915010924
+    },
+    "pose": {
+      "orbit": 10.295689362030586,
+      "forward": 0.09544735106512017
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 52601,
+    "sha256": "a8f7f0306b36ea1cfbf9b11b9f3cd5af0a9f024800ce72c3e0c36d738032b99d"
+  },
+  {
+    "path": "./studio-art/miniature.jpg",
+    "scene": {
+      "world": "street",
+      "mood": "noon",
+      "seed": 0.2522947938617941
+    },
+    "pose": {
+      "orbit": -6.935745771869765,
+      "forward": 0.027752427324797352
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 63251,
+    "sha256": "a7c0b4b54b7838651259315727f8f1bf199624315c81d1bef2d6c6a584e2405e"
+  },
+  {
+    "path": "./studio-art/new-angle.jpg",
+    "scene": {
+      "world": "car",
+      "mood": "crimson",
+      "seed": 0.7065270964221416
+    },
+    "pose": {
+      "orbit": 5.782758699819965,
+      "forward": 0.07771798060643557
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 46563,
+    "sha256": "9ffe9d2cd17156569254c54326ce6022233a994cc9f9c0b792a1251c91ec23c4"
+  },
+  {
+    "path": "./studio-art/nine-angles.jpg",
+    "scene": {
+      "world": "car",
+      "mood": "violet",
+      "seed": 0.11069042150321134
+    },
+    "pose": {
+      "orbit": -10.900668197910083,
+      "forward": 0.012175946365353248
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 45670,
+    "sha256": "4123029eca23a83d1dbb4e221d41bfd312a24718b68b504dec38e6bf04769580"
+  },
+  {
+    "path": "./studio-art/older.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "mono",
+      "seed": 0.8537956985113441
+    },
+    "pose": {
+      "orbit": 9.906279558317635,
+      "forward": 0.09391752683624785
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 47292,
+    "sha256": "f3f246e8bf1094e23b3d5a769da07992b85c67748f5aa424cdc4405a55773708"
+  },
+  {
+    "path": "./studio-art/outfit.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "neon",
+      "seed": 0.36119379765950427
+    },
+    "pose": {
+      "orbit": -3.8865736655338807,
+      "forward": 0.03973131774254547
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 44915,
+    "sha256": "4c67794e948db7c390c22e097662bd95471d9a2177bc6ab9c693e58d157f22c2"
+  },
+  {
+    "path": "./studio-art/packshots.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "golden",
+      "seed": 0.24871446184602153
+    },
+    "pose": {
+      "orbit": -7.035995068311397,
+      "forward": 0.02735859080306237
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 42877,
+    "sha256": "9a3179bcbbde5c3b93b16e58858ee145c3f0cc2206b482d1824616d7ddc60338"
+  },
+  {
+    "path": "./studio-art/pose.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "violet",
+      "seed": 0.3787822949160513
+    },
+    "pose": {
+      "orbit": -3.3940957423505633,
+      "forward": 0.04166605244076564
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 47729,
+    "sha256": "8f6c419c3df229fd917cc84bbd3169384ca4d02ab9f731c44752fc18f98b9d2e"
+  },
+  {
+    "path": "./studio-art/poster.jpg",
+    "scene": {
+      "world": "stage",
+      "mood": "crimson",
+      "seed": 0.16106523043306056
+    },
+    "pose": {
+      "orbit": -9.490173547874305,
+      "forward": 0.01771717534763666
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 48869,
+    "sha256": "6b07f4f71baaa50ed9807f439d612bc33104f3f92abbcb50eeaf31bded6a1a84"
+  },
+  {
+    "path": "./studio-art/pour.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "dusk",
+      "seed": 0.9264181212436033
+    },
+    "pose": {
+      "orbit": 11.939707394820893,
+      "forward": 0.10190599333679637
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 54718,
+    "sha256": "54b9523e3082c6b8bcd6a65b482cf9700147d6e941fe40c796a66be7d2c4c148"
+  },
+  {
+    "path": "./studio-art/product-shot.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "teal",
+      "seed": 0.22085369949660894
+    },
+    "pose": {
+      "orbit": -7.81609641409495,
+      "forward": 0.02429390694462698
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 45556,
+    "sha256": "caa6ecd38352de9f4abcf53aef05ce7248dba8ee74e9c49aa68773c541633300"
+  },
+  {
+    "path": "./studio-art/product-spin.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "rose",
+      "seed": 0.9998845457961885
+    },
+    "pose": {
+      "orbit": 13.996767282293277,
+      "forward": 0.10998730003758073
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 46496,
+    "sha256": "bc3df54a1a978b520dc6c7143428cba48431b4c1a42940d9e11db599a4fe6bbf"
+  },
+  {
+    "path": "./studio-art/relight.jpg",
+    "scene": {
+      "world": "portrait",
+      "mood": "dusk",
+      "seed": 0.891178959082303
+    },
+    "pose": {
+      "orbit": 10.953010854304484,
+      "forward": 0.09802968549905333
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 48179,
+    "sha256": "440a20339093771e0508acec74df59c57a5de4725ab032bd6cd76793d1cabed6"
+  },
+  {
+    "path": "./studio-art/repair.jpg",
+    "scene": {
+      "world": "forest",
+      "mood": "golden",
+      "seed": 0.6313676614384449
+    },
+    "pose": {
+      "orbit": 3.6782945202764594,
+      "forward": 0.06945044275822894
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 66710,
+    "sha256": "9d3ed2216c6310edca7bc18721db1da63f709144dd1d06244ed5576dc715c371"
+  },
+  {
+    "path": "./studio-art/retro-3d.jpg",
+    "scene": {
+      "world": "blocks",
+      "mood": "violet",
+      "seed": 0.8593038832726408
+    },
+    "pose": {
+      "orbit": 10.060508731633945,
+      "forward": 0.0945234271599905
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 55797,
+    "sha256": "2eddee19d44bf2a8cb1a02469c2d535f7e060409c9b41d9494e11f6b375560ce"
+  },
+  {
+    "path": "./studio-art/seamless.jpg",
+    "scene": {
+      "world": "ocean",
+      "mood": "teal",
+      "seed": 0.35249086335246943
+    },
+    "pose": {
+      "orbit": -4.130255826130856,
+      "forward": 0.03877399496877164
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 53514,
+    "sha256": "d18ab7f6e098692edfa84dac9dbc9af1bbbf5cab8077081e448db59cd54d27d7"
+  },
+  {
+    "path": "./studio-art/season.jpg",
+    "scene": {
+      "world": "forest",
+      "mood": "forest",
+      "seed": 0.5607626772381471
+    },
+    "pose": {
+      "orbit": 1.7013549626681197,
+      "forward": 0.061683894496196184
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 53419,
+    "sha256": "612c8acd7a6277d04f8e7fd28e3bc631f8b066f733d7af9aa6006490d85336c7"
+  },
+  {
+    "path": "./studio-art/sketch.jpg",
+    "scene": {
+      "world": "temple",
+      "mood": "mono",
+      "seed": 0.9534714194221151
+    },
+    "pose": {
+      "orbit": 12.697199743819223,
+      "forward": 0.10488185613643267
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 52541,
+    "sha256": "c023c5e1bb74793b73341cde21ea6dc5dac262827f85f909785407d8954812eb"
+  },
+  {
+    "path": "./studio-art/soundscape.jpg",
+    "scene": {
+      "world": "planet",
+      "mood": "rose",
+      "seed": 0.4426315690655451
+    },
+    "pose": {
+      "orbit": -1.6063160661647373,
+      "forward": 0.048689472597209967
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 46372,
+    "sha256": "a81b0348b1c88f9921da1417a07470d94041ea98d146f1026306d4ee91ab025d"
+  },
+  {
+    "path": "./studio-art/start-end.jpg",
+    "scene": {
+      "world": "street",
+      "mood": "dusk",
+      "seed": 0.21578772162125837
+    },
+    "pose": {
+      "orbit": -7.957943794604766,
+      "forward": 0.02373664937833842
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 63218,
+    "sha256": "0edbcbde6adcfffa47332483a46264935f76f4d91628e363a53ad8d9475b4f88"
+  },
+  {
+    "path": "./studio-art/sticker.jpg",
+    "scene": {
+      "world": "blocks",
+      "mood": "lime",
+      "seed": 0.34284504311353226
+    },
+    "pose": {
+      "orbit": -4.400338792821097,
+      "forward": 0.03771295474248855
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 68789,
+    "sha256": "29b82a392c9355004bed27815ff856b5bd6760edb1179b5f8f6ff7fa7a23770b"
+  },
+  {
+    "path": "./studio-art/storyboard-sheet.jpg",
+    "scene": {
+      "world": "signal",
+      "mood": "dusk",
+      "seed": 0.1766594753658459
+    },
+    "pose": {
+      "orbit": -9.053534689756315,
+      "forward": 0.01943254229024305
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 49796,
+    "sha256": "4383b617bac4c5849f904f4ab8bb9ad3289e64e18f02fa45080814f0d88cb9f9"
+  },
+  {
+    "path": "./studio-art/trading-card.jpg",
+    "scene": {
+      "world": "temple",
+      "mood": "teal",
+      "seed": 0.3771415577615236
+    },
+    "pose": {
+      "orbit": -3.4400363826773397,
+      "forward": 0.0414855713537676
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 61144,
+    "sha256": "6eb046544f252127cc326b0c02f628f2bc1457168407ff37fb0f2a5fef406cff"
+  },
+  {
+    "path": "./studio-art/ugc.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "candy",
+      "seed": 0.06664050022605063
+    },
+    "pose": {
+      "orbit": -12.134065993670582,
+      "forward": 0.007330455024865569
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 41864,
+    "sha256": "98561bd13ff6134708d0feb1071c13deda2d2c693e071ddd6a612b02bee3fa2c"
+  },
+  {
+    "path": "./studio-art/unbox.jpg",
+    "scene": {
+      "world": "blocks",
+      "mood": "teal",
+      "seed": 0.49766364679715913
+    },
+    "pose": {
+      "orbit": -0.06541788967954432,
+      "forward": 0.05474300114768751
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 62813,
+    "sha256": "4d9a22bbabc6f84a48b5bfcfd000b4e4c60b6a7033daa7de5a66c8d861b9c838"
+  },
+  {
+    "path": "./studio-art/video-clean.jpg",
+    "scene": {
+      "world": "peaks",
+      "mood": "golden",
+      "seed": 0.30793942856427603
+    },
+    "pose": {
+      "orbit": -5.37769600020027,
+      "forward": 0.033873337142070366
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 53985,
+    "sha256": "c632f68e213e8bf4a45f747d23fba5b2ab1389c1851ad83559188574e2401497"
+  },
+  {
+    "path": "./studio-art/video-restyle.jpg",
+    "scene": {
+      "world": "car",
+      "mood": "neon",
+      "seed": 0.13349706730229063
+    },
+    "pose": {
+      "orbit": -10.262082115535861,
+      "forward": 0.01468467740325197
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 46531,
+    "sha256": "05cc57ad601e09d67c7bc6664481c41edabebc71340b1c0a8c1dc7540a4fd637"
+  },
+  {
+    "path": "./studio-art/video-scene.jpg",
+    "scene": {
+      "world": "room",
+      "mood": "rose",
+      "seed": 0.906864160708437
+    },
+    "pose": {
+      "orbit": 11.392196499836235,
+      "forward": 0.09975505767792807
+    },
+    "width": 600,
+    "height": 640,
+    "bytes": 41321,
+    "sha256": "7c538c40df34454c21a9479a5d6b708c27aeb5ef0527e64f8a217630bfce2e77"
+  },
+  {
+    "path": "./studio-art/ember-tide.jpg",
+    "scene": {
+      "world": "ocean",
+      "mood": "ember",
+      "seed": 0.0883561425421323
+    },
+    "pose": {
+      "orbit": -8,
+      "forward": 0.009719175679634552
+    },
+    "width": 1120,
+    "height": 630,
+    "bytes": 84672,
+    "sha256": "d692ef66abf8dca142c8a2a8e01d4d4b2cf50014e8daa3c74fa0eb41d574e152"
+  },
+  {
+    "path": "./studio-art/violet-gate.jpg",
+    "scene": {
+      "world": "temple",
+      "mood": "violet",
+      "seed": 0.917176837752869
+    },
+    "pose": {
+      "orbit": -8,
+      "forward": 0.10088945215281558
+    },
+    "width": 1120,
+    "height": 630,
+    "bytes": 98952,
+    "sha256": "270a88d71a4eb9713bca48f1630e0c80929bd3949000fa5cfb028d714877df82"
+  },
+  {
+    "path": "./studio-art/night-crossing.jpg",
+    "scene": {
+      "world": "street",
+      "mood": "neon",
+      "seed": 0.6538474353460929
+    },
+    "pose": {
+      "orbit": -8,
+      "forward": 0.07192321788807023
+    },
+    "width": 1120,
+    "height": 630,
+    "bytes": 94941,
+    "sha256": "3c3cca9eb9862bf07e7060bfef0a12db3b27f08e6c1c6814f4d3a540ce51b084"
+  },
+  {
+    "path": "./studio-art/after-hours.jpg",
+    "scene": {
+      "world": "car",
+      "mood": "teal",
+      "seed": 0.2635280646996537
+    },
+    "pose": {
+      "orbit": -8,
+      "forward": 0.028988087116961905
+    },
+    "width": 1120,
+    "height": 630,
+    "bytes": 79988,
+    "sha256": "ab75a9abef1740cac376a186c86da8fa0a7cdf291978d0bd63fa4579477dcffb"
+  },
+  {
+    "path": "./studio-art/amber-dunes.jpg",
+    "scene": {
+      "world": "dunes",
+      "mood": "golden",
+      "seed": 0.029522420735503478
+    },
+    "pose": {
+      "orbit": -8,
+      "forward": 0.003247466280905383
+    },
+    "width": 1120,
+    "height": 630,
+    "bytes": 69174,
+    "sha256": "1a8126607ff02787e4cb04de69e1c38a89fd6ed75fbdf005eb307ef545be3ff6"
+  },
+  {
+    "path": "./studio-art/studio-arc.jpg",
+    "scene": {
+      "world": "product",
+      "mood": "crimson",
+      "seed": 0.16531045230093314
+    },
+    "pose": {
+      "orbit": -8,
+      "forward": 0.018184149753102646
+    },
+    "width": 1120,
+    "height": 630,
+    "bytes": 72106,
+    "sha256": "ce6551f5b222b4c1b0caee65fe89ce7f787dfa6d9695b7e0f68908242afd9675"
+  }
+]

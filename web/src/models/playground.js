@@ -1,10 +1,11 @@
+import { isArtwork } from './art.js'
 import { html, render, nothing } from 'lit-html'
 import { validPrice } from '../sandbox/engine.js'
 import './playground.css'
 
 const route = (id) => '#detail/' + encodeURIComponent(id)
 const image = (url) =>
-  /^https:\/\//.test(url || '')
+  isArtwork(url)
     ? html`<img src=${url} loading="lazy" alt="" @error=${(e) => (e.target.hidden = true)} />`
     : nothing
 
@@ -17,13 +18,13 @@ export function addOverview({ endpoint, model, all, right, fields, draft, open }
   overview.className = 'pg-overview'
   const sample = right.querySelector('#remoteOutput')
   const cover = model.image || same?.image
-  if (cover?.startsWith('https://')) {
+  if (isArtwork(cover)) {
     // Do not leave a Lit render root in the result node. Jobs replace its children.
     const box = document.createElement('figure')
     box.className = 'pg-sample'
     render(
       html`${image(cover)}
-        <figcaption>Catalog preview</figcaption>`,
+        <figcaption>Catalog preview · Studio illustration</figcaption>`,
       box,
     )
     sample.append(box)

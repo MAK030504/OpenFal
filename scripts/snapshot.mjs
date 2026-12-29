@@ -1,3 +1,4 @@
+import { artwork } from '../web/src/models/art.js'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
@@ -18,7 +19,7 @@ export async function collect(getPage) {
         id,
         m.category || 'unknown',
         m.display_name || id,
-        m.thumbnail_url?.startsWith('https://') ? m.thumbnail_url : null,
+        artwork(id),
         m.license_type || 'unspecified',
         m.date?.slice(0, 10) || '',
         m.tags || [],

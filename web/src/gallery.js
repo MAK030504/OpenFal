@@ -1,3 +1,4 @@
+import { isArtwork } from './models/art.js'
 import { handOff, resultKind } from './media/bridge.js'
 import { addOverview, addEstimate } from './models/playground.js'
 import { render } from 'lit-html'
@@ -169,7 +170,7 @@ export function renderCatalog(query, reset = false, entries) {
       const cover = new Image()
       cover.loading = 'lazy'
       cover.alt = ''
-      if (img?.startsWith('https://')) cover.src = img
+      if (isArtwork(img)) cover.src = img
       cover.onerror = () => (cover.style.visibility = 'hidden')
       tile.append(cover, text('small', type + ' · ' + catalog.name), text('strong', title), text('span', id))
       $('#public').append(tile)
