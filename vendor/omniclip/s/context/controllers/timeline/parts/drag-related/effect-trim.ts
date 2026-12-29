@@ -85,6 +85,9 @@ export class effectTrimHandler {
 		this.initial_start_position = effect.start_at_position
 		this.initial_start = effect.start
 		this.initial_end = effect.end
+        this.#start = effect.start
+        this.#start_at = effect.start_at_position
+        this.#end = effect.end
 		this.side = side
 		this.effect = effect
 		this.grabbed = true

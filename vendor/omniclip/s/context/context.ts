@@ -78,14 +78,25 @@ export class OmniContext extends Context {
 	
 	ready: Promise<void>
 
-    constructor(initial: HistoricalState, media: Media) {
+    constructor(initial: HistoricalState, media: Media, history?: OmniContext["history"]) {
         super()
 		this.#core = new AppCore({
-			initial_state: initial,
+			initial_state: history?.snapshots[0] ?? initial,
 			history_limit: 64,
 			actions_blueprint: ZipAction.blueprint<HistoricalState>()(historical_actions)
 		})
-		this.#check_if_webcodecs_supported()
+		if (history) {
+            // Replay cuts in Slate before binding the compositor to this project.
+            const actions = this.#core.actions
+            for (const snapshot of history.snapshots.slice(1)) actions.restore_cut(snapshot)
+            if (history.snapshots.length) actions.restore_cut(initial)
+            for (const action of [...history.future].reverse()) {
+                const apply = actions[action.purpose[0] as keyof typeof actions] as (...args: any[]) => void
+                apply(...action.params)
+            }
+            for (const _ of history.future) this.#core.history.undo()
+        }
+        this.#check_if_webcodecs_supported()
 		const compositor = new Compositor(this.actions)
 		this.controllers = {
 			compositor,

@@ -16,7 +16,7 @@ export const OmniText = shadow_component(use => {
 				<span style="color: #e66465; font-family: inherit;" class="text">
 					Title
 				</span>
-				<div @click=${() => manager.create_and_add_text_effect(use.context.state)} class="add-btn">${addSvg}</div>
+				<button title="Add a title" @click=${() => manager.create_and_add_text_effect(use.context.state)} class="add-btn">${addSvg}</button>
 			</div>
 		</div>
 	`)

@@ -6,14 +6,15 @@ import {actionize_historical, actionize_non_historical} from "./../utils/actioni
 import {AnyEffect, AudioEffect, ExportStatus, Font, FontStyle, ImageEffect, TextAlign, TextEffect, EffectRect, VideoEffect} from "./types.js"
 
 export const non_historical_actions = actionize_non_historical({
-	zoom_in: state => () => {
+	set_zoom: state => (zoom: number) => { state.zoom = zoom },
+    zoom_in: state => () => {
 		state.zoom += 0.1
 	},
 	zoom_out: state => () => {
 		state.zoom -= 0.1
 	},
 	set_timecode: state => (timecode: number) => {
-		state.timecode = timecode
+		state.timecode = Math.max(0, timecode)
 	},
 	increase_timecode: state => (by_milliseconds: number) => {
 		state.timecode += by_milliseconds

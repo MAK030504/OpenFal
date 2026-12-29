@@ -23,7 +23,7 @@ export const Playhead = shadow_view(use => () => {
 
 	const events = {
 		start() {
-			actions.set_is_playing(false)
+			use.context.controllers.compositor.set_video_playing(false)
 			playheadDrag.start()
 		},
 		drop: () => playheadDrag.drop(),

@@ -11,7 +11,7 @@ export class AudioManager extends Map<string, HTMLAudioElement> {
 	constructor(private compositor: Compositor, private actions: Actions) {super()}
 
 	create_and_add_audio_effect(audio: Audio, state: State) {
-		const duration = audio.element.duration * 1000
+		const duration = audio.duration
 		const adjusted_duration_to_timebase = Math.floor(duration / (1000/state.timebase)) * (1000/state.timebase)
 		const effect: AudioEffect = {
 			id: generate_id(),

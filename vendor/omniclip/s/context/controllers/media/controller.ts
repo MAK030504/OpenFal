@@ -18,12 +18,10 @@ export class Media extends Map<string, File> {
 		canvas.width = 150
 		canvas.height = 50
 		const ctx = canvas.getContext("2d")
-		video.currentTime = 0
-		const f = (resolve: (url: string) => void) => {
+				const f = (resolve: (url: string) => void) => {
 			ctx?.drawImage(video, 0, 0, 150, 50)
 			const url = canvas.toDataURL()
 			resolve(url)
-			removeEventListener("seeked", () => f(resolve))
 		}
 		return new Promise<string>((resolve, reject) => {
 			video.addEventListener("error", () => reject(Error("Could not load the video.")), {once:true})
@@ -42,12 +40,12 @@ export class Media extends Map<string, File> {
 	}
 
 	create_audio_elements(files: AudioFile[]) {
-		const audios: Audio[] = files.map(({file, hash}) => {
+		const audios: Audio[] = files.map(({file, hash, duration}) => {
 			const audio = document.createElement("audio")
 			const url = URL.createObjectURL(file)
 			audio.src = url
 			audio.load()
-			return {element: audio, file, hash, kind: "audio", url}
+			return {element: audio, file, hash, duration, kind: "audio", url}
 		})
 		return audios
 	}

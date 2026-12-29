@@ -12,6 +12,7 @@ export class ImageManager extends Map<string, FabricImage> {
 	constructor(private compositor: Compositor, private actions: Actions) {super()}
 
 	async create_and_add_image_effect(image: Image, state: State) {
+		await image.element.decode()
 		const effect: ImageEffect = {
 			id: generate_id(),
 			kind: "image",

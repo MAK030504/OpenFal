@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
 // Serve just the public notebook from the helper. The model list and both
@@ -6,6 +7,14 @@ import { defineConfig } from 'vite'
 const name = 'Studio-Colab.ipynb'
 const file = new URL('../runtime/' + name, import.meta.url)
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: {
+        studio: fileURLToPath(new URL('index.html', import.meta.url)),
+        film: fileURLToPath(new URL('film.html', import.meta.url)),
+      },
+    },
+  },
   // Avoid a dependency reload on first use of the lazy upscaler.
   optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   plugins: [

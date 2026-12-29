@@ -21,6 +21,7 @@ export class VideoManager extends Map<string, FabricImage> {
 			id: generate_id(),
 			name: video.file.name,
 			kind: "video",
+			volume: 0,
 			file_hash: video.hash,
 			raw_duration: video.duration,
 			duration: adjusted_duration_to_timebase,

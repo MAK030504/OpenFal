@@ -66,7 +66,11 @@ export const styles = css`
 
 	figure {
 		position: relative;
-		overflow: visible; min-height: 0; margin: auto; max-width: 100%; max-height: calc(100% - 48px);
+		min-height: 0;
+        margin: auto;
+        height: min(calc(100cqh - 50px), calc(100cqw / var(--film-aspect)));
+        max-width: 100%;
+        max-height: calc(100% - 48px);
 		aspect-ratio: var(--film-ratio, 16/9);
 		display: flex;
 		justify-content: center;

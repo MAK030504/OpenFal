@@ -14,6 +14,7 @@ export interface VideoFile extends MediaFile {
 }
 
 export interface AudioFile extends MediaFile {
+	duration: number
 	kind: "audio"
 }
 

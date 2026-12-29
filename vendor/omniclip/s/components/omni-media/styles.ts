@@ -2,7 +2,7 @@ import {css} from "@benev/slate"
 
 export const styles = css`
 	form {
-		margin: 1em;
+		margin: .6em 0;
 	}
 
 	.placeholder {
@@ -34,7 +34,7 @@ export const styles = css`
 
 	.media {
 		display: flex;
-		padding: 1em;
+		padding: .25em .25em 1.4em;
 		max-height: 90%;
 		flex-wrap: wrap;
 		gap: 1em;
@@ -46,8 +46,8 @@ export const styles = css`
 			aspect-ratio: 16/9;
 			display: flex;
 			flex-direction: column;
-			min-width: 100px;
-			flex: 25%;
+			min-width: 78px;
+			flex: 40%;
 			border: 1px solid #302f2f;
 			border-radius: 2px;
 			position: relative;
@@ -81,24 +81,26 @@ export const styles = css`
 				}
 
 				& .add-btn {
+                    bottom: 0;
 					margin: 0.4em;
-					display: none;
+					display: flex; padding: 3px; position: absolute; right: 0;
 					background: #333;
 					border-radius: 7px;
 
 					& svg {
-						color: lime;
+						color: white;
 					}
 				}
 
 				& .delete-btn {
+                    top: 0;
 					margin: 0.4em;
-					display: none;
+					display: flex; padding: 3px; position: absolute; right: 0;
 					background: #333;
 					border-radius: 7px;
 					
 					& svg {
-						color: red;
+						color: #ff9898;
 					}
 				}
 

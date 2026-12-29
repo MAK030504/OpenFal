@@ -1,8 +1,26 @@
 diff --git a/s/context/actions.ts b/s/context/actions.ts
-index 67d5e49..a5cd79c 100644
+index 67d5e49..cef1d15 100644
 --- a/s/context/actions.ts
 +++ b/s/context/actions.ts
-@@ -55,6 +55,17 @@ export const non_historical_actions = actionize_non_historical({
+@@ -6,14 +6,15 @@ import {actionize_historical, actionize_non_historical} from "./../utils/actioni
+ import {AnyEffect, AudioEffect, ExportStatus, Font, FontStyle, ImageEffect, TextAlign, TextEffect, EffectRect, VideoEffect} from "./types.js"
+ 
+ export const non_historical_actions = actionize_non_historical({
+-	zoom_in: state => () => {
++	set_zoom: state => (zoom: number) => { state.zoom = zoom },
++    zoom_in: state => () => {
+ 		state.zoom += 0.1
+ 	},
+ 	zoom_out: state => () => {
+ 		state.zoom -= 0.1
+ 	},
+ 	set_timecode: state => (timecode: number) => {
+-		state.timecode = timecode
++		state.timecode = Math.max(0, timecode)
+ 	},
+ 	increase_timecode: state => (by_milliseconds: number) => {
+ 		state.timecode += by_milliseconds
+@@ -55,6 +56,17 @@ export const non_historical_actions = actionize_non_historical({
  })
  
  export const historical_actions = actionize_historical({
@@ -21,7 +39,7 @@ index 67d5e49..a5cd79c 100644
  		state.projectName = value
  	},
 diff --git a/s/context/context.ts b/s/context/context.ts
-index 23f561f..751ab36 100644
+index 23f561f..86b50c7 100644
 --- a/s/context/context.ts
 +++ b/s/context/context.ts
 @@ -1,34 +1,19 @@
@@ -104,7 +122,7 @@ index 23f561f..751ab36 100644
  	}
  
  	clear_project() {
-@@ -90,53 +60,42 @@ export class OmniContext extends Context {
+@@ -90,53 +60,53 @@ export class OmniContext extends Context {
  		return this.#core.history.annals
  	}
  
@@ -138,15 +156,27 @@ index 23f561f..751ab36 100644
  
 -	constructor(options: MiniContextOptions) {
 -		super(options)
-+    constructor(initial: HistoricalState, media: Media) {
++    constructor(initial: HistoricalState, media: Media, history?: OmniContext["history"]) {
 +        super()
  		this.#core = new AppCore({
 -			initial_state: this.#state_from_storage(options.projectId) ?? {...historical_state, projectId: options.projectId},
-+			initial_state: initial,
++			initial_state: history?.snapshots[0] ?? initial,
  			history_limit: 64,
  			actions_blueprint: ZipAction.blueprint<HistoricalState>()(historical_actions)
  		})
- 		this.#check_if_webcodecs_supported()
+-		this.#check_if_webcodecs_supported()
++		if (history) {
++            // Replay cuts in Slate before binding the compositor to this project.
++            const actions = this.#core.actions
++            for (const snapshot of history.snapshots.slice(1)) actions.restore_cut(snapshot)
++            if (history.snapshots.length) actions.restore_cut(initial)
++            for (const action of [...history.future].reverse()) {
++                const apply = actions[action.purpose[0] as keyof typeof actions] as (...args: any[]) => void
++                apply(...action.params)
++            }
++            for (const _ of history.future) this.#core.history.undo()
++        }
++        this.#check_if_webcodecs_supported()
  		const compositor = new Compositor(this.actions)
 -		const media = new Media(this.actions) 
  		this.controllers = {
@@ -299,9 +329,18 @@ index 5bf072f..9d42be2 100644
  
  type VerticalLineCoords = {
 diff --git a/s/context/controllers/compositor/parts/audio-manager.ts b/s/context/controllers/compositor/parts/audio-manager.ts
-index ee13b24..6cb4c6a 100644
+index ee13b24..1f76327 100644
 --- a/s/context/controllers/compositor/parts/audio-manager.ts
 +++ b/s/context/controllers/compositor/parts/audio-manager.ts
+@@ -11,7 +11,7 @@ export class AudioManager extends Map<string, HTMLAudioElement> {
+ 	constructor(private compositor: Compositor, private actions: Actions) {super()}
+ 
+ 	create_and_add_audio_effect(audio: Audio, state: State) {
+-		const duration = audio.element.duration * 1000
++		const duration = audio.duration
+ 		const adjusted_duration_to_timebase = Math.floor(duration / (1000/state.timebase)) * (1000/state.timebase)
+ 		const effect: AudioEffect = {
+ 			id: generate_id(),
 @@ -34,7 +34,8 @@ export class AudioManager extends Map<string, HTMLAudioElement> {
  	add_audio_effect(effect: AudioEffect, file: File, recreate?: boolean) {
  		const audio = document.createElement("audio")
@@ -313,7 +352,7 @@ index ee13b24..6cb4c6a 100644
  		audio.append(source)
  		this.set(effect.id, audio)
 diff --git a/s/context/controllers/compositor/parts/image-manager.ts b/s/context/controllers/compositor/parts/image-manager.ts
-index c32fcf4..583b4b2 100644
+index c32fcf4..71be889 100644
 --- a/s/context/controllers/compositor/parts/image-manager.ts
 +++ b/s/context/controllers/compositor/parts/image-manager.ts
 @@ -1,5 +1,5 @@
@@ -323,7 +362,15 @@ index c32fcf4..583b4b2 100644
  
  import {Compositor} from "../controller.js"
  import {Actions} from "../../../actions.js"
-@@ -31,7 +31,10 @@ export class ImageManager extends Map<string, FabricImage> {
+@@ -12,6 +12,7 @@ export class ImageManager extends Map<string, FabricImage> {
+ 	constructor(private compositor: Compositor, private actions: Actions) {super()}
+ 
+ 	async create_and_add_image_effect(image: Image, state: State) {
++		await image.element.decode()
+ 		const effect: ImageEffect = {
+ 			id: generate_id(),
+ 			kind: "image",
+@@ -31,7 +32,10 @@ export class ImageManager extends Map<string, FabricImage> {
  				scaleY: 1
  			}
  		}
@@ -377,7 +424,7 @@ index e9f6422..cd88051 100644
  	}
  }
 diff --git a/s/context/controllers/compositor/parts/video-manager.ts b/s/context/controllers/compositor/parts/video-manager.ts
-index 4462c1c..3f08e37 100644
+index 4462c1c..b3373e0 100644
 --- a/s/context/controllers/compositor/parts/video-manager.ts
 +++ b/s/context/controllers/compositor/parts/video-manager.ts
 @@ -1,5 +1,5 @@
@@ -387,7 +434,7 @@ index 4462c1c..3f08e37 100644
  
  import {Compositor} from "../controller.js"
  import {Actions} from "../../../actions.js"
-@@ -15,7 +15,7 @@ export class VideoManager extends Map<string, FabricImage> {
+@@ -15,12 +15,13 @@ export class VideoManager extends Map<string, FabricImage> {
  	}
  
  	create_and_add_video_effect(video: Video, state: State) {
@@ -396,7 +443,13 @@ index 4462c1c..3f08e37 100644
  		const effect: VideoEffect = {
  			frames: video.frames,
  			id: generate_id(),
-@@ -38,7 +38,10 @@ export class VideoManager extends Map<string, FabricImage> {
+ 			name: video.file.name,
+ 			kind: "video",
++			volume: 0,
+ 			file_hash: video.hash,
+ 			raw_duration: video.duration,
+ 			duration: adjusted_duration_to_timebase,
+@@ -38,7 +39,10 @@ export class VideoManager extends Map<string, FabricImage> {
  				scaleY: 1
  			}
  		}
@@ -408,7 +461,7 @@ index 4462c1c..3f08e37 100644
  		effect.start_at_position = position!
  		effect.track = track
  		this.add_video_effect(effect, video.file)
-@@ -47,11 +50,14 @@ export class VideoManager extends Map<string, FabricImage> {
+@@ -47,11 +51,14 @@ export class VideoManager extends Map<string, FabricImage> {
  	add_video_effect(effect: VideoEffect, file: File, recreate?: boolean) {
  		const element = document.createElement('video')
  		const obj = URL.createObjectURL(file)
@@ -424,10 +477,10 @@ index 4462c1c..3f08e37 100644
  			left: effect.rect.position_on_canvas.x,
  			scaleX: effect.rect.scaleX,
 diff --git a/s/context/controllers/media/controller.ts b/s/context/controllers/media/controller.ts
-index 7f72f7f..d6d1087 100644
+index 7f72f7f..e073338 100644
 --- a/s/context/controllers/media/controller.ts
 +++ b/s/context/controllers/media/controller.ts
-@@ -1,178 +1,33 @@
+@@ -1,178 +1,31 @@
  import {pub} from "@benev/slate"
 -import {quick_hash} from "@benev/construct"
 -import type { ReadChunkFunc, VideoTrack, MediaInfo } from 'mediainfo.js'
@@ -604,12 +657,12 @@ index 7f72f7f..d6d1087 100644
  		canvas.height = 50
  		const ctx = canvas.getContext("2d")
 -		video.currentTime = 1000/60
-+		video.currentTime = 0
- 		const f = (resolve: (url: string) => void) => {
+-		const f = (resolve: (url: string) => void) => {
++				const f = (resolve: (url: string) => void) => {
  			ctx?.drawImage(video, 0, 0, 150, 50)
  			const url = canvas.toDataURL()
  			resolve(url)
- 			removeEventListener("seeked", () => f(resolve))
+-			removeEventListener("seeked", () => f(resolve))
  		}
 -		return new Promise((resolve) => {
 -			video.addEventListener("seeked", () => f(resolve))
@@ -619,7 +672,22 @@ index 7f72f7f..d6d1087 100644
  		})
  	}
  
-@@ -202,6 +57,8 @@ export class Media extends Map<string, File> {
+@@ -187,12 +40,12 @@ export class Media extends Map<string, File> {
+ 	}
+ 
+ 	create_audio_elements(files: AudioFile[]) {
+-		const audios: Audio[] = files.map(({file, hash}) => {
++		const audios: Audio[] = files.map(({file, hash, duration}) => {
+ 			const audio = document.createElement("audio")
+ 			const url = URL.createObjectURL(file)
+ 			audio.src = url
+ 			audio.load()
+-			return {element: audio, file, hash, kind: "audio", url}
++			return {element: audio, file, hash, duration, kind: "audio", url}
+ 		})
+ 		return audios
+ 	}
+@@ -202,6 +55,8 @@ export class Media extends Map<string, File> {
  		for(const {file, hash, frames, duration} of files) {
  			const video = document.createElement('video')
  			video.src = URL.createObjectURL(file)
@@ -643,6 +711,20 @@ index df54b8c..29b20a8 100644
  		if(is_between.length !== 0 && if_split_effect_is_atleast_one_frame) {
  			const end = normalized_timecode - (effect.start_at_position - effect.start)
  			this.actions.set_effect_end(effect, end)
+diff --git a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+index 5ee439e..41df348 100644
+--- a/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
++++ b/s/context/controllers/timeline/parts/drag-related/effect-trim.ts
+@@ -85,6 +85,9 @@ export class effectTrimHandler {
+ 		this.initial_start_position = effect.start_at_position
+ 		this.initial_start = effect.start
+ 		this.initial_end = effect.end
++        this.#start = effect.start
++        this.#start_at = effect.start_at_position
++        this.#end = effect.end
+ 		this.side = side
+ 		this.effect = effect
+ 		this.grabbed = true
 diff --git a/s/context/controllers/timeline/parts/filmstrip.ts b/s/context/controllers/timeline/parts/filmstrip.ts
 index fd762dc..3a4565f 100644
 --- a/s/context/controllers/timeline/parts/filmstrip.ts

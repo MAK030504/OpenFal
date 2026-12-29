@@ -2,9 +2,7 @@ import {css} from "@benev/slate"
 
 export const styles = css`
 	:host {
-		position: absolute;
-		width: 100%;
-		height: 100%;
+		display: block;
 		overflow: auto;
 	}
 
@@ -15,8 +13,8 @@ export const styles = css`
 			background: black;
 			font-size: 1.5em;
 			border-radius: 5px;
-			margin: 1em;
-			padding: 3em 2em;
+			margin: .25em; width: 100%;
+			padding: .45em .6em;
 			position: relative;
 			
 			&:hover {
@@ -27,7 +25,7 @@ export const styles = css`
 
 			& .add-btn {
 				margin: 0.4em;
-				display: none;
+				display: flex;
 				border-radius: 7px;
 				position: absolute;
 				bottom: 0;
@@ -38,7 +36,7 @@ export const styles = css`
 					width: 25px;
 					height: 25px;
 					opacity: 0.5;
-					color: lime;
+					color: white;
 
 					&:hover {
 						opacity: 0.7;
