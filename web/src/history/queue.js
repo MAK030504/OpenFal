@@ -71,7 +71,7 @@ export function mountQueue(root, { operations, output, showModel }) {
       note.textContent = endpoint.startsWith('local/')
         ? 'Connect this computer to check this request.'
         : 'Connect your fal account to check this request.'
-      operations.connect()
+      operations.connect(endpoint)
       return
     }
     pending = undefined

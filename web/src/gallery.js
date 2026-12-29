@@ -1,6 +1,7 @@
 import { inputProject } from './models/input-project.js'
 import { addControl } from './models/field-controls.js'
 import { modes } from './sandbox/engine.js'
+import { promptKeys } from './sandbox/controls.js'
 import { isArtwork } from './models/art.js'
 import { handOff, resultKind } from './media/bridge.js'
 import { addOverview, addEstimate } from './models/playground.js'
@@ -282,7 +283,12 @@ export async function detail(encoded, tab) {
       select.add(new Option(model.category || id, id))
       for (const item of variants) select.add(new Option(item.category + ' · ' + item.id, item.id))
       select.onchange = () => {
-        retained = { id: select.value, data: readDraft() }
+        const data = readDraft()
+        if (!data) {
+          select.value = id
+          return
+        }
+        retained = { id: select.value, data }
         location.hash = link(select.value) + '/' + (tab || 'playground')
       }
       $('#detail .endpoint span').replaceWith(select)
@@ -312,18 +318,24 @@ export async function detail(encoded, tab) {
     queueLink.className = 'button'
     const sandbox = text('a', 'Open in Sandbox', 'button black')
     sandbox.href = '#sandbox'
-    sandbox.onclick = () => {
-      const data = { ...drafts.get(id), ...readDraft() }
-      const images = [data.image_url, data.start_image_url, data.image_urls, data.reference_image_urls]
+    sandbox.onclick = (event) => {
+      const data = readDraft()
+      if (!data) return event.preventDefault()
+      const references = [data.image_url, data.start_image_url, data.first_frame_url, data.input_image_url,
+        data.reference_image_url, data.source_image_url, data.source_image, data.input_image, data.image,
+        data.end_image_url, data.last_frame_url, data.image_urls, data.reference_image_urls,
+        data.input_image_urls, data.images]
         .flat()
-        .filter((v) => typeof v === 'string' && /^data:image\/(png|webp|jpeg);base64,/.test(v))
+        .filter((v) => typeof v === 'string' && v.trim())
+      const images = references.filter((v) => /^data:image\/(png|webp|jpeg);base64,/.test(v))
       $('#sandbox').handoff = {
         id,
         category: model.category,
-        prompt: data.prompt,
+        prompt: promptKeys.map((key) => data[key]).find((value) => typeof value === 'string') ?? '',
         seed: data.seed,
         ratio: data.aspect_ratio,
         images,
+        skippedImages: references.length - images.length,
       }
     }
     tabs.append(queueLink)
@@ -336,17 +348,30 @@ export async function detail(encoded, tab) {
     const kokoro = /^fal-ai\/kokoro\/(american|british)-english$/.exec(id)
     if (kokoro) {
       const route = kokoro[1] === 'british' ? 'speech/british' : 'speech'
-      addMedia(button('Run in browser', () => handOff(route, readDraft())))
+      addMedia(button('Run in browser', () => {
+        const data = readDraft()
+        if (data) handOff(route, data)
+      }))
     } else if (/3d/.test(model.category) || /audio|speech/.test(model.category)) {
       const route = /3d/.test(model.category) ? 'mesh' : 'audio'
       addMedia(
         button(route === 'mesh' ? '3D viewer' : 'Audio editor', async () => {
           const data = readDraft()
+          if (!data) return
           const file = route === 'mesh' ? data.model_url || data.image_url : data.audio_url
-          if (typeof file === 'string' && /^data:(?:image|audio|model)\//.test(file)) {
+          if (typeof file === 'string' && /^https:\/\//i.test(file)) return handOff(route, { url: file })
+          if (!file) return handOff(route, {})
+          try {
+            if (typeof file !== 'string' || !/^data:(?:image|audio|model|application)\//.test(file)) throw Error()
             const blob = await (await fetch(file)).blob()
+            if (!blob.size) throw Error()
             if (root.ticket === ticket) handOff(route, { blob })
-          } else handOff(route, {})
+          } catch {
+            const message = text('p', 'Could not open this file. Choose a readable file or an HTTPS address.')
+            message.setAttribute('role', 'alert')
+            localTool.after(message)
+            localTool.addEventListener('click', () => message.remove(), { once: true })
+          }
         }),
       )
     }
@@ -486,6 +511,7 @@ export async function detail(encoded, tab) {
     if (model.category === 'text-to-image' && schema.properties?.prompt) {
       const preview = button('Try this prompt in Landscape Studio · free browser drawing', () => {
         const input = readDraft()
+        if (!input) return
         if (typeof input.prompt !== 'string' || !input.prompt.trim()) {
           error.textContent = 'Write a scene first.'
           error.hidden = false
@@ -504,7 +530,7 @@ export async function detail(encoded, tab) {
     }
     const mode = $('#mode'),
       editor = form.querySelector(':scope > textarea'),
-      error = form.querySelector('[role=alert]')
+      error = form.querySelector(':scope > [role=alert]')
     const readInput = () => (!editor.hidden && !editor.readOnly ? JSON.parse(editor.value) : values())
     mode.setAttribute('aria-label', 'Input format')
     const actions = text('div', '', 'pg-export')
@@ -533,11 +559,14 @@ export async function detail(encoded, tab) {
       text('span', 'Includes your inputs and attached files. Keep this copy private.'))
     readDraft = () => {
       try {
-        return readInput() || {}
+        const data = readInput()
+        if (!data || Array.isArray(data) || typeof data !== 'object') throw Error('Provide a JSON input object.')
+        validateUpload(form, data)
+        return data
       } catch (e) {
         error.textContent = 'Check your input before transferring it. ' + e.message
         error.hidden = false
-        return {}
+        return null
       }
     }
     const setValues = (from) => {
@@ -576,8 +605,9 @@ export async function detail(encoded, tab) {
     mode.onchange = () => {
       try {
         const from = readInput()
+        validateUpload(form, from)
         if ((!editor.hidden && !editor.readOnly) || !['JSON', 'Form'].includes(mode.value))
-          validateUpload(form, validateInput(schema, from))
+          validateInput(schema, from)
         setValues(from)
         editor.hidden = mode.value === 'Form'
         actions.hidden = editor.hidden
@@ -665,7 +695,7 @@ export async function detail(encoded, tab) {
       try {
         const input = validateInput(schema, readInput())
         validateUpload(form, input)
-        if (!operations.ready(id)) return operations.connect()
+        if (!operations.ready(id)) return operations.connect(id)
         submit.textContent = 'Run with paid key'
         const direct = delivery.value === 'direct'
         if (
@@ -720,7 +750,7 @@ export async function detail(encoded, tab) {
             ? 'The provider is busy. Wait a moment before retrying.'
             : e.message + ' Check the model address or your connection.'
       root.replaceChildren(text('h2', 'Cannot load this public schema.'), text('p', reason), retry, back)
-      if (e.status === 401 || e.status === 403) root.append(button('Open provider settings', () => runner.open(true)))
+      if (e.status === 401 || e.status === 403) root.append(button('Open provider settings', () => operations.connect()))
     }
   }
 }

@@ -616,7 +616,7 @@ export function mountSandbox(
   }
   async function recover(round, tile) {
     if (busy) return
-    if (!modules.operations.ready(tile.endpoint)) return runner.open()
+    if (!modules.operations.ready(tile.endpoint)) return modules.operations.connect(tile.endpoint)
     busy = recovering = true
     update()
     try {
@@ -801,7 +801,7 @@ export function mountSandbox(
     const setup = chosen.find(needsSetup)
     if (setup) {
       notice(isPaid(setup) ? 'Connect a provider key to continue.' : 'Set up your local image model to continue.')
-      return runner.open(isPaid(setup))
+      return isPaid(setup) ? modules.operations.connect(setup.id) : runner.open()
     }
     if (!chosen.length || (!prompt.value.trim() && mode.value !== photoTask))
       return notice('Enter a prompt and choose a model.')
@@ -908,6 +908,7 @@ export function mountSandbox(
           }
           updateTile({ state: 'Running…' })
           const url = await engine.execute(prepared, updateTile, () => stopped, controller.signal)
+          if (!url) throw Error('No media was returned. Check the original request before trying again.')
           if (
             (item.provider === 'browser' && round.mode !== photoTask) ||
             item.provider === 'comfyui' ||
@@ -1029,7 +1030,8 @@ export function mountSandbox(
           clearPrice()
           find.value = ''
           toggle(true)
-          notice('Selected · ' + [...selected].join(' · '))
+          notice('Selected · ' + [...selected].join(' · ') +
+            (handoff.skippedImages ? ' · Some pictures could not be copied. Attach them as JPG, PNG or WebP files.' : ''))
         } else notice('The Sandbox accepts image and video tasks. Only the prompt was copied.')
       }
       showChoices()
