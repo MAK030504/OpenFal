@@ -7,6 +7,7 @@ db.version(1).stores({
   policies: 'id',
   projects: 'id,at',
 })
+db.version(2).stores({ flowVersions: '[name+revision],name,created' })
 export const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -126,15 +127,18 @@ export function createRecorder(client, landscape) {
     upscale: client.upscale,
     checkComfy: client.checkComfy,
     estimate: client.estimate,
+    workflows: client.workflows,
     control: client.control,
     refresh: client.refresh,
     open: client.open,
     async render(body, options = {}) {
       if (body.provider === 'sprite' || body.model === 'mini-pixel-art/l-p1') {
         const { spriteData } = await import('../pixel/client.js')
-        return (await job('browser', 'mini-pixel-art/l-p1', body, async () => ({
-          image: await spriteData({ ...body, ...options }),
-        }))).image
+        return (
+          await job('browser', 'mini-pixel-art/l-p1', body, async () => ({
+            image: await spriteData({ ...body, ...options }),
+          }))
+        ).image
       }
       return (await job('browser', 'browser', body, () => ({ image: landscape(body) }))).image
     },

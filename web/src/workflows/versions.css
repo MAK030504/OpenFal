@@ -1,0 +1,133 @@
+#workflows .wf-versions {
+  width: min(560px, calc(100vw - 24px));
+  max-height: 88dvh;
+  overflow: auto;
+  border: 1px solid #e3e2e8;
+  border-radius: 16px;
+  background: white;
+  color: #211f27;
+  padding: 22px;
+  box-shadow: 0 24px 84px #120a2429;
+  fieldset {
+    padding: 0;
+    border: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  header,
+  .wfv-save,
+  .wfv-choice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  header {
+    position: static;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    height: auto;
+    padding: 0;
+  }
+  h2,
+  h3 {
+    margin: 0;
+    letter-spacing: -0.035em;
+    font-size: 20px;
+  }
+  header button {
+    font-size: 20px;
+  }
+  .wfv-choice {
+    padding: 4px;
+    border-radius: 10px;
+    background: #f4f3f7;
+  }
+  .wfv-choice button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+  }
+  .wfv-choice [aria-pressed='true'] {
+    background: white;
+    color: #512abe;
+    box-shadow: 0 1px 4px #251b351c;
+  }
+  p,
+  small,
+  label {
+    font-size: 14px;
+    line-height: 1.45;
+    color: #625e6b;
+  }
+  .wfv-save {
+    align-items: end;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .wfv-save label {
+    flex: 1;
+    min-width: 150px;
+    margin: 0;
+  }
+  input,
+  select,
+  textarea {
+    width: 100%;
+    border: 1px solid #d6d4df;
+    background: white;
+    padding: 10px 12px;
+    border-radius: 8px;
+    min-width: 0;
+    font: inherit;
+    color: inherit;
+  }
+  label {
+    display: block;
+    margin: 12px 0;
+  }
+  code,
+  pre {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 10px 0;
+    padding: 10px;
+    background: #f6f6f9;
+    font-size: 12px;
+  }
+  .wfv-version {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #eeebf0;
+    overflow-wrap: anywhere;
+  }
+  details {
+    margin-block: 16px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .wfv-output img {
+    display: block;
+    width: 100%;
+    max-height: 280px;
+    object-fit: contain;
+    margin: 8px 0;
+  }
+  button {
+    min-height: 38px;
+  }
+  [role='status']:empty {
+    display: none;
+  }
+  @media (max-width: 500px) {
+    padding: 14px;
+    button {
+      min-height: 42px;
+    }
+    label {
+      font-size: 16px;
+    }
+  }
+}

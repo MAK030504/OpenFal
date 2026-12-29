@@ -42,7 +42,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
   <div class="wf-toolbar"><h2>Workflows</h2>
     <input aria-label="Workflow name" maxlength="80">
     <select aria-label="Open workflow"></select>
-    <button data-save>Save</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
+    <button data-save>Save</button><button data-versions>Versions</button><button data-import>Import</button><input type="file" accept=".json,.zip" hidden>
     <button data-export title="Workflow settings only">Export</button><button data-pack title="Include the workflow, reference images and current outputs">Save ZIP</button><button data-replay title="Keep completed nodes whose inputs have not changed">Run changes</button><button data-stop hidden>Stop</button><button class="primary" data-run>▶ Run workflow</button>
   </div>
   <div class="wf-board"><div class="wf-canvas" aria-label="Workflow canvas"></div>
@@ -583,6 +583,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       replay.disabled =
       saved.disabled =
       title.disabled =
+      $('[data-versions]').disabled =
       $('[data-save]').disabled =
       $('[data-import]').disabled =
       $('[data-pack]').disabled =
@@ -675,6 +676,7 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
         replay.disabled =
         saved.disabled =
         title.disabled =
+        $('[data-versions]').disabled =
         $('[data-save]').disabled =
         $('[data-import]').disabled =
         $('[data-pack]').disabled =
@@ -683,12 +685,18 @@ export function mountWorkflows(root, { runner, modules, overrides }) {
       $('.wf-board').inert = false
     }
   }
+  $('[data-versions]').onclick = guard(async () => {
+    const { versions } = await import('./versions.js')
+    if (!root.hidden && !run.disabled && !root.querySelector('.wf-versions'))
+      versions(root, { snapshot, runner, registry, load, start: guard(() => start(false)) })
+  })
   run.onclick = guard(() => start(false))
   replay.onclick = guard(() => start(true))
   load(starter())
   refresh()
   new ResizeObserver(fit).observe(canvas)
   return (id) => {
+    root.querySelector('.wf-versions')?.close()
     if (run.disabled) {
       stop.onclick()
       return

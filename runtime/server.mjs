@@ -1,3 +1,4 @@
+import { serverNodes, workflowService } from './control/workflow-api.mjs'
 import { startDesktop } from './desktop.mjs'
 import { createWan } from './workflows/wan.mjs'
 import { localVideo } from './control/ltx/index.mjs'
@@ -94,6 +95,11 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
         }
       : undefined,
   })
+  const workflows = workflowService(
+    env.OPENFAL_DB || ':memory:',
+    serverNodes(deps, selected),
+    deps.configured,
+  )
   const server = createServer(async (req, res) => {
     const reply = (code, obj) => {
       res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -125,6 +131,33 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
     if (!owner && !(req.url === '/control' && control.hasKey(secret)))
       return reply(401, { error: 'Enter the pairing token printed by the local runner.' })
     try {
+      if (req.url === '/workflows') {
+        if (req.method === 'GET') return reply(200, { releases: workflows.list() })
+        if (req.method === 'POST') {
+          const { action, ...payload } = await body(req)
+          if (action === 'publish') return reply(201, workflows.publish(payload))
+          if (action === 'revoke') return reply(200, workflows.revoke(payload))
+          throw Error('Choose Publish or Revoke.')
+        }
+      }
+      const match = /^\/workflows\/([a-z][a-z0-9-]{0,47})\/([1-9]\d{0,9})$/.exec(req.url)
+      if (match) {
+        const key = { name: match[1], revision: Number(match[2]) }
+        if (req.method === 'GET') return reply(200, workflows.get(key))
+        if (req.method === 'POST') {
+          const payload = await body(req)
+          if (busy || control.active || state.installing)
+            return reply(409, { error: 'Wait for the current job to finish.' })
+          const controller = new AbortController()
+          res.once('close', () => controller.abort())
+          busy = true
+          try {
+            return reply(200, await workflows.run(key, payload, controller.signal))
+          } finally {
+            busy = false
+          }
+        }
+      }
       if (local)
         return await deps.httpQueue.handle({
           method: req.method,
@@ -216,18 +249,19 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
           return reply(409, { error: 'Wait for the current job to finish.' })
         if (!directory || result.diskGB === null)
           return reply(409, {
-            error:
-              'Open ComfyUI Desktop, then restart this app to locate your model folder.',
+            error: 'Open ComfyUI Desktop, then restart this app to locate your model folder.',
           })
-        if (!model)
-          return reply(409, { error: 'Refresh the device check before installing.' })
+        if (!model) return reply(409, { error: 'Refresh the device check before installing.' })
         Object.assign(state, { installing: true, progress: 0, error: undefined })
         void deps
           .install(model, directory, (n) => {
             state.progress = n
           })
           .catch((e) => {
-            state.error = e?.code === 'ENOSPC' ? 'Free disk space and try the download again.' : (e?.message || 'Connection interrupted. Select Download again to resume.')
+            state.error =
+              e?.code === 'ENOSPC'
+                ? 'Free disk space and try the download again.'
+                : e?.message || 'Connection interrupted. Select Download again to resume.'
           })
           .finally(() => {
             state.installing = false
@@ -252,7 +286,10 @@ export function runner(token, { modules, env = process.env, ...overrides } = {})
       return reply(400, { error: e.message || 'Request failed.' })
     }
   })
-  server.once('close', () => control.close())
+  server.once('close', () => {
+    workflows.close()
+    control.close()
+  })
   return server
 }
 

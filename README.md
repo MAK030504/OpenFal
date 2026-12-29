@@ -86,6 +86,8 @@ The [16 tools](docs/creator-workflows.md#choose-a-generator) include photo editi
 
 Open **Products → Free tools** to remove a portrait background, enlarge a picture, expand a canvas or crop to a precise size. **Image Upscaler → 3× · Browser AI** runs a neural model on your device with no account or API key. For **2× · Real-ESRGAN on local GPU**, follow the [ComfyUI upscaler setup](runtime/README.md#neural-upscaling). Pica remains available for conventional resizing. Drop a JPEG, PNG or WebP. Compare your edit with the original, download a PNG or save a copy in Assets. The portrait tool downloads a MediaPipe model on first use.
 
+**[Turn a workflow into a reusable form](docs/workflow-versions.md).** Open **Versions** and save a version in this browser. Each prompt gets its own field. Run it with new text, edit a copy or withdraw a version. The local app also supports private image workflow endpoints.
+
 **Take an edit to another computer.** In [Workflows](https://imagine-art.github.io/OpenFal/#workflows), choose **Photo treatment**, add a picture, and run the steps. Select **Save ZIP** to keep the references, settings and finished results together. Use **Import** on the other computer. You can also keep a picture in Assets and open it in the editor.
 
 **[Local short film](https://imagine-art.github.io/OpenFal/#workflows/film)** has separate prompts for the scene, movement and narration. It combines a local image model, color grading, browser enlargement, Wan video and Kokoro speech. [What it needs and what was tested](docs/creator-workflows.md#local-short-film).

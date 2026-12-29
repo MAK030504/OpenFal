@@ -7,8 +7,9 @@ const local = !!sessionInfo?.token && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(ses
 if (local) Reflect.deleteProperty(globalThis, '__OPEN_STUDIO__')
 const origin = local ? sessionInfo.origin : 'http://127.0.0.1:8789'
 export const generateUrl = origin + '/generate'
-export async function request(token, path, body) {
+export async function request(token, path, body, signal) {
   const response = await fetch(origin + path, {
+    signal,
     method: body ? 'POST' : 'GET',
     headers: { Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': 'application/json' }) },
     mode: 'cors',
@@ -151,6 +152,7 @@ export function setupRunner(onStatus) {
     upscale: (image) => request(token, '/upscale', { image }),
     checkComfy: () => request(token, '/check-comfy', {}),
     estimate: (body) => request(token, '/estimate', body),
+    workflows: (path, body, signal) => request(token, '/workflows' + path, body, signal),
     control: (body) => request(token, '/control', body),
     refresh,
     inference: (body) => request(token, '/inference', body),
