@@ -58,6 +58,13 @@ const palettes = {
 }
 const browserCanvas = () => document.createElement('canvas')
 
+function encodePostcard(canvas) {
+  const image = canvas.toDataURL('image/png')
+  if (!image.startsWith('data:image/png;base64,'))
+    throw Error('Could not save this picture. Close other tabs and try again.')
+  return image
+}
+
 // A photo slider can reuse the unmodified drawing. The full export and the
 // preview still go through the same compositing and PNG encoder below.
 export function drawLandscape({ prompt, seed, width, height }, createSurface = browserCanvas) {
@@ -158,19 +165,23 @@ export function drawLandscape({ prompt, seed, width, height }, createSurface = b
 
 export function landscape(body, createSurface = browserCanvas, drawing) {
   const { width, height, layer, opacity = 40 } = body
-  const base = drawing || drawLandscape(body, createSurface)
-  if (!layer || opacity === 0) return base.toDataURL('image/png')
+  const base = drawing && drawing.width === width && drawing.height === height ? drawing : drawLandscape(body, createSurface)
+  if (!layer || opacity === 0) return encodePostcard(base)
+  const photoWidth = layer.naturalWidth || layer.width
+  const photoHeight = layer.naturalHeight || layer.height
+  if (!photoWidth || !photoHeight)
+    throw Error('Could not open this photo. Choose another image or remove it and try again.')
+  if (!Number.isFinite(opacity) || opacity < 0 || opacity > 100)
+    throw Error('Set the photo strength from 0 to 100 percent.')
   const canvas = createSurface(width, height)
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(base, 0, 0)
-  const photoWidth = layer.naturalWidth || layer.width
-  const photoHeight = layer.naturalHeight || layer.height
   const scale = Math.max(width / photoWidth, height / photoHeight)
   const w = photoWidth * scale
   const h = photoHeight * scale
-  ctx.globalAlpha = Math.max(0, Math.min(1, opacity / 100))
+  ctx.globalAlpha = opacity / 100
   ctx.drawImage(layer, (width - w) / 2, (height - h) / 2, w, h)
-  return canvas.toDataURL('image/png')
+  return encodePostcard(canvas)
 }
