@@ -83,7 +83,7 @@ export async function operator(ctx) {
     )
   const samples = releaseTools(ctx)
   const chart = view === 'serverless' && charts(ctx, true)
-  let data, selected = ctx.id, result, rolling = false, revision = 0
+  let data, selected = ctx.id, result, rolling = false, revision = 0, timer, updated, refreshError
   let engine = 'landscape', query = '', state = '', submitting = false
   const chosen = new Set()
   const call = (action, body) => runner.control({ action, ...body })
@@ -93,14 +93,41 @@ export async function operator(ctx) {
     show()
   }
   async function refresh() {
+    if (signal.aborted) return
+    clearTimeout(timer)
     const request = ++revision, target = selected
+    try {
+      await fetchSnapshot(request, target)
+    } catch (error) {
+      if (signal.aborted || request !== revision) return
+      refreshError = 'Could not refresh. Check the runner connection. ' + error.message
+      if (data) show()
+      else paint(html`${bar}${retry()}`)
+    } finally {
+      if (!signal.aborted && request === revision && data && !refreshError &&
+          ((view !== 'local' && (data.workers?.length || rolling)) ||
+           data.jobs.some(j => ['running', 'queued'].includes(j.status)) ||
+           ['running', 'queued'].includes(result?.status))) {
+        timer = setTimeout(refresh, 1800)
+      }
+    }
+  }
+  const retry = () => html`<div class="oc-actions" role="alert">
+    ${refreshError} ${updated ? 'Showing data from ' + when(updated) + '.' : ''}
+    <button @click=${handle(refresh)}>Retry refresh</button>
+  </div>`
+  async function fetchSnapshot(request, target) {
     const next = await call('summary')
     if (signal.aborted || request !== revision) return
+    if (![next?.apps, next?.releases, next?.jobs].every(Array.isArray))
+      throw Error('The runner sent an incomplete summary.')
     data = next
+    updated = Date.now()
+    refreshError = undefined
     if (target && target === selected) {
       try {
         const response = await call('result', { id: target })
-        if (request !== revision || target !== selected) return
+        if (signal.aborted || request !== revision || target !== selected) return
         result = response
       } catch (error) {
         if (signal.aborted || request !== revision || target !== selected) return
@@ -130,8 +157,12 @@ export async function operator(ctx) {
   }
   const home = () =>
     html`<div class="oc-stats">
-      ${tile('Endpoints', data.apps.length)}${tile('Waiting', data.jobs.filter((x) => x.status === 'queued').length)}${tile('Running', data.jobs.filter((x) => x.status === 'running').length, '1 local · ' + (data.workers?.length || 0) + ' peers')}${tile('Completed', data.jobs.filter((x) => x.status === 'completed').length, 'Last 200 requests')}
-    </div>`
+      ${tile('Endpoints', data.apps.length)}
+      ${tile('Waiting', data.jobs.filter(x => x.status === 'queued').length)}
+      ${tile('Running', data.jobs.filter(x => x.status === 'running').length,
+        data.localWorker ? 'This computer · ' + data.localWorker.state + ' · ' + (data.workers?.length || 0) + ' peers' : 'Worker details unavailable')}
+      ${tile('Completed', data.jobs.filter(x => x.status === 'completed').length)}
+    </div><p>Job counts cover ${data.jobs.length} recent requests. Checked ${when(updated)}.</p>`
   async function rollout(operation, payload, targets) {
     if (rolling) return
     if (targets?.length && !confirm('Send settings to ' + targets.join(', ') +
@@ -382,7 +413,7 @@ ${result.error || ''}</pre>
             </section>`
           : ''
       }`
-    paint(html`${bar}${view === 'serverless' ? '' : home()}${view === 'deployments' ? deployments()
+    paint(html`${bar}${refreshError ? retry() : ''}${view === 'serverless' ? '' : home()}${view === 'deployments' ? deployments()
       : view === 'local' ? html`<a href="#mcp">Connect JavaScript, Python, CLI or MCP →</a>${live(data.apps)}${queue}`
       : html`<section class="oc-panel oc-service">
           <h2>Inference service</h2>
@@ -398,13 +429,6 @@ ${result.error || ''}</pre>
         ${workersPanel(data, action)}
         ${queue}`}`)
   }
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
   await refresh()
-  if (!signal.aborted) {
-    const timer = setInterval(() => {
-      if ((view !== 'local' && (data.workers?.length || rolling)) || data.jobs.some((j) => ['running', 'queued'].includes(j.status))
-          || ['running','queued'].includes(result?.status))
-        refresh().catch((e) => note(e.message))
-    }, 1800)
-    signal.addEventListener('abort', () => clearInterval(timer), { once: true })
-  }
 }
