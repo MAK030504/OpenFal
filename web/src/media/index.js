@@ -24,7 +24,7 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
       ? '3D models | Inspect and export'
       : 'Audio | Waveform editor'
   const desc = tts
-    ? 'Run Kokoro on your device. Choose a voice, set its speed and download a WAV. The first run downloads model weights and a voice file from Hugging Face.'
+    ? 'Run Kokoro on your device. Choose a voice, set its speed and download a WAV. The first run checks for a local copy or downloads the voice and language files.'
     : mesh
       ? 'Inspect a self-contained GLB or turn an image into a textured relief. To run a generative 3D model, send the image to the paired Playground.'
       : 'Open a recording or a hosted result, drag the selection handles and save the chosen audio as a WAV.'
@@ -163,11 +163,11 @@ export function mountMedia(host, route, id, runner, overrides = {}) {
   <label>Voice<select aria-label="Voice"></select></label><label>Speed <output></output><input type="range" min=".5" max="2" step=".05" value="1"></label></details>`
     const voice = $('[aria-label=Voice]'),
       slider = $('[type=range]')
-    for (const v of voices[lang]) voice.add(new Option(v, v))
+    for (const v of voices[lang]) voice.add(new Option(v[3].toUpperCase() + v.slice(4), v))
     slider.oninput = () => {
       $('output').textContent = slider.value + '×'
     }
-    $('[data-info]').textContent = 'Kokoro 82M · First run downloads about 90 MB'
+    $('[data-info]').textContent = 'Kokoro 82M · First run downloads about 97 MB'
     const reset = (data = {}) => {
       $('textarea').value =
         data.prompt ??

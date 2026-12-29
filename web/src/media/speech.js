@@ -34,7 +34,12 @@ export function speechEngine() {
           if (data.message) progress(data.message)
           else finish(data.error, data.blob)
         }
-        worker.postMessage({ prompt, voice, speed })
+        worker.postMessage({
+          prompt,
+          voice,
+          speed,
+          localFiles: !!document.querySelector('script[src="/.studio.js"]'),
+        })
       })
     },
     dispose() {
