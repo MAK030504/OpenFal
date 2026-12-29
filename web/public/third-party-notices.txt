@@ -27237,6 +27237,7 @@ MP4 output uses https://github.com/Vanilagy/mp4-muxer 5.2.2 (MIT, LICENSE-mp4-mu
 WebM output uses https://github.com/Vanilagy/webm-muxer 5.1.4 (MIT, LICENSE-webm-muxer.txt).
 
 OpenFal speech, audio and 3D modules
+See models/NOTICE-embedded-media.txt for the pinned sources, changes and subtitle credits.
 The speech worker uses ONNX Runtime Web, Kokoro, CMUdict and an adapted massless loader.
 Adapted English speech code from https://github.com/imagine-art/OpenHiggsfield/tree/main/browser-studio
 with a shared WASM loader and pinned digests for all 28 English voice files.
