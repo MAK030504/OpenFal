@@ -1,19 +1,13 @@
+import { queryRows } from './directory-search.js'
 import { modes } from '../sandbox/engine.js'
-import {
-  sections,
-  labs,
-  byLab,
-  shortcuts,
-  labLinks,
-  collectionRows,
-  captions,
-  archivedRows,
-} from './collections.js'
+import { labs, shortcuts, archivedRows } from './collections.js'
 import { html, render, nothing } from 'lit-html'
+import { repeat } from 'lit-html/directives/repeat.js'
+import { live } from 'lit-html/directives/live.js'
 import './directory.css'
 
 import { catalogFooter, modelCard, route, symbol } from './cards.js'
-import { collectionHeader, pageOf, paging } from './pages.js'
+import { pageOf, paging } from './pages.js'
 import {
   Search,
   List,
@@ -40,18 +34,21 @@ function readFavorites() {
 }
 const saved = readFavorites()
 const selected = new Set()
-const choices = (rows, prop) => [...new Set(rows.map((item) => item[prop]))].sort()
+const choices = (rows, prop) => [...new Set(rows.map((item) => item[prop]).filter(Boolean))].sort()
+let transient = false
 export function favorite(id, node, change = () => {}) {
   const refresh = () => {
     node.textContent = saved.has(id) ? '★ Saved' : '☆ Save'
     node.setAttribute('aria-pressed', String(saved.has(id)))
+    node.title = transient ? 'Favorites are only available in this tab.' : (saved.has(id) ? 'Remove from favorites' : 'Add to favorites')
   }
   node.onclick = () => {
     saved.has(id) ? saved.delete(id) : saved.add(id)
     try {
       localStorage.setItem(key, JSON.stringify([...saved]))
+      transient = false
     } catch {
-      node.title = 'Saved in this tab only'
+      transient = true
     }
     refresh()
     change()
@@ -72,10 +69,14 @@ export function createDirectory(catalog, schema) {
   async function show(root, encoded) {
     const seq = ++generation
     let rows
+    if (!cached) render(html`<p role="status">Opening the catalog…</p>`, root)
     try {
       rows = await index()
-    } catch (e) {
-      root.textContent = 'Cannot load this catalog. ' + e.message
+    } catch {
+      if (seq !== generation) return
+      render(html`<p role="alert">The model list didn’t load. Check your connection and try again.</p>
+        <button @click=${() => show(root, encoded)}>Retry</button>
+        <a href="#explore">Explore saved models</a>`, root)
       return
     }
     if (seq !== generation) return
@@ -85,12 +86,11 @@ export function createDirectory(catalog, schema) {
       category: '',
       license: '',
       kind: '',
-      sort: 'Trending',
+      sort: 'Featured',
       saved: '',
       capability: '',
       tag: '',
-      lab: '',
-      collection: '',
+      provider: '',
       view: 'grid',
       size: '24',
       page: '1',
@@ -100,26 +100,14 @@ export function createDirectory(catalog, schema) {
       ...defaults,
       ...Object.fromEntries([...params].filter(([k]) => Object.hasOwn(defaults, k))),
     }
-    const group = sections.find((s) => s.slug === state.collection)
-    const lab = labs.find(([, slug]) => slug === state.lab)
     const footer = catalogFooter()
-    if (state.lab === 'all') {
-      render(
-        html`<div class="labs-index">
-            ${collectionHeader('Model labs', 'Meet the teams behind the catalog.')} ${labLinks()}
-          </div>
-          ${footer}`,
-        root,
-      )
-      return
-    }
     const archives = archivedRows(rows)
-    const data = group
-      ? collectionRows(group, rows)
-      : lab
-        ? rows.filter((r) => byLab(r.id, state.lab))
-        : [...rows, ...archives]
+    const data = [...rows, ...archives]
     const options = ['12', '24', '48', '96']
+    const sorts = ['Featured', 'Newest', 'Name']
+    if (!sorts.includes(state.sort)) state.sort = defaults.sort
+    if (state.saved !== '1') state.saved = ''
+    if (state.archived !== '1') state.archived = ''
     if (!options.includes(state.size)) state.size = '24'
     if (!['list', 'grid'].includes(state.view)) state.view = 'grid'
     const href = () => {
@@ -131,8 +119,8 @@ export function createDirectory(catalog, schema) {
     const change = (k, v) => {
       if (!['page', 'view'].includes(k)) state.page = '1'
       state[k] = v
-      history.replaceState(null, '', href())
       draw()
+      history.replaceState(null, '', href())
     }
     const toPage = (page) => {
       change('page', String(page))
@@ -140,9 +128,9 @@ export function createDirectory(catalog, schema) {
       first?.focus({ preventScroll: true })
       root.scrollIntoView({ block: 'start' })
     }
-    const filter = (label, k, items, prefix = '') =>
+    const filter = (label, k, items, format = (v) => v) =>
       html`<select aria-label=${label} @change=${(e) => change(k, e.target.value)}>
-        ${items.map((v) => html`<option value=${v} ?selected=${state[k] === v}>${v ? prefix + v : label}</option>`)}
+        ${items.map((v) => html`<option value=${v} .selected=${live(state[k] === v)}>${v ? format(v) : label}</option>`)}
       </select>`
     const capabilities = {
       Image,
@@ -155,23 +143,36 @@ export function createDirectory(catalog, schema) {
       Training: Layers,
       Workflows: Workflow,
     }
-    function isCap(r, name) {
-      const type = r.category.toLowerCase()
-      if (name === 'Audio') return /audio|speech/.test(type.split('-to-').at(-1))
-      if (name === 'Text') return ['llm', 'vision', 'speech-to-text'].includes(type) || type.endsWith('text')
-      if (name === 'Workflows') return type === 'workflow'
-      if (name === 'Training') return r.kind === 'training'
-      return type.endsWith(name.toLowerCase())
-    }
-    const tags = [...new Set(data.flatMap((r) => r.tags || []))].sort()
+    const providers = new Map(labs.map(([name, key]) => [key, name]))
+    const tags = [...new Set(rows.flatMap((r) => r.tags || []))].sort()
     const filters = {
-      category: choices(data, 'category'),
-      license: choices(data, 'license'),
-      kind: choices(data, 'kind'),
+      provider: [...providers.keys()].sort(),
+      category: choices(rows, 'category'),
+      license: choices(rows, 'license'),
+      kind: choices(rows, 'kind'),
+      capability: Object.keys(capabilities),
+      tag: tags,
     }
+    for (const [key, values] of Object.entries(filters)) if (!values.includes(state[key])) state[key] = ''
     let expanded = false
-    const sidebar = () =>
-      html`<aside class="directory-search" id="directory-search" data-open=${expanded}>
+    const closeFilters = () => {
+      expanded = false
+      draw()
+      root.querySelector('.filter-trigger')?.focus()
+    }
+    const resetFilters = () => {
+      Object.assign(state, defaults, { view: state.view, size: state.size, sort: state.sort })
+      history.replaceState(null, '', href())
+      expanded = false
+      draw()
+      root.querySelector('.finder input')?.focus()
+    }
+    const clear = (k) => state[k]
+      ? html`<button class="filter-clear" aria-label=${'Clear ' + k} @click=${() => change(k, '')}>Clear</button>`
+      : nothing
+    const sidebar = (counts) =>
+      html`<aside class="directory-search" id="directory-search" data-open=${expanded}
+        @keydown=${(e) => { if (expanded && e.key === 'Escape') closeFilters() }}>
         <button
           class="favorite-switch"
           aria-pressed=${!!state.saved}
@@ -180,7 +181,7 @@ export function createDirectory(catalog, schema) {
           <i></i>Favorites only
         </button>
         <div class="directory-caps">
-          <h2>Capability</h2>
+          <div class="filter-label"><h2>Capability</h2>${clear('capability')}</div>
           ${Object.entries(capabilities).map(
             ([name, icon]) =>
               html`<button
@@ -189,35 +190,29 @@ export function createDirectory(catalog, schema) {
                 @click=${() => change('capability', state.capability === name ? '' : name)}
               >
                 ${symbol(icon)}
-                ${name}<small>${data.filter((r) => isCap(r, name)).length}</small>${symbol(ChevronRight)}
+                ${name}<small>${counts[name]}</small>${symbol(ChevronRight)}
               </button>`,
           )}
         </div>
-        <div class="directory-tags"><strong>Tags</strong>${filter('All tags', 'tag', ['', ...tags])}</div>
-        ${!lab ? html`<button class="archive-switch" aria-pressed=${!!state.archived} @click=${() => change('archived', state.archived ? '' : '1')}><i></i>Include archived listings</button>` : nothing}
-        <details ?open=${!!(state.kind || state.category || state.license)}>
+        <div class="directory-tags">
+          <div class="filter-label"><strong>Tags</strong>${clear('tag')}</div>
+          ${filter('All tags', 'tag', ['', ...tags])}
+        </div>
+        ${archives.length ? html`<button class="archive-switch" aria-pressed=${!!state.archived} @click=${() => change('archived', state.archived ? '' : '1')}><i></i>Include archived listings</button>` : nothing}
+        <details ?open=${!!(state.kind || state.category || state.license || state.provider)}>
           <summary>More filters</summary>
+          ${filter('All providers', 'provider', ['', ...filters.provider], (key) => providers.get(key))}
           ${filter('All categories', 'category', ['', ...filters.category])}
           ${filter('All licenses', 'license', ['', ...filters.license])}
           ${filter('All types', 'kind', ['', ...filters.kind])}
         </details>
         <div class="filter-actions">
-          <button
-            @click=${() => {
-              history.replaceState(null, '', '#models')
-              show(root)
-            }}
-          >
-            Reset</button
+          <button @click=${resetFilters}>Reset</button
           ><a href="#explore">Explore</a>
         </div>
         <button
           class="close-filters"
-          @click=${() => {
-            expanded = false
-            draw()
-            root.querySelector('.filter-trigger')?.focus()
-          }}
+          @click=${closeFilters}
         >
           Show results
         </button>
@@ -228,19 +223,20 @@ export function createDirectory(catalog, schema) {
           aria-label="Search all models"
           placeholder="Search by model or task"
           type="search"
-          .value=${state.q}
+          .value=${live(state.q)}
           @input=${(e) => change('q', e.target.value)}
         />
       </div>`
     const compareButton = () =>
       selected.size
-        ? html`<button
+        ? html`<div class="compare-selection"><button
             class="black directory-compare"
             ?disabled=${selected.size < 2}
             @click=${() => compare(root, rows)}
           >
             Compare (${selected.size}/4)
-          </button>`
+          </button>
+          <button @click=${() => { selected.clear(); draw() }}>Clear selection</button></div>`
         : nothing
     const actions = (r) =>
       r.kind === 'archive'
@@ -259,22 +255,10 @@ export function createDirectory(catalog, schema) {
             </button>
           </div>`
     const draw = () => {
-      const terms = state.q.toLowerCase().trim().split(/\s+/)
-      const matches = data.filter(
-        (r) =>
-          (group || state.archived || r.kind !== 'archive') &&
-          (!state.saved || saved.has(r.id)) &&
-          (!state.capability || isCap(r, state.capability)) &&
-          (!state.tag || r.tags?.includes(state.tag)) &&
-          ['kind', 'license', 'category'].every((k) => !state[k] || state[k] === r[k]) &&
-          terms.every((t) =>
-            [r.title, r.id, r.category, ...(r.tags || [])].join(' ').toLowerCase().includes(t),
-          ),
-      )
-      if (state.sort === 'Newest') matches.sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-      if (state.sort === 'Name') matches.sort((a, b) => a.title.localeCompare(b.title))
+      const { matches, counts } = queryRows(data, state, saved, filters.capability)
       const page = pageOf(matches, state.page, Number(state.size))
-      const size = filter('Per page', 'size', options, 'Per page　')
+      state.page = String(page.current)
+      const size = filter('Per page', 'size', options, (n) => n + ' / page')
       const controls = html`<div class="directory-tools">
         <div class="view-mode">
           <button
@@ -293,10 +277,10 @@ export function createDirectory(catalog, schema) {
           </button>
         </div>
         ${compareButton()}
-        <span role="status"
-          >Showing ${page.shown.length} of ${matches.length.toLocaleString('en-US')} results</span
-        >
-        ${size}${filter('Sort by', 'sort', ['Trending', 'Newest', 'Name'], 'Sort　')}
+        <span role="status">${matches.length
+          ? (page.start + 1) + '–' + (page.start + page.shown.length) + ' of ' + matches.length.toLocaleString('en-US')
+          : 0} results</span>
+        ${size}${filter('Sort by', 'sort', sorts)}
         <button
           class="filter-trigger"
           aria-label="Filters"
@@ -311,22 +295,30 @@ export function createDirectory(catalog, schema) {
           ${symbol(SlidersHorizontal)}
         </button>
       </div>`
-      const results = html`<div class="result-grid" data-view=${group ? 'grid' : state.view}>
-          ${page.shown.map((r) => modelCard(r, actions(r)))}
+      const activeFilters = Object.keys(filters).concat('saved', 'archived').filter((k) => state[k])
+      const labels = { saved: 'Favorites only', archived: 'Include archived', provider: providers.get(state.provider) }
+      const results = html`
+        ${activeFilters.length ? html`<div class="directory-active">
+          ${activeFilters.map((k) => html`<button @click=${() => change(k, '')}
+            aria-label=${'Remove ' + (labels[k] || state[k]) + ' filter'}>${labels[k] || state[k]} ×</button>`)}
+        </div>` : nothing}
+        ${transient ? html`<p role="alert">Storage is unavailable. Favorites will disappear when you leave this tab.</p>` : nothing}
+        <div class="result-grid" data-view=${state.view}>
+          ${repeat(page.shown, (r) => r.id, (r) => modelCard(r, actions(r)))}
         </div>
-        ${matches.length ? nothing : html`<p>No matches. Change the search or <a href=${group ? '#models/collection=' + group.slug : '#models'}>clear filters</a>.</p>`}
+        ${matches.length ? nothing : html`<p>
+          ${state.saved && !saved.size
+            ? 'No favorites yet. Choose Save on a model to find it here.'
+            : 'No models match. Try another search or clear the filters.'}
+          <button @click=${resetFilters}>Show all models</button>
+        </p>`}
         ${paging(page, toPage)}`
-      const content = group
-        ? html`<div class="collection-page" data-group=${group.slug}>
-            ${collectionHeader(group.label, captions[group.slug], html`<div class="group-tools">${compareButton()}${data.length > 12 ? size : nothing}</div>`)}
-            ${results}
-          </div>`
-        : html`<div class="model-search">
+      const content = html`<div class="model-search">
             ${finder()}
             <div class="model-shortcuts">${shortcuts()}</div>
-            ${lab ? html`<h1>${lab[0]}</h1>` : nothing}
+            <p class="catalog-guide">Search and compare models for free. To run a hosted model, <a href="#keys">set up a provider key</a>. Charges may apply.</p>
             <div class="directory-grid">
-              ${sidebar()}
+              ${sidebar(counts)}
               <div>${controls}${results}</div>
             </div>
           </div>`
@@ -342,7 +334,7 @@ export function createDirectory(catalog, schema) {
   }
   function compare(root, rows) {
     const dialog = root.querySelector('dialog')
-    const entries = rows.filter((r) => selected.has(r.id))
+    const entries = [...selected].map((id) => rows.find((r) => r.id === id)).filter(Boolean)
     const category = entries[0]?.category
     const compatible =
       Object.hasOwn(modes, category) && entries.every((x) => x.category === category && x.kind !== 'training')
@@ -368,7 +360,7 @@ export function createDirectory(catalog, schema) {
                 <h3>${r.title}</h3>
                 <code>${r.id}</code>
                 <p>${r.category} · ${r.license}</p>
-                <div class="compare-schema">Loading schema…</div>
+                <div class="compare-schema" role="status"></div>
                 <a class="button black" @click=${() => dialog.close()} href=${route(r.id)}>Playground ↗</a>
               </section>`,
           )}
@@ -379,6 +371,7 @@ export function createDirectory(catalog, schema) {
     ;[...dialog.querySelectorAll('.compare-schema')].forEach(async (box, i) => {
       const ticket = Symbol()
       box.ticket = ticket
+      render('Checking inputs and outputs…', box)
       try {
         const { input, output } = await schema.load(entries[i].id)
         if (box.ticket !== ticket) return
@@ -392,8 +385,9 @@ export function createDirectory(catalog, schema) {
             ${names(output)}`,
           box,
         )
-      } catch (e) {
-        if (box.ticket === ticket) render('Schema unavailable. ' + e.message, box)
+      } catch {
+        if (box.ticket === ticket)
+          render('Couldn’t load the model details. Check the connection and reopen Compare.', box)
       }
     })
   }

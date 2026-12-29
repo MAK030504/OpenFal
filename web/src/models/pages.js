@@ -1,17 +1,7 @@
 import { html, nothing } from 'lit-html'
-import { ChevronLeft, ChevronRight, ArrowLeft } from 'lucide'
+import { ChevronLeft, ChevronRight } from 'lucide'
 import { symbol } from './cards.js'
 
-export function collectionHeader(name, description, controls = nothing) {
-  return html`<div class="collection-opening">
-    <div>
-      <a href="#explore">${symbol(ArrowLeft)}Explore</a>
-      <h1>${name}</h1>
-      ${description ? html`<p>${description}</p>` : nothing}
-    </div>
-    ${controls}
-  </div>`
-}
 export function pageOf(rows, number, size) {
   const count = Math.max(1, Math.ceil(rows.length / size))
   const current = Math.min(count, Math.max(1, Number.isInteger(+number) ? +number : 1))

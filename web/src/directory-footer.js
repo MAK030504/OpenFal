@@ -4,7 +4,7 @@ const docs = repo + '#quick-start'
 export function directoryFooter(models = catalog) {
   const shell = document.createElement('template')
   shell.innerHTML = `  <footer class="fal-directory">
-    <div><strong>Learn more</strong><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#tools/ai-image-generator">Image generator</a><a href="#tools/ai-video-generator">Video generator</a><a href="${docs}">Documentation</a><a href="#rates">Pricing</a><a href="#infrastructure">Serverless</a><a href="#enterprise-hub">Enterprise</a><a href="#worlds">Worlds</a><a href="${repo}/issues">Support</a><a href="${repo}">GitHub</a></div>
+    <div><strong>Learn more</strong><a href="#tools">Free tools</a><a href="#speech">Text to speech</a><a href="#audio">Audio editor</a><a href="#mesh">3D viewer</a><a href="#tools/ai-image-generator">Image generator</a><a href="#tools/ai-video-generator">Video generator</a><a href="${docs}">Documentation</a><a href="#usage">Usage</a><a href="#serverless">Serverless</a><a href="#spending">Spending controls</a><a href="#worlds">Worlds</a><a href="${repo}/issues">Support</a><a href="${repo}">GitHub</a></div>
     <div><strong>Workspace</strong><a href="#dashboard">Dashboard</a><a href="#agent">Agent</a><a href="#sandbox">Sandbox</a><a href="#workflows">Workflows</a><a href="#training">Training</a><a href="#compute">Compute</a><a href="#jobs">Queue</a></div>
     <div class="fal-notes"><a href="${repo}/blob/main/LICENSE">License</a> <a href="#setup">Local setup</a> <a href="${repo}/issues">Report a problem ↗</a></div>
     <img src="./logo-on-light.svg" alt="OpenFal">
@@ -39,7 +39,7 @@ export function directoryFooter(models = catalog) {
         ['Kling', 'kling'],
         ['Black Forest Labs', 'black-forest-labs'],
         ['MiniMax', 'minimax'],
-      ].map(([name, slug]) => [name, '#models/lab=' + slug]),
+      ].map(([name, slug]) => [name, '#models/provider=' + slug]),
     ],
     [
       'Community',
@@ -48,8 +48,8 @@ export function directoryFooter(models = catalog) {
         ['Releases', repo + '/releases'],
         ['Contribute', repo + '/issues'],
         ['Changelog', '#release-notes'],
-        ['Learn', '#catalog-guide'],
-        ['API examples', '#connectors'],
+        ['Connect your assistant', '#connectors'],
+        ['API examples', '#detail/fal-ai%2Fflux%2Fschnell/api'],
       ],
     ],
   ]

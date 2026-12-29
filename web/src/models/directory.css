@@ -103,7 +103,44 @@
   height: 17px;
 }
 #models .model-shortcuts {
-  margin-bottom: 36px;
+  margin-bottom: 8px;
+}
+#models .catalog-guide {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #505050;
+  margin: 0 0 18px;
+}
+#models .catalog-guide a {
+  color: #5522bc;
+}
+.filter-label,
+.directory-active,
+.compare-selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.directory-active {
+  margin: 0 0 14px;
+}
+.directory-active button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: #5623cf;
+  background: #f3efff;
+  padding: 6px 10px;
+  border-color: #e1d3ff;
+}
+.directory-search .filter-label .filter-clear {
+  width: auto;
+  font-size: 12px;
+  margin: 0 0 12px auto;
+  padding-block: 2px;
+  color: #5623cf;
 }
 .directory-grid {
   display: grid;
@@ -186,8 +223,7 @@
   font-weight: 500;
 }
 .directory-search select,
-.directory-tools select,
-.group-tools select {
+.directory-tools select {
   border-radius: 4px;
   height: 28px;
   margin: 0;
@@ -260,8 +296,7 @@
 #models :is(.close-filters, .filter-trigger) {
   display: none;
 }
-.directory-tools,
-.group-tools {
+.directory-tools {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -275,8 +310,7 @@
   font-size: 12px;
   color: #444;
 }
-.directory-tools button,
-.group-tools button {
+.directory-tools button {
   height: 28px;
   font-size: 12px;
   padding: 4px 9px;
@@ -364,7 +398,7 @@
   height: 100%;
 }
 #models [data-view='list'] .catalog-card .modelcard strong {
-  padding-right: 185px;
+  padding-right: 205px;
 }
 #models [data-view='list'] .catalog-card .modelcard .card-task {
   grid-column: 2;
@@ -382,7 +416,7 @@
 }
 #models [data-view='list'] .catalog-card button.copy-id {
   top: 14px;
-  right: 163px;
+  right: 182px;
 }
 #models [data-view='list'] .catalog-actions {
   opacity: 1;
@@ -418,92 +452,9 @@
 .catalog-pager [aria-current='page'] {
   background: #eee;
 }
-.collection-opening {
-  padding: 24px 16px;
-  border-bottom: 1px solid #eee;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 0 -16px 24px;
-  gap: 16px;
-}
-.collection-opening h1 {
-  font-size: 24px;
-  font-weight: 620;
-  line-height: 24px;
-  letter-spacing: -0.03em;
-  margin: 6px 0 0;
-}
-.collection-opening a {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  width: fit-content;
-  text-decoration: none;
-  color: #555;
-  font-size: 12px;
-  line-height: 12px;
-}
-.collection-opening a:hover {
-  text-decoration: underline;
-}
-.collection-opening a svg {
-  width: 12px;
-  height: 12px;
-}
-.collection-opening p {
-  line-height: 21px;
-  font-size: 14px;
-  margin: 4px 0 0;
-  color: #444;
-}
-.group-tools {
-  flex-shrink: 0;
-}
-.group-tools select {
-  min-width: 121px;
-}
-.collection-page,
-.labs-index {
-  padding-bottom: 104px;
-}
-.collection-page .result-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.labs-index .lab-links {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-}
-.labs-index .lab-links a {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid #ddd;
-  border-radius: 3px;
-  text-decoration: none;
-  line-height: 20px;
-  font-size: 18px;
-  font-weight: 550;
-  letter-spacing: -0.03em;
-}
-.labs-index .lab-links a:hover {
-  background: #fafafa;
-  border-color: #aaa;
-}
-.labs-index .lab-mark {
-  width: 80px;
-  height: 80px;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 0;
-}
 @media (max-width: 1100px) {
   .result-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .labs-index .lab-links {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 960px) {
@@ -529,7 +480,8 @@
     margin-right: auto;
   }
   .directory-tools span {
-    display: none;
+    order: 3;
+    flex-basis: 100%;
   }
   .directory-grid:before {
     inset-inline: -16px;
@@ -539,54 +491,42 @@
   #models .finder input {
     font-size: 14px;
   }
-  #models .model-shortcuts {
-    margin-bottom: 36px;
-  }
-  .result-grid,
-  .collection-page .result-grid {
+  .result-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .collection-page,
-  .labs-index {
-    padding-inline: 4px;
-    padding-bottom: 72px;
-  }
-  .collection-opening {
-    flex-direction: column;
-    align-items: start;
-  }
-  .group-tools:empty {
-    display: none;
-  }
-  .labs-index .lab-links {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .labs-index .lab-links a {
-    font-size: 15px;
-    gap: 8px;
-    overflow-wrap: anywhere;
-  }
-  .labs-index .lab-mark {
-    width: 64px;
-  }
   .directory-tools select {
-    width: 98px;
-    max-width: 32%;
+    width: 96px;
     padding: 0 4px;
     font-size: 12px;
   }
   .directory-tools select[aria-label='Per page'] {
-    width: 76px;
+    width: 90px;
+  }
+  #models .directory-tools :is(select, .filter-trigger, .view-mode),
+  #models .directory-search button {
+    height: 40px;
+  }
+  #models .directory-tools .view-mode button {
+    width: 32px;
+    height: 32px;
+  }
+  #models .directory-tools .view-mode svg {
+    width: 16px;
+    height: 16px;
+  }
+  #models .catalog-actions {
+    opacity: 1;
   }
   #models .filter-trigger {
     width: 40px;
   }
-  .directory-tools .directory-compare {
+  .directory-tools .compare-selection {
+    flex-basis: 100%;
     order: 4;
   }
   #models [data-view='list'] .catalog-card .modelcard {
     grid-template-columns: 64px minmax(0, 1fr);
-    min-height: 148px;
+    min-height: 168px;
   }
   #models [data-view='list'] .catalog-card .modelcard strong {
     padding-right: 24px;
@@ -613,6 +553,7 @@
   #models [data-view='list'] .catalog-actions button {
     padding: 3px;
     font-size: 11px;
+    min-height: 34px;
   }
   .catalog-pager nav {
     justify-content: space-between;
@@ -621,5 +562,20 @@
   }
   .catalog-pager > span {
     display: none;
+  }
+}
+@media (max-width: 365px) {
+  .directory-tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .directory-tools .filter-trigger {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .directory-tools span,
+  .directory-tools .compare-selection {
+    grid-column: 1 / -1;
   }
 }
