@@ -255,7 +255,8 @@ function mount({ $, out, controls, run, status, describe, action, input, depthMo
       $('[data-map]').hidden = false
       depth(false)
       commit()
-      status('Measured depth · ' + result.w + ' × ' + result.h + ' · Ready for GLB export')
+      const done = 'Measured depth · ' + result.w + ' × ' + result.h + ' · Ready for GLB export'
+      status(result.storageWarning ? done + '. ' + result.storageWarning : done)
     })
   $('[data-map]').onclick = () => {
     if (!measurement) return

@@ -9,8 +9,14 @@ ort.env.wasm.numThreads = 1
 ort.env.wasm.wasmPaths = { wasm: new URL(wasm, location.href).href, mjs: new URL(mjs, location.href).href }
 ort.env.logLevel = 'error'
 async function model() {
-  const cache = await self.caches?.open('openfal-depth-v1').catch(() => null)
-  const saved = await cache?.match(url).catch(() => null)
+  let cache, saved
+  const unavailable = 'Allow browser storage or free up space to keep this model for next time.'
+  try {
+    cache = await self.caches?.open('openfal-depth-v1')
+    saved = await cache?.match(url)
+  } catch {
+    cache = null
+  }
   const response = saved || (await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' })
     .catch(() => null))
   if (!response?.ok || !response.body)
@@ -40,14 +46,16 @@ async function model() {
     try {
       await cache.put(url, new Response(bytes))
     } catch {
-      self.postMessage({ message: 'The model will run now. Free browser storage to keep it for later.' })
+      cache = null
     }
   }
-  return ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] })
+  if (!cache) self.postMessage({ message: unavailable })
+  const session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] })
+  return { session, storageWarning: cache ? '' : unavailable }
 }
 self.onmessage = async ({ data: { rgba, width, height } }) => {
   try {
-    const session = await model()
+    const { session, storageWarning } = await model()
     self.postMessage({ message: 'Measuring relative depth on this device…' })
     const area = width * height,
       input = new Float32Array(area * 3)
@@ -69,7 +77,7 @@ self.onmessage = async ({ data: { rgba, width, height } }) => {
     if (!(high > low)) throw Error('No depth variation was detected in this image.')
     const pixels = Uint8Array.from(data, (n) => Math.round((255 * (n - low)) / (high - low)))
     const [h, w] = dims.slice(-2)
-    self.postMessage({ pixels, w, h }, [pixels.buffer])
+    self.postMessage({ pixels, w, h, storageWarning }, [pixels.buffer])
   } catch (e) {
     self.postMessage({ error: e.message || 'Depth estimation failed.' })
   }
