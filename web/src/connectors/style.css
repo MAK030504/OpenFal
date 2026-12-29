@@ -98,6 +98,13 @@
   overflow: auto;
   white-space: nowrap;
 }
+.mc-rail > *,
+.mc-tabs > * {
+  flex-shrink: 0;
+}
+#mc-guide :is(.mc-rail, .mc-tabs) button {
+  padding-inline: 9px;
+}
 .mc-rail {
   position: absolute;
   bottom: 0;
@@ -118,7 +125,7 @@
   color: black;
 }
 .mc-setup {
-  scroll-margin-top: 72px;
+  scroll-margin-top: 84px;
 }
 #public-pages .mc-setup h2 {
   margin-bottom: 18px;
@@ -146,6 +153,41 @@
   border-radius: 5px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  min-width: 0;
+}
+#public-pages .mc-guide :is(li, p) a {
+  color: #284a40;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#mc-guide .mc-guide summary {
+  font-size: 16px;
+}
+#mc-guide .mc-guide button:not(.fp-btn),
+#mc-guide .mc-check button {
+  background: white;
+  color: #253935;
+  border: 1px solid #9cac9f;
+  min-height: 38px;
+  margin: 3px 4px 3px 0;
+}
+#mc-guide .mc-guide button[aria-pressed=true],
+#mc-guide .mc-guide button:not(:disabled):hover,
+#mc-guide .mc-check button:hover {
+  background: #253935;
+  color: white;
+}
+.mc-check {
+  padding: 20px;
+  background: #e5ece7;
+  border-radius: 5px;
+  margin-top: 12px;
+}
+#mc-guide .mc-check h3 {
+  margin: 0 0 12px;
+}
+#mc-guide .mc-check p {
+  margin: 12px 0;
 }
 .mc-guide h3,
 .mc-cards h3 {
@@ -244,6 +286,11 @@
     flex-wrap: wrap;
     white-space: normal;
     justify-content: flex-start;
+  }
+  #mc-guide .mc-rail button,
+  #mc-guide .mc-tabs button {
+    min-height: 40px;
+    font-size: 13px;
   }
   .mc-rail {
     position: static;
